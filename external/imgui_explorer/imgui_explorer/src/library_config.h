@@ -35,8 +35,11 @@ struct LibraryConfig {
     std::vector<DemoFileInfo> files;            // Demo files for this library
     std::function<void()> frameSetup;           // Called each frame (e.g., iam_update_begin_frame)
     std::function<void(ImVec2 windowPos, ImVec2 windowSize)> showDemoWindow; // Shows the demo content
+    std::string demoWindowName;                 // Its window: "Show demo" opens a section there (empty: no reveal)
     std::string introText;                                       // Plain text intro for the library (e.g. "Dear ImGui")
     std::vector<std::pair<std::string, std::string>> links;      // {label, url} pairs shown in the top toolbar
+    std::vector<std::string> apiModules;                         // The modules of the API index (demo_code/api_index/<module>.json)
+    std::string noteMarkdown;                                    // Optional: a Markdown note above the demo (e.g. a new API)
 };
 
 // Get all library configurations
@@ -53,8 +56,8 @@ const LibraryConfig& GetCurrentLibrary();
 // Get demo files for current library only
 std::vector<DemoFileInfo> GetCurrentLibraryFiles();
 
-// Single-library mode: when launched with --lib <name> (desktop) or ?lib=<name> (emscripten),
-// only one library is shown and the library selection toolbar is simplified.
+// Single-library mode: when the explorer is shown for one library (e.g. a Python manual),
+// only that library is shown, with no library selection.
 bool IsSingleLibraryMode();
 void SetSingleLibraryMode(std::string libname);
 void SetMultipleLibraryMode();

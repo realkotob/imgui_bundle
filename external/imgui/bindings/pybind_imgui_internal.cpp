@@ -9,6 +9,7 @@
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 #include <nanobind/stl/optional.h>
+#include <nanobind/stl/function.h>
 #include <nanobind/stl/shared_ptr.h>
 #include <nanobind/stl/unique_ptr.h>
 #include <nanobind/stl/map.h>
@@ -40,11 +41,9 @@ void py_init_module_imgui_internal(nb::module_& m)
     ////////////////////    <generated_from:imgui_internal.h>    ////////////////////
     // #ifndef IMGUI_DISABLE
     //
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
+    // #if (defined(__cplusplus) && (__cplusplus >= 202002L)) || (defined(_MSVC_LANG) && (_MSVC_LANG >= 202002L))
     //
-    // #endif
-    //
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
+    // #else
     //
     // #endif
     //
@@ -102,15 +101,18 @@ void py_init_module_imgui_internal(nb::module_& m)
         "return previous UTF-8 code-point.",
         nb::rv_policy::reference);
 
-    m.def("im_text_find_valid_utf8_codepoint_end",
-        ImTextFindValidUtf8CodepointEnd,
-        nb::arg("in_text_start"), nb::arg("in_text_end"), nb::arg("in_p"),
-        "return previous UTF-8 code-point if 'in_p' is not the end of a valid one.",
-        nb::rv_policy::reference);
-
     m.def("im_text_count_lines",
-        ImTextCountLines,
-        nb::arg("in_text"), nb::arg("in_text_end"),
+        [](const char * in_text) -> int
+        {
+            auto ImTextCountLines_adapt_text_end_params = [](const char * in_text) -> int
+            {
+                auto lambda_result = ImTextCountLines(in_text, in_text ? in_text + strlen(in_text) : nullptr);
+                return lambda_result;
+            };
+
+            return ImTextCountLines_adapt_text_end_params(in_text);
+        },
+        nb::arg("in_text"),
         "return number of lines taken by text. trailing carriage return doesn't count as an extra line.");
 
 
@@ -123,14 +125,17 @@ void py_init_module_imgui_internal(nb::module_& m)
 
 
     m.def("im_font_calc_word_wrap_position_ex",
-        ImFontCalcWordWrapPositionEx,
-        nb::arg("font"), nb::arg("size"), nb::arg("text"), nb::arg("text_end"), nb::arg("wrap_width"), nb::arg("flags") = 0,
-        nb::rv_policy::reference);
+        [](ImFont * font, float size, const char * text, float wrap_width, ImDrawTextFlags flags = 0) -> const char *
+        {
+            auto ImFontCalcWordWrapPositionEx_adapt_text_end_params = [](ImFont * font, float size, const char * text, float wrap_width, ImDrawTextFlags flags = 0) -> const char *
+            {
+                auto lambda_result = ImFontCalcWordWrapPositionEx(font, size, text, text ? text + strlen(text) : nullptr, wrap_width, flags);
+                return lambda_result;
+            };
 
-    m.def("im_text_calc_word_wrap_next_line_start",
-        ImTextCalcWordWrapNextLineStart,
-        nb::arg("text"), nb::arg("text_end"), nb::arg("flags") = 0,
-        "trim trailing space and find beginning of next line",
+            return ImFontCalcWordWrapPositionEx_adapt_text_end_params(font, size, text, wrap_width, flags);
+        },
+        nb::arg("font"), nb::arg("size"), nb::arg("text"), nb::arg("wrap_width"), nb::arg("flags") = 0,
         nb::rv_policy::reference);
 
 
@@ -144,11 +149,33 @@ void py_init_module_imgui_internal(nb::module_& m)
     m.def("im_text_init_classifiers",
         ImTextInitClassifiers);
 
-    m.def("im_text_classifier_clear",
-        ImTextClassifierClear, nb::arg("bits"), nb::arg("codepoint_min"), nb::arg("codepoint_end"), nb::arg("char_class"));
+    m.def("im_min",
+        [](int lhs, int rhs) -> int
+        {
+            auto ImMin_adapt_force_lambda = [](int lhs, int rhs) -> int
+            {
+                auto lambda_result = ImMin(lhs, rhs);
+                return lambda_result;
+            };
 
-    m.def("im_text_classifier_set_char_class",
-        ImTextClassifierSetCharClass, nb::arg("bits"), nb::arg("codepoint_min"), nb::arg("codepoint_end"), nb::arg("char_class"), nb::arg("c"));
+            return ImMin_adapt_force_lambda(lhs, rhs);
+        },
+        nb::arg("lhs"), nb::arg("rhs"),
+        "(private API)");
+
+    m.def("im_min",
+        [](float lhs, float rhs) -> float
+        {
+            auto ImMin_adapt_force_lambda = [](float lhs, float rhs) -> float
+            {
+                auto lambda_result = ImMin(lhs, rhs);
+                return lambda_result;
+            };
+
+            return ImMin_adapt_force_lambda(lhs, rhs);
+        },
+        nb::arg("lhs"), nb::arg("rhs"),
+        "(private API)");
 
     m.def("im_min",
         [](const ImVec2 & lhs, const ImVec2 & rhs) -> ImVec2
@@ -165,6 +192,34 @@ void py_init_module_imgui_internal(nb::module_& m)
         "(private API)");
 
     m.def("im_max",
+        [](int lhs, int rhs) -> int
+        {
+            auto ImMax_adapt_force_lambda = [](int lhs, int rhs) -> int
+            {
+                auto lambda_result = ImMax(lhs, rhs);
+                return lambda_result;
+            };
+
+            return ImMax_adapt_force_lambda(lhs, rhs);
+        },
+        nb::arg("lhs"), nb::arg("rhs"),
+        "(private API)");
+
+    m.def("im_max",
+        [](float lhs, float rhs) -> float
+        {
+            auto ImMax_adapt_force_lambda = [](float lhs, float rhs) -> float
+            {
+                auto lambda_result = ImMax(lhs, rhs);
+                return lambda_result;
+            };
+
+            return ImMax_adapt_force_lambda(lhs, rhs);
+        },
+        nb::arg("lhs"), nb::arg("rhs"),
+        "(private API)");
+
+    m.def("im_max",
         [](const ImVec2 & lhs, const ImVec2 & rhs) -> ImVec2
         {
             auto ImMax_adapt_force_lambda = [](const ImVec2 & lhs, const ImVec2 & rhs) -> ImVec2
@@ -176,6 +231,34 @@ void py_init_module_imgui_internal(nb::module_& m)
             return ImMax_adapt_force_lambda(lhs, rhs);
         },
         nb::arg("lhs"), nb::arg("rhs"),
+        "(private API)");
+
+    m.def("im_clamp",
+        [](int v, int mn, int mx) -> int
+        {
+            auto ImClamp_adapt_force_lambda = [](int v, int mn, int mx) -> int
+            {
+                auto lambda_result = ImClamp(v, mn, mx);
+                return lambda_result;
+            };
+
+            return ImClamp_adapt_force_lambda(v, mn, mx);
+        },
+        nb::arg("v"), nb::arg("mn"), nb::arg("mx"),
+        "(private API)");
+
+    m.def("im_clamp",
+        [](float v, float mn, float mx) -> float
+        {
+            auto ImClamp_adapt_force_lambda = [](float v, float mn, float mx) -> float
+            {
+                auto lambda_result = ImClamp(v, mn, mx);
+                return lambda_result;
+            };
+
+            return ImClamp_adapt_force_lambda(v, mn, mx);
+        },
+        nb::arg("v"), nb::arg("mn"), nb::arg("mx"),
         "(private API)");
 
     m.def("im_clamp",
@@ -234,6 +317,34 @@ void py_init_module_imgui_internal(nb::module_& m)
         nb::arg("a"), nb::arg("b"), nb::arg("t"),
         "(private API)");
 
+    m.def("im_mod",
+        [](float a, float b) -> float
+        {
+            auto ImMod_adapt_force_lambda = [](float a, float b) -> float
+            {
+                auto lambda_result = ImMod(a, b);
+                return lambda_result;
+            };
+
+            return ImMod_adapt_force_lambda(a, b);
+        },
+        nb::arg("a"), nb::arg("b"),
+        "(private API)");
+
+    m.def("im_mod",
+        [](double a, double b) -> double
+        {
+            auto ImMod_adapt_force_lambda = [](double a, double b) -> double
+            {
+                auto lambda_result = ImMod(a, b);
+                return lambda_result;
+            };
+
+            return ImMod_adapt_force_lambda(a, b);
+        },
+        nb::arg("a"), nb::arg("b"),
+        "(private API)\n\n FIXME");
+
     m.def("im_saturate",
         ImSaturate,
         nb::arg("f"),
@@ -257,11 +368,16 @@ void py_init_module_imgui_internal(nb::module_& m)
     m.def("im_trunc",
         nb::overload_cast<float>(ImTrunc),
         nb::arg("f"),
-        "(private API)");
+        "(private API)\n\n == IM_TRUNC()");
 
     m.def("im_trunc",
         nb::overload_cast<const ImVec2 &>(ImTrunc),
         nb::arg("v"),
+        "(private API)");
+
+    m.def("im_trunc64",
+        ImTrunc64,
+        nb::arg("f"),
         "(private API)");
 
     m.def("im_floor",
@@ -274,15 +390,35 @@ void py_init_module_imgui_internal(nb::module_& m)
         nb::arg("v"),
         "(private API)");
 
-    m.def("im_trunc64",
-        ImTrunc64,
+    m.def("im_round_positive",
+        ImRoundPositive,
+        nb::arg("f"),
+        "(private API)\n\n == IM_ROUND(). Positive values only.");
+
+    m.def("im_round_positive64",
+        ImRoundPositive64,
+        nb::arg("f"),
+        "(private API)\n\n Positive values only.");
+
+    m.def("im_round_signed",
+        nb::overload_cast<float>(ImRoundSigned),
         nb::arg("f"),
         "(private API)");
 
-    m.def("im_round64",
-        ImRound64,
+    m.def("im_round_signed",
+        nb::overload_cast<const ImVec2 &>(ImRoundSigned),
+        nb::arg("v"),
+        "(private API)");
+
+    m.def("im_round_signed64",
+        ImRoundSigned64,
         nb::arg("f"),
-        "(private API)\n\n FIXME: Positive values only.");
+        "(private API)");
+
+    m.def("im_ceil_fast",
+        ImCeilFast,
+        nb::arg("f"),
+        "(private API)\n\n Consider using the bit-hack version (search for \"0x1p120f\").");
 
     m.def("im_mod_positive",
         ImModPositive,
@@ -324,6 +460,11 @@ void py_init_module_imgui_internal(nb::module_& m)
         nb::arg("avg"), nb::arg("sample"), nb::arg("n"),
         "(private API)");
 
+    m.def("im_is_truncated",
+        ImIsTruncated,
+        nb::arg("x"),
+        "(private API)");
+
     m.def("im_bezier_cubic_calc",
         ImBezierCubicCalc, nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("p4"), nb::arg("t"));
 
@@ -334,8 +475,8 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     m.def("im_bezier_cubic_closest_point_casteljau",
         ImBezierCubicClosestPointCasteljau,
-        nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("p4"), nb::arg("p"), nb::arg("tess_tol"),
-        "For auto-tessellated curves you can use tess_tol = style.CurveTessellationTol");
+        nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("p4"), nb::arg("p"), nb::arg("max_error"),
+        "For auto-tessellated curves you can use max_error = style.CurveTessellationMaxError");
 
     m.def("im_bezier_quadratic_calc",
         ImBezierQuadraticCalc, nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("t"));
@@ -482,6 +623,14 @@ void py_init_module_imgui_internal(nb::module_& m)
             nb::overload_cast<const ImRect &>(&ImRect::Add),
             nb::arg("r"),
             "(private API)")
+        .def("add_x",
+            &ImRect::AddX,
+            nb::arg("x"),
+            "(private API)")
+        .def("add_y",
+            &ImRect::AddY,
+            nb::arg("y"),
+            "(private API)")
         .def("expand",
             nb::overload_cast<const float>(&ImRect::Expand),
             nb::arg("amount"),
@@ -510,6 +659,10 @@ void py_init_module_imgui_internal(nb::module_& m)
             &ImRect::ClipWithFull,
             nb::arg("r"),
             "(private API)\n\n Full version, ensure both points are fully clipped.")
+        .def("shrink_clamp",
+            &ImRect::ShrinkClamp,
+            nb::arg("inset_min"), nb::arg("inset_max"),
+            "(private API)")
         .def("is_inverted",
             &ImRect::IsInverted, "(private API)")
         .def("to_vec4",
@@ -527,31 +680,6 @@ void py_init_module_imgui_internal(nb::module_& m)
         ImBitArrayGetStorageSizeInBytes,
         nb::arg("bitcount"),
         "(private API)");
-
-    m.def("im_bit_array_clear_all_bits",
-        ImBitArrayClearAllBits,
-        nb::arg("arr"), nb::arg("bitcount"),
-        "(private API)");
-
-    m.def("im_bit_array_test_bit",
-        ImBitArrayTestBit,
-        nb::arg("arr"), nb::arg("n"),
-        "(private API)");
-
-    m.def("im_bit_array_clear_bit",
-        ImBitArrayClearBit,
-        nb::arg("arr"), nb::arg("n"),
-        "(private API)");
-
-    m.def("im_bit_array_set_bit",
-        ImBitArraySetBit,
-        nb::arg("arr"), nb::arg("n"),
-        "(private API)");
-
-    m.def("im_bit_array_set_bit_range",
-        ImBitArraySetBitRange,
-        nb::arg("arr"), nb::arg("n"), nb::arg("n2"),
-        "(private API)\n\n// Works on range [n..n2)");
 
 
     auto pyClassImBitVector =
@@ -628,6 +756,36 @@ void py_init_module_imgui_internal(nb::module_& m)
         ;
 
 
+    auto pyClassImGuiTextFilterItem =
+        nb::class_<ImGuiTextFilterItem>
+            (m, "TextFilterItem", "[Internal] Types")
+        .def_ro("begin", &ImGuiTextFilterItem::Begin, "Pointer within parent's buffer")
+        .def_rw("len", &ImGuiTextFilterItem::Len, "Length of text (non-zero terminated)")
+        .def_rw("count_include", &ImGuiTextFilterItem::CountInclude, "Number of consecutive items forming an end chain. >0 when beginning of an AND chain, =0 otherwise.")
+        .def_rw("match_includes_mask", &ImGuiTextFilterItem::MatchIncludesMask, "Storage for multi-sources versions of PassFilter(). Unused by core library.")
+        .def(nb::init<const char *, const char *>(),
+            nb::arg("b"), nb::arg("e"))
+        ;
+
+
+    auto pyClassImGuiPackedDate =
+        nb::class_<ImGuiPackedDate>
+            (m, "PackedDate", " Helper: ImGuiPackedDate (sizeof() == 2)\n Store a date in a way that is efficient to read/write in text form. If we stored e.g. number of days since Epoch we'd need costlier back and forth.\n This is specifically designed to be able to prune old .ini data.")
+        .def(nb::init<>())
+        .def(nb::init<int>(),
+            nb::arg("yyyymmdd"),
+            "Pack")
+        .def("is_valid",
+            &ImGuiPackedDate::IsValid, "(private API)")
+        .def("unpack",
+            &ImGuiPackedDate::Unpack, "(private API)\n\n Unpack")
+        .def("subtract_months",
+            &ImGuiPackedDate::SubtractMonths,
+            nb::arg("m"),
+            "(private API)\n\n FIXME-OPT: Stupid but enough for what we do with it.")
+        ;
+
+
     m.def("im_lower_bound",
         ImLowerBound,
         nb::arg("in_begin"), nb::arg("in_end"), nb::arg("key"),
@@ -639,15 +797,15 @@ void py_init_module_imgui_internal(nb::module_& m)
         nb::class_<ImDrawListSharedData>
             (m, "ImDrawListSharedData", " Data shared between all ImDrawList instances\n Conceptually this could have been called e.g. ImDrawListSharedContext\n Typically one ImGui context would create and maintain one of this.\n You may want to create your own instance of you try to ImDrawList completely without ImGui. In that case, watch out for future changes to this structure.")
         .def_rw("tex_uv_white_pixel", &ImDrawListSharedData::TexUvWhitePixel, "UV of white pixel in the atlas (== FontAtlas->TexUvWhitePixel)")
-        .def_ro("tex_uv_lines", &ImDrawListSharedData::TexUvLines, "UV of anti-aliased lines in the atlas (== FontAtlas->TexUvLines)")
+        .def_ro("tex_uv_lines", &ImDrawListSharedData::TexUvLines, "UV of anti-aliased lines in the atlas (== FontAtlas->Builder->TexUvLines)")
+        .def_ro("tex_uv_corners", &ImDrawListSharedData::TexUvCorners, "UV of rounded corner (== FontAtlas->Builder->TexUvCorners)")
         .def_rw("font_atlas", &ImDrawListSharedData::FontAtlas, "Current font atlas")
         .def_rw("font", &ImDrawListSharedData::Font, "Current font (used for simplified AddText overload)")
-        .def_rw("font_size", &ImDrawListSharedData::FontSize, "Current font size (used for for simplified AddText overload)")
+        .def_rw("font_size", &ImDrawListSharedData::FontSize, "Current font size (used for simplified AddText overload)")
         .def_rw("font_scale", &ImDrawListSharedData::FontScale, "Current font scale (== FontSize / Font->FontSize)")
-        .def_rw("curve_tessellation_tol", &ImDrawListSharedData::CurveTessellationTol, "Tessellation tolerance when using PathBezierCurveTo()")
-        .def_rw("circle_segment_max_error", &ImDrawListSharedData::CircleSegmentMaxError, "Number of circle segments to use per pixel of radius for AddCircle() etc")
-        .def_rw("initial_fringe_scale", &ImDrawListSharedData::InitialFringeScale, "Initial scale to apply to AA fringe")
-        .def_rw("initial_flags", &ImDrawListSharedData::InitialFlags, "Initial flags at the beginning of the frame (it is possible to alter flags on a per-drawlist basis afterwards)")
+        .def_rw("curve_tessellation_max_error", &ImDrawListSharedData::CurveTessellationMaxError, "Tessellation tolerance when using PathBezierCurveTo()")
+        .def_rw("circle_tessellation_max_error", &ImDrawListSharedData::CircleTessellationMaxError, "Number of circle segments to use per pixel of radius for AddCircle() etc")
+        .def_rw("initial_draw_flags", &ImDrawListSharedData::InitialDrawFlags, "Initial flags at the beginning of the frame (it is possible to alter flags on a per-drawlist basis afterwards)")
         .def_rw("clip_rect_fullscreen", &ImDrawListSharedData::ClipRectFullscreen, "Value for PushClipRectFullscreen()")
         .def_rw("temp_buffer", &ImDrawListSharedData::TempBuffer, "Temporary write buffer")
         .def_rw("draw_lists", &ImDrawListSharedData::DrawLists, "All draw lists associated to this ImDrawListSharedData")
@@ -781,7 +939,6 @@ void py_init_module_imgui_internal(nb::module_& m)
     auto pyEnumItemFlagsPrivate_ =
         nb::enum_<ImGuiItemFlagsPrivate_>(m, "ItemFlagsPrivate_", nb::is_arithmetic(), nb::is_flag(), " Extend ImGuiItemFlags\n - input: PushItemFlag() manipulates g.CurrentItemFlags, g.NextItemData.ItemFlags, ItemAdd() calls may add extra flags too.\n - output: stored in g.LastItemData.ItemFlags")
             .value("read_only", ImGuiItemFlags_ReadOnly, "False     // [ALPHA] Allow hovering interactions but underlying value is not changed.")
-            .value("mixed_value", ImGuiItemFlags_MixedValue, "False     // [BETA] Represent a mixed/indeterminate value, generally multi-selection where values differ. Currently only supported by Checkbox() (later should support all sorts of widgets)")
             .value("no_window_hoverable_check", ImGuiItemFlags_NoWindowHoverableCheck, "False     // Disable hoverable check in ItemHoverable()")
             .value("allow_overlap", ImGuiItemFlags_AllowOverlap, "False     // Allow being overlapped by another widget. Not-hovered to Hovered transition deferred by a frame.")
             .value("no_nav_disable_mouse_hover", ImGuiItemFlags_NoNavDisableMouseHover, "False     // Nav keyboard/gamepad mode doesn't disable hover highlight (behave as if NavHighlightItemUnderNav==False).")
@@ -806,7 +963,8 @@ void py_init_module_imgui_internal(nb::module_& m)
             .value("hovered_window", ImGuiItemStatusFlags_HoveredWindow, "Override the HoveredWindow test to allow cross-window hover testing.")
             .value("visible", ImGuiItemStatusFlags_Visible, "[WIP] Set when item is overlapping the current clipping rectangle (Used internally. Please don't use yet: API/system will change as we refactor Itemadd()).")
             .value("has_clip_rect", ImGuiItemStatusFlags_HasClipRect, "g.LastItemData.ClipRect is valid.")
-            .value("has_shortcut", ImGuiItemStatusFlags_HasShortcut, "g.LastItemData.Shortcut valid. Set by SetNextItemShortcut() -> ItemAdd().");
+            .value("has_shortcut", ImGuiItemStatusFlags_HasShortcut, "g.LastItemData.Shortcut valid. Set by SetNextItemShortcut() -> ItemAdd().")
+            .value("edited_internal", ImGuiItemStatusFlags_EditedInternal, "Similar to ImGuiItemStatusFlags_Edited but bypassing ImGuiItemFlags_NoMarkEdited.");
 
 
     auto pyEnumHoveredFlagsPrivate_ =
@@ -844,11 +1002,6 @@ void py_init_module_imgui_internal(nb::module_& m)
             .value("pressed_on_default_", ImGuiButtonFlags_PressedOnDefault_, "");
 
 
-    auto pyEnumComboFlagsPrivate_ =
-        nb::enum_<ImGuiComboFlagsPrivate_>(m, "ComboFlagsPrivate_", nb::is_arithmetic(), nb::is_flag(), "Extend ImGuiComboFlags_")
-            .value("custom_preview", ImGuiComboFlags_CustomPreview, "enable BeginComboPreview()");
-
-
     auto pyEnumSliderFlagsPrivate_ =
         nb::enum_<ImGuiSliderFlagsPrivate_>(m, "SliderFlagsPrivate_", nb::is_arithmetic(), nb::is_flag(), "Extend ImGuiSliderFlags_")
             .value("vertical", ImGuiSliderFlags_Vertical, "Should this slider be orientated vertically?")
@@ -860,7 +1013,7 @@ void py_init_module_imgui_internal(nb::module_& m)
             .value("no_holding_active_id", ImGuiSelectableFlags_NoHoldingActiveID, "")
             .value("select_on_click", ImGuiSelectableFlags_SelectOnClick, "Override button behavior to react on Click (default is Click+Release)")
             .value("select_on_release", ImGuiSelectableFlags_SelectOnRelease, "Override button behavior to react on Release (default is Click+Release)")
-            .value("span_avail_width", ImGuiSelectableFlags_SpanAvailWidth, "Span all avail width even if we declared less for layout purpose. FIXME: We may be able to remove this (added in 6251379, 2bcafc86 for menus)")
+            .value("span_avail_width", ImGuiSelectableFlags_SpanAvailWidth, "Span all avail width even if we declared less for layout purpose. FIXME: We may be able to remove this (added in 6251d379, 2bcafc86 for menus)")
             .value("set_nav_id_on_hover", ImGuiSelectableFlags_SetNavIdOnHover, "Set Nav/Focus ID on mouse hover (used by MenuItem)")
             .value("no_pad_with_half_spacing", ImGuiSelectableFlags_NoPadWithHalfSpacing, "Disable padding each side with ItemSpacing * 0.5")
             .value("no_set_key_owner", ImGuiSelectableFlags_NoSetKeyOwner, "Don't set key/input owner on the initial click (note: mouse buttons are keys! often, the key in question will be ImGuiKey_MouseLeft!)");
@@ -939,7 +1092,8 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("backup_cursor_max_pos", &ImGuiComboPreviewData::BackupCursorMaxPos, "")
         .def_rw("backup_cursor_pos_prev_line", &ImGuiComboPreviewData::BackupCursorPosPrevLine, "")
         .def_rw("backup_prev_line_text_base_offset", &ImGuiComboPreviewData::BackupPrevLineTextBaseOffset, "")
-        .def_rw("backup_layout", &ImGuiComboPreviewData::BackupLayout, "")
+        .def_rw("backup_work_rect_max_x", &ImGuiComboPreviewData::BackupWorkRectMaxX, "")
+        .def_rw("backup_content_rect_max_x", &ImGuiComboPreviewData::BackupContentRectMaxX, "")
         .def(nb::init<>())
         ;
 
@@ -947,7 +1101,7 @@ void py_init_module_imgui_internal(nb::module_& m)
     auto pyClassImGuiGroupData =
         nb::class_<ImGuiGroupData>
             (m, "GroupData", "Stacked storage data for BeginGroup()/EndGroup()")
-        .def("__init__", [](ImGuiGroupData * self, ImGuiID WindowID = ImGuiID(), const std::optional<const ImVec2> & BackupCursorPos = std::nullopt, const std::optional<const ImVec2> & BackupCursorMaxPos = std::nullopt, const std::optional<const ImVec2> & BackupCursorPosPrevLine = std::nullopt, const std::optional<const ImVec1> & BackupIndent = std::nullopt, const std::optional<const ImVec1> & BackupGroupOffset = std::nullopt, const std::optional<const ImVec2> & BackupCurrLineSize = std::nullopt, float BackupCurrLineTextBaseOffset = float(), ImGuiID BackupActiveIdIsAlive = ImGuiID(), bool BackupActiveIdHasBeenEditedThisFrame = bool(), bool BackupDeactivatedIdIsAlive = bool(), bool BackupHoveredIdIsAlive = bool(), bool BackupIsSameLine = bool(), bool EmitItem = bool())
+        .def("__init__", [](ImGuiGroupData * self, ImGuiID WindowID = ImGuiID(), const std::optional<const ImVec2> & BackupCursorPos = std::nullopt, const std::optional<const ImVec2> & BackupCursorMaxPos = std::nullopt, const std::optional<const ImVec2> & BackupCursorPosPrevLine = std::nullopt, const std::optional<const ImVec1> & BackupIndent = std::nullopt, const std::optional<const ImVec1> & BackupGroupOffset = std::nullopt, const std::optional<const ImVec2> & BackupCurrLineSize = std::nullopt, float BackupCurrLineTextBaseOffset = float(), ImGuiID BackupActiveIdIsAlive = ImGuiID(), bool BackupAnyIdHasBeenEditedThisFrame = bool(), bool BackupDeactivatedIdIsAlive = bool(), bool BackupHoveredIdIsAlive = bool(), bool BackupIsSameLine = bool(), bool EmitItem = bool())
         {
             new (self) ImGuiGroupData();  // placement new
             auto r_ctor_ = self;
@@ -978,13 +1132,13 @@ void py_init_module_imgui_internal(nb::module_& m)
                 r_ctor_->BackupCurrLineSize = ImVec2();
             r_ctor_->BackupCurrLineTextBaseOffset = BackupCurrLineTextBaseOffset;
             r_ctor_->BackupActiveIdIsAlive = BackupActiveIdIsAlive;
-            r_ctor_->BackupActiveIdHasBeenEditedThisFrame = BackupActiveIdHasBeenEditedThisFrame;
+            r_ctor_->BackupAnyIdHasBeenEditedThisFrame = BackupAnyIdHasBeenEditedThisFrame;
             r_ctor_->BackupDeactivatedIdIsAlive = BackupDeactivatedIdIsAlive;
             r_ctor_->BackupHoveredIdIsAlive = BackupHoveredIdIsAlive;
             r_ctor_->BackupIsSameLine = BackupIsSameLine;
             r_ctor_->EmitItem = EmitItem;
         },
-        nb::arg("window_id") = ImGuiID(), nb::arg("backup_cursor_pos").none() = nb::none(), nb::arg("backup_cursor_max_pos").none() = nb::none(), nb::arg("backup_cursor_pos_prev_line").none() = nb::none(), nb::arg("backup_indent").none() = nb::none(), nb::arg("backup_group_offset").none() = nb::none(), nb::arg("backup_curr_line_size").none() = nb::none(), nb::arg("backup_curr_line_text_base_offset") = float(), nb::arg("backup_active_id_is_alive") = ImGuiID(), nb::arg("backup_active_id_has_been_edited_this_frame") = bool(), nb::arg("backup_deactivated_id_is_alive") = bool(), nb::arg("backup_hovered_id_is_alive") = bool(), nb::arg("backup_is_same_line") = bool(), nb::arg("emit_item") = bool()
+        nb::arg("window_id") = ImGuiID(), nb::arg("backup_cursor_pos").none() = nb::none(), nb::arg("backup_cursor_max_pos").none() = nb::none(), nb::arg("backup_cursor_pos_prev_line").none() = nb::none(), nb::arg("backup_indent").none() = nb::none(), nb::arg("backup_group_offset").none() = nb::none(), nb::arg("backup_curr_line_size").none() = nb::none(), nb::arg("backup_curr_line_text_base_offset") = float(), nb::arg("backup_active_id_is_alive") = ImGuiID(), nb::arg("backup_any_id_has_been_edited_this_frame") = bool(), nb::arg("backup_deactivated_id_is_alive") = bool(), nb::arg("backup_hovered_id_is_alive") = bool(), nb::arg("backup_is_same_line") = bool(), nb::arg("emit_item") = bool()
         )
         .def_rw("window_id", &ImGuiGroupData::WindowID, "")
         .def_rw("backup_cursor_pos", &ImGuiGroupData::BackupCursorPos, "")
@@ -995,7 +1149,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("backup_curr_line_size", &ImGuiGroupData::BackupCurrLineSize, "")
         .def_rw("backup_curr_line_text_base_offset", &ImGuiGroupData::BackupCurrLineTextBaseOffset, "")
         .def_rw("backup_active_id_is_alive", &ImGuiGroupData::BackupActiveIdIsAlive, "")
-        .def_rw("backup_active_id_has_been_edited_this_frame", &ImGuiGroupData::BackupActiveIdHasBeenEditedThisFrame, "")
+        .def_rw("backup_any_id_has_been_edited_this_frame", &ImGuiGroupData::BackupAnyIdHasBeenEditedThisFrame, "")
         .def_rw("backup_deactivated_id_is_alive", &ImGuiGroupData::BackupDeactivatedIdIsAlive, "")
         .def_rw("backup_hovered_id_is_alive", &ImGuiGroupData::BackupHoveredIdIsAlive, "")
         .def_rw("backup_is_same_line", &ImGuiGroupData::BackupIsSameLine, "")
@@ -1037,8 +1191,9 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     auto pyClassImGuiInputTextDeactivatedState =
         nb::class_<ImGuiInputTextDeactivatedState>
-            (m, "InputTextDeactivatedState", "Internal temporary state for deactivating InputText() instances.")
+            (m, "InputTextDeactivatedState", " Internal temporary state for deactivating InputText() instances.\n Store as part of ImGuiDeactivatedItemData?")
         .def_rw("id_", &ImGuiInputTextDeactivatedState::ID, "widget id owning the text state (which just got deactivated)")
+        .def_rw("elapse_frame", &ImGuiInputTextDeactivatedState::ElapseFrame, "")
         .def_rw("text_a", &ImGuiInputTextDeactivatedState::TextA, "text buffer")
         .def(nb::init<>())
         .def("clear_free_memory",
@@ -1067,6 +1222,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("selected_all_mouse_lock", &ImGuiInputTextState::SelectedAllMouseLock, "after a double-click to select all, we ignore further mouse drags to update selection")
         .def_rw("edited_before", &ImGuiInputTextState::EditedBefore, "edited since activated")
         .def_rw("edited_this_frame", &ImGuiInputTextState::EditedThisFrame, "edited this frame")
+        .def_rw("validated_this_frame", &ImGuiInputTextState::ValidatedThisFrame, "")
         .def_rw("want_reload_user_buf", &ImGuiInputTextState::WantReloadUserBuf, "force a reload of user buf so it may be modified externally. may be automatic in future version.")
         .def_rw("last_move_direction_lr", &ImGuiInputTextState::LastMoveDirectionLR, "ImGuiDir_Left or ImGuiDir_Right. track last movement direction so when cursor cross over a word-wrapping boundaries we can display it on either line depending on last move.s")
         .def_rw("reload_selection_start", &ImGuiInputTextState::ReloadSelectionStart, "")
@@ -1165,8 +1321,10 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("size_val", &ImGuiNextWindowData::SizeVal, "")
         .def_rw("content_size_val", &ImGuiNextWindowData::ContentSizeVal, "")
         .def_rw("scroll_val", &ImGuiNextWindowData::ScrollVal, "")
-        .def_rw("window_flags", &ImGuiNextWindowData::WindowFlags, "Only honored by BeginTable()")
-        .def_rw("child_flags", &ImGuiNextWindowData::ChildFlags, "")
+        .def_rw("window_flags_set", &ImGuiNextWindowData::WindowFlagsSet, "Flags to set. Use SetNextWindowFlags()!")
+        .def_rw("window_flags_clear", &ImGuiNextWindowData::WindowFlagsClear, "")
+        .def_rw("child_flags_set", &ImGuiNextWindowData::ChildFlagsSet, "Flags to set. Use SetNextWindowChildFlags().")
+        .def_rw("child_flags_clear", &ImGuiNextWindowData::ChildFlagsClear, "")
         .def_rw("pos_undock", &ImGuiNextWindowData::PosUndock, "")
         .def_rw("collapsed_val", &ImGuiNextWindowData::CollapsedVal, "")
         .def_rw("size_constraint_rect", &ImGuiNextWindowData::SizeConstraintRect, "")
@@ -1199,7 +1357,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         nb::class_<ImGuiNextItemData>
             (m, "NextItemData", "")
         .def_rw("has_flags", &ImGuiNextItemData::HasFlags, "Called HasFlags instead of Flags to avoid mistaking this")
-        .def_rw("item_flags", &ImGuiNextItemData::ItemFlags, "Currently only tested/used for ImGuiItemFlags_AllowOverlap and ImGuiItemFlags_HasSelectionUserData.")
+        .def_rw("item_flags_set", &ImGuiNextItemData::ItemFlagsSet, "Currently only tested/used for ImGuiItemFlags_AllowOverlap and ImGuiItemFlags_HasSelectionUserData.")
         .def_rw("focus_scope_id", &ImGuiNextItemData::FocusScopeId, "Set by SetNextItemSelectionUserData()")
         .def_rw("selection_user_data", &ImGuiNextItemData::SelectionUserData, "Set by SetNextItemSelectionUserData() (note that None/0 is a valid value, we use -1 == ImGuiSelectionUserData_Invalid to mark invalid values)")
         .def_rw("width", &ImGuiNextItemData::Width, "Set by SetNextItemWidth()")
@@ -1284,8 +1442,8 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     auto pyClassImGuiWindowStackData =
         nb::class_<ImGuiWindowStackData>
-            (m, "WindowStackData", "Data saved for each window pushed into the stack")
-        .def("__init__", [](ImGuiWindowStackData * self, const std::optional<const ImGuiLastItemData> & ParentLastItemDataBackup = std::nullopt, const std::optional<const ImGuiErrorRecoveryState> & StackSizesInBegin = std::nullopt, bool DisabledOverrideReenable = bool(), float DisabledOverrideReenableAlphaBackup = float())
+            (m, "WindowStackData", "Storage for each window pushed into the stack.")
+        .def("__init__", [](ImGuiWindowStackData * self, const std::optional<const ImGuiLastItemData> & ParentLastItemDataBackup = std::nullopt, const std::optional<const ImGuiErrorRecoveryState> & StackSizesInBegin = std::nullopt, bool DisabledOverrideReenable = bool(), float DisabledOverrideReenableAlphaBackup = float(), const std::optional<const ImRect> & ParentLastComboPreviewRect = std::nullopt)
         {
             new (self) ImGuiWindowStackData();  // placement new
             auto r_ctor_ = self;
@@ -1299,14 +1457,19 @@ void py_init_module_imgui_internal(nb::module_& m)
                 r_ctor_->StackSizesInBegin = ImGuiErrorRecoveryState();
             r_ctor_->DisabledOverrideReenable = DisabledOverrideReenable;
             r_ctor_->DisabledOverrideReenableAlphaBackup = DisabledOverrideReenableAlphaBackup;
+            if (ParentLastComboPreviewRect.has_value())
+                r_ctor_->ParentLastComboPreviewRect = ParentLastComboPreviewRect.value();
+            else
+                r_ctor_->ParentLastComboPreviewRect = ImRect();
         },
-        nb::arg("parent_last_item_data_backup").none() = nb::none(), nb::arg("stack_sizes_in_begin").none() = nb::none(), nb::arg("disabled_override_reenable") = bool(), nb::arg("disabled_override_reenable_alpha_backup") = float()
+        nb::arg("parent_last_item_data_backup").none() = nb::none(), nb::arg("stack_sizes_in_begin").none() = nb::none(), nb::arg("disabled_override_reenable") = bool(), nb::arg("disabled_override_reenable_alpha_backup") = float(), nb::arg("parent_last_combo_preview_rect").none() = nb::none()
         )
         .def_rw("window", &ImGuiWindowStackData::Window, "")
         .def_rw("parent_last_item_data_backup", &ImGuiWindowStackData::ParentLastItemDataBackup, "")
         .def_rw("stack_sizes_in_begin", &ImGuiWindowStackData::StackSizesInBegin, "Store size of various stacks for asserting")
         .def_rw("disabled_override_reenable", &ImGuiWindowStackData::DisabledOverrideReenable, "Non-child window override disabled flag")
         .def_rw("disabled_override_reenable_alpha_backup", &ImGuiWindowStackData::DisabledOverrideReenableAlphaBackup, "")
+        .def_rw("parent_last_combo_preview_rect", &ImGuiWindowStackData::ParentLastComboPreviewRect, "")
         ;
 
 
@@ -1343,7 +1506,7 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     auto pyClassImGuiDeactivatedItemData =
         nb::class_<ImGuiDeactivatedItemData>
-            (m, "DeactivatedItemData", "Data used by IsItemDeactivated()/IsItemDeactivatedAfterEdit() functions")
+            (m, "DeactivatedItemData", " Data used by IsItemDeactivated()/IsItemDeactivatedAfterEdit() functions\n Also see ImGuiInputTextDeactivatedState which is an extension for this for InputText()")
         .def("__init__", [](ImGuiDeactivatedItemData * self, ImGuiID ID = ImGuiID(), int ElapseFrame = int(), bool HasBeenEditedBefore = bool(), bool IsAlive = bool())
         {
             new (self) ImGuiDeactivatedItemData();  // placement new
@@ -1662,7 +1825,7 @@ void py_init_module_imgui_internal(nb::module_& m)
 
 
     auto pyEnumScrollFlags_ =
-        nb::enum_<ImGuiScrollFlags_>(m, "ScrollFlags_", nb::is_arithmetic(), nb::is_flag(), "Early work-in-progress API for ScrollToItem()")
+        nb::enum_<ImGuiScrollFlags_>(m, "ScrollFlags_", nb::is_arithmetic(), nb::is_flag(), " Early work-in-progress API for ScrollToItem()\n FIXME: Missing flags to request making both edges visible when possible.")
             .value("none", ImGuiScrollFlags_None, "")
             .value("keep_visible_edge_x", ImGuiScrollFlags_KeepVisibleEdgeX, "If item is not visible: scroll as little as possible on X axis to bring item back into view [default for X axis]")
             .value("keep_visible_edge_y", ImGuiScrollFlags_KeepVisibleEdgeY, "If item is not visible: scroll as little as possible on Y axis to bring item back into view [default for Y axis for windows that are already visible]")
@@ -1679,8 +1842,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         nb::enum_<ImGuiNavRenderCursorFlags_>(m, "NavRenderCursorFlags_", nb::is_arithmetic(), nb::is_flag(), "")
             .value("none", ImGuiNavRenderCursorFlags_None, "")
             .value("compact", ImGuiNavRenderCursorFlags_Compact, "Compact highlight, no padding/distance from focused item")
-            .value("always_draw", ImGuiNavRenderCursorFlags_AlwaysDraw, "Draw rectangular highlight if (g.NavId == id) even when g.NavCursorVisible == False, aka even when using the mouse.")
-            .value("no_rounding", ImGuiNavRenderCursorFlags_NoRounding, "");
+            .value("always_draw", ImGuiNavRenderCursorFlags_AlwaysDraw, "Draw rectangular highlight if (g.NavId == id) even when g.NavCursorVisible == False, aka even when using the mouse.");
 
 
     auto pyEnumNavMoveFlags_ =
@@ -1867,7 +2029,6 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("flags", &ImGuiMultiSelectTempData::Flags, "")
         .def_rw("scope_rect_min", &ImGuiMultiSelectTempData::ScopeRectMin, "")
         .def_rw("backup_cursor_max_pos", &ImGuiMultiSelectTempData::BackupCursorMaxPos, "")
-        .def_rw("last_submitted_item", &ImGuiMultiSelectTempData::LastSubmittedItem, "Copy of last submitted item data, used to merge output ranges.")
         .def_rw("box_select_id", &ImGuiMultiSelectTempData::BoxSelectId, "")
         .def_rw("key_mods", &ImGuiMultiSelectTempData::KeyMods, "")
         .def_rw("loop_request_set_all", &ImGuiMultiSelectTempData::LoopRequestSetAll, "-1: no operation, 0: clear all, 1: select all.")
@@ -1877,6 +2038,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("nav_id_passed_by", &ImGuiMultiSelectTempData::NavIdPassedBy, "")
         .def_rw("range_src_passed_by", &ImGuiMultiSelectTempData::RangeSrcPassedBy, "Set by the item that matches RangeSrcItem.")
         .def_rw("range_dst_passed_by", &ImGuiMultiSelectTempData::RangeDstPassedBy, "Set by the item that matches NavJustMovedToId when IsSetRange is set.")
+        .def_rw("is_sole_or_unknown_selection_size", &ImGuiMultiSelectTempData::IsSoleOrUnknownSelectionSize, "")
         .def(nb::init<>())
         .def("clear",
             &ImGuiMultiSelectTempData::Clear, "(private API)\n\n Zero-clear except IO as we preserve IO.Requests[] buffer allocation.")
@@ -1941,7 +2103,7 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     auto pyClassImGuiDockNode =
         nb::class_<ImGuiDockNode>
-            (m, "DockNode", "sizeof() 156~192")
+            (m, "DockNode", "sizeof() 176~216")
         .def_rw("id_", &ImGuiDockNode::ID, "")
         .def_rw("shared_flags", &ImGuiDockNode::SharedFlags, "(Write) Flags shared by all nodes of a same dockspace hierarchy (inherited from the root node)")
         .def_rw("local_flags", &ImGuiDockNode::LocalFlags, "(Write) Flags specific to this node")
@@ -1955,8 +2117,8 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("size", &ImGuiDockNode::Size, "Current size")
         .def_rw("size_ref", &ImGuiDockNode::SizeRef, "[Split node only] Last explicitly written-to size (overridden when using a splitter affecting the node), used to calculate Size.")
         .def_rw("split_axis", &ImGuiDockNode::SplitAxis, "[Split node only] Split axis (X or Y)")
-        .def_rw("window_class", &ImGuiDockNode::WindowClass, "[Root node only]")
         .def_rw("last_bg_color", &ImGuiDockNode::LastBgColor, "")
+        .def_rw("window_class", &ImGuiDockNode::WindowClass, "[Root node only]")
         .def_rw("host_window", &ImGuiDockNode::HostWindow, "")
         .def_rw("visible_window", &ImGuiDockNode::VisibleWindow, "Generally point to window which is ID is == SelectedTabID, but when CTRL+Tabbing this can be a different window.")
         .def_rw("central_node", &ImGuiDockNode::CentralNode, "[Root node only] Pointer to central node.")
@@ -2045,12 +2207,18 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("last_alpha", &ImGuiViewportP::LastAlpha, "")
         .def_rw("last_focused_had_nav_window", &ImGuiViewportP::LastFocusedHadNavWindow, "Instead of maintaining a LastFocusedWindow (which may harder to correctly maintain), we merely store weither NavWindow != None last time the viewport was focused.")
         .def_rw("platform_monitor", &ImGuiViewportP::PlatformMonitor, "")
+        .def_prop_ro("bg_fg_draw_lists_last_frame_active",
+            [](ImGuiViewportP &self) -> nb::ndarray<int, nb::numpy, nb::shape<2>, nb::c_contig>
+            {
+                return self.BgFgDrawListsLastFrameActive;
+            },
+            "Last frame the background (0) and foreground (1) draw lists were used.")
         .def_prop_ro("bg_fg_draw_lists_last_time_active",
             [](ImGuiViewportP &self) -> nb::ndarray<float, nb::numpy, nb::shape<2>, nb::c_contig>
             {
                 return self.BgFgDrawListsLastTimeActive;
             },
-            "Last frame number the background (0) and foreground (1) draw lists were used")
+            "Timestamps for Gc.")
         .def_rw("draw_data_p", &ImGuiViewportP::DrawDataP, "")
         .def_rw("draw_data_builder", &ImGuiViewportP::DrawDataBuilder, "Temporary data while building final ImDrawData")
         .def_rw("last_platform_pos", &ImGuiViewportP::LastPlatformPos, "")
@@ -2093,17 +2261,39 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("dock_id", &ImGuiWindowSettings::DockId, "ID of last known DockNode (even if the DockNode is invisible because it has only 1 active window), or 0 if none.")
         .def_rw("class_id", &ImGuiWindowSettings::ClassId, "ID of window class if specified")
         .def_rw("dock_order", &ImGuiWindowSettings::DockOrder, "Order of the last time the window was visible within its DockNode. This is used to reorder windows that are reappearing on the same frame. Same value between windows that were active and windows that were none are possible.")
-        .def_rw("collapsed", &ImGuiWindowSettings::Collapsed, "")
-        .def_rw("is_child", &ImGuiWindowSettings::IsChild, "")
-        .def_rw("want_apply", &ImGuiWindowSettings::WantApply, "Set when loaded from .ini data (to enable merging/loading .ini data into an already running context)")
-        .def_rw("want_delete", &ImGuiWindowSettings::WantDelete, "Set to invalidate/delete the settings entry")
+        .def_rw("last_used_date", &ImGuiWindowSettings::LastUsedDate, "")
         .def(nb::init<>())
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("get_name_str",
-            &ImGuiWindowSettings::GetNameStr, "(private API)")
-        // #endif
-        //
+        ;
+
+    pyClassImGuiWindowSettings.def("get_name_str", [](ImGuiWindowSettings& self) -> std::string { return self.GetName(); });
+
+
+
+
+    auto pyClassImGuiSettingsCleanupArgs =
+        nb::class_<ImGuiSettingsCleanupArgs>
+            (m, "SettingsCleanupArgs", "")
+        .def("__init__", [](ImGuiSettingsCleanupArgs * self, ImGuiID TypeHashFilter = 0, int DiscardOlderThanMonths = 0, bool DiscardWhenMissingDate = false, bool DiscardAll = false, bool SetCurrentSessionDateToAll = false, bool SetCurrentSessionDateWhenMissingDate = false, int _DiscardOlderThanDate = 0)
+        {
+            new (self) ImGuiSettingsCleanupArgs();  // placement new
+            auto r_ctor_ = self;
+            r_ctor_->TypeHashFilter = TypeHashFilter;
+            r_ctor_->DiscardOlderThanMonths = DiscardOlderThanMonths;
+            r_ctor_->DiscardWhenMissingDate = DiscardWhenMissingDate;
+            r_ctor_->DiscardAll = DiscardAll;
+            r_ctor_->SetCurrentSessionDateToAll = SetCurrentSessionDateToAll;
+            r_ctor_->SetCurrentSessionDateWhenMissingDate = SetCurrentSessionDateWhenMissingDate;
+            r_ctor_->_DiscardOlderThanDate = _DiscardOlderThanDate;
+        },
+        nb::arg("type_hash_filter") = 0, nb::arg("discard_older_than_months") = 0, nb::arg("discard_when_missing_date") = false, nb::arg("discard_all") = false, nb::arg("set_current_session_date_to_all") = false, nb::arg("set_current_session_date_when_missing_date") = false, nb::arg("_discard_older_than_date") = 0
+        )
+        .def_rw("type_hash_filter", &ImGuiSettingsCleanupArgs::TypeHashFilter, "Set to restrict cleanup to a given .ini type, e.g. == ImHashStr(\"Window\"), ImHashStr(\"Table\"). Otherwise every types supporting Cleanup will be affected.")
+        .def_rw("discard_older_than_months", &ImGuiSettingsCleanupArgs::DiscardOlderThanMonths, "Enable to discard entries older than XX months.")
+        .def_rw("discard_when_missing_date", &ImGuiSettingsCleanupArgs::DiscardWhenMissingDate, "Enable to discard entries missing a date.")
+        .def_rw("discard_all", &ImGuiSettingsCleanupArgs::DiscardAll, "Enable to discard all entries = same as calling ClearIniSettings() except it may be filtered.")
+        .def_rw("set_current_session_date_to_all", &ImGuiSettingsCleanupArgs::SetCurrentSessionDateToAll, "Enable to write current SessionDate to all supporting entries. // Let us know in #9460 if you use this.")
+        .def_rw("set_current_session_date_when_missing_date", &ImGuiSettingsCleanupArgs::SetCurrentSessionDateWhenMissingDate, "Enable to write current SessionDate to all supporting entries missing a date. // Let us know in #9460 if you use this.")
+        .def_rw("_discard_older_than_date", &ImGuiSettingsCleanupArgs::_DiscardOlderThanDate, "[Internal]")
         ;
 
 
@@ -2123,7 +2313,10 @@ void py_init_module_imgui_internal(nb::module_& m)
             .value("table_size_one", ImGuiLocKey_TableSizeOne, "")
             .value("table_size_all_fit", ImGuiLocKey_TableSizeAllFit, "")
             .value("table_size_all_default", ImGuiLocKey_TableSizeAllDefault, "")
+            .value("table_reset", ImGuiLocKey_TableReset, "")
             .value("table_reset_order", ImGuiLocKey_TableResetOrder, "")
+            .value("table_reset_visibility", ImGuiLocKey_TableResetVisibility, "")
+            .value("table_reset_sizing", ImGuiLocKey_TableResetSizing, "")
             .value("windowing_main_menu_bar", ImGuiLocKey_WindowingMainMenuBar, "")
             .value("windowing_popup", ImGuiLocKey_WindowingPopup, "")
             .value("windowing_untitled", ImGuiLocKey_WindowingUntitled, "")
@@ -2166,6 +2359,7 @@ void py_init_module_imgui_internal(nb::module_& m)
             .value("event_input_routing", ImGuiDebugLogFlags_EventInputRouting, "")
             .value("event_docking", ImGuiDebugLogFlags_EventDocking, "")
             .value("event_viewport", ImGuiDebugLogFlags_EventViewport, "")
+            .value("event_table", ImGuiDebugLogFlags_EventTable, "")
             .value("event_mask_", ImGuiDebugLogFlags_EventMask_, "")
             .value("output_to_tty", ImGuiDebugLogFlags_OutputToTTY, "Also send output to TTY")
             .value("output_to_debugger", ImGuiDebugLogFlags_OutputToDebugger, "Also send output to Debugger Console [Windows only]")
@@ -2204,7 +2398,7 @@ void py_init_module_imgui_internal(nb::module_& m)
     auto pyClassImGuiMetricsConfig =
         nb::class_<ImGuiMetricsConfig>
             (m, "MetricsConfig", "")
-        .def("__init__", [](ImGuiMetricsConfig * self, bool ShowDebugLog = false, bool ShowIDStackTool = false, bool ShowWindowsRects = false, bool ShowWindowsBeginOrder = false, bool ShowTablesRects = false, bool ShowDrawCmdMesh = true, bool ShowDrawCmdBoundingBoxes = true, bool ShowTextEncodingViewer = false, bool ShowTextureUsedRect = false, bool ShowDockingNodes = false, int ShowWindowsRectsType = -1, int ShowTablesRectsType = -1, int HighlightMonitorIdx = -1, ImGuiID HighlightViewportID = 0, bool ShowFontPreview = true)
+        .def("__init__", [](ImGuiMetricsConfig * self, bool ShowDebugLog = false, bool ShowIDStackTool = false, bool ShowWindowsRects = false, bool ShowWindowsBeginOrder = false, bool ShowTablesRects = false, bool ShowDrawCmdMesh = true, bool ShowDrawCmdBoundingBoxes = true, bool ShowTextEncodingViewer = false, bool ShowTextureUsedRect = false, bool ShowDockingNodes = false, int ShowWindowsRectsType = -1, int ShowTablesRectsType = -1, int HighlightMonitorIdx = -1, ImGuiID HighlightViewportID = 0, int SettingsDiscardMonths = 6, bool SettingsHighlightOldEntries = false, bool ShowFontPreview = true)
         {
             new (self) ImGuiMetricsConfig();  // placement new
             auto r_ctor_ = self;
@@ -2222,9 +2416,11 @@ void py_init_module_imgui_internal(nb::module_& m)
             r_ctor_->ShowTablesRectsType = ShowTablesRectsType;
             r_ctor_->HighlightMonitorIdx = HighlightMonitorIdx;
             r_ctor_->HighlightViewportID = HighlightViewportID;
+            r_ctor_->SettingsDiscardMonths = SettingsDiscardMonths;
+            r_ctor_->SettingsHighlightOldEntries = SettingsHighlightOldEntries;
             r_ctor_->ShowFontPreview = ShowFontPreview;
         },
-        nb::arg("show_debug_log") = false, nb::arg("show_id_stack_tool") = false, nb::arg("show_windows_rects") = false, nb::arg("show_windows_begin_order") = false, nb::arg("show_tables_rects") = false, nb::arg("show_draw_cmd_mesh") = true, nb::arg("show_draw_cmd_bounding_boxes") = true, nb::arg("show_text_encoding_viewer") = false, nb::arg("show_texture_used_rect") = false, nb::arg("show_docking_nodes") = false, nb::arg("show_windows_rects_type") = -1, nb::arg("show_tables_rects_type") = -1, nb::arg("highlight_monitor_idx") = -1, nb::arg("highlight_viewport_id") = 0, nb::arg("show_font_preview") = true
+        nb::arg("show_debug_log") = false, nb::arg("show_id_stack_tool") = false, nb::arg("show_windows_rects") = false, nb::arg("show_windows_begin_order") = false, nb::arg("show_tables_rects") = false, nb::arg("show_draw_cmd_mesh") = true, nb::arg("show_draw_cmd_bounding_boxes") = true, nb::arg("show_text_encoding_viewer") = false, nb::arg("show_texture_used_rect") = false, nb::arg("show_docking_nodes") = false, nb::arg("show_windows_rects_type") = -1, nb::arg("show_tables_rects_type") = -1, nb::arg("highlight_monitor_idx") = -1, nb::arg("highlight_viewport_id") = 0, nb::arg("settings_discard_months") = 6, nb::arg("settings_highlight_old_entries") = false, nb::arg("show_font_preview") = true
         )
         .def_rw("show_debug_log", &ImGuiMetricsConfig::ShowDebugLog, "")
         .def_rw("show_id_stack_tool", &ImGuiMetricsConfig::ShowIDStackTool, "")
@@ -2240,6 +2436,8 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("show_tables_rects_type", &ImGuiMetricsConfig::ShowTablesRectsType, "")
         .def_rw("highlight_monitor_idx", &ImGuiMetricsConfig::HighlightMonitorIdx, "")
         .def_rw("highlight_viewport_id", &ImGuiMetricsConfig::HighlightViewportID, "")
+        .def_rw("settings_discard_months", &ImGuiMetricsConfig::SettingsDiscardMonths, "")
+        .def_rw("settings_highlight_old_entries", &ImGuiMetricsConfig::SettingsHighlightOldEntries, "")
         .def_rw("show_font_preview", &ImGuiMetricsConfig::ShowFontPreview, "")
         ;
 
@@ -2282,7 +2480,7 @@ void py_init_module_imgui_internal(nb::module_& m)
 
 
     auto pyEnumContextHookType =
-        nb::enum_<ImGuiContextHookType>(m, "ContextHookType", nb::is_arithmetic(), nb::is_flag(), "[ADAPT_IMGUI_BUNDLE]: added ImGuiContextHookType_BeginWindow, ImGuiContextHookType_EndWindow, cf https://github.com/thedmd/imgui-node-editor/issues/242#issuecomment-1681806764")
+        nb::enum_<ImGuiContextHookType>(m, "ContextHookType", nb::is_arithmetic(), nb::is_flag(), "")
             .value("new_frame_pre", ImGuiContextHookType_NewFramePre, "")
             .value("new_frame_post", ImGuiContextHookType_NewFramePost, "")
             .value("end_frame_pre", ImGuiContextHookType_EndFramePre, "")
@@ -2290,9 +2488,7 @@ void py_init_module_imgui_internal(nb::module_& m)
             .value("render_pre", ImGuiContextHookType_RenderPre, "")
             .value("render_post", ImGuiContextHookType_RenderPost, "")
             .value("shutdown", ImGuiContextHookType_Shutdown, "")
-            .value("pending_removal_", ImGuiContextHookType_PendingRemoval_, "")
-            .value("begin_window", ImGuiContextHookType_BeginWindow, "")
-            .value("end_window", ImGuiContextHookType_EndWindow, "");
+            .value("pending_removal_", ImGuiContextHookType_PendingRemoval_, "");
 
 
     auto pyClassImGuiContextHook =
@@ -2323,15 +2519,17 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("style", &ImGuiContext::Style, "")
         .def_rw("config_flags_curr_frame", &ImGuiContext::ConfigFlagsCurrFrame, "= g.IO.ConfigFlags at the time of NewFrame()")
         .def_rw("config_flags_last_frame", &ImGuiContext::ConfigFlagsLastFrame, "")
+        .def_rw("font_atlases", &ImGuiContext::FontAtlases, "List of font atlases used by the context (generally only contains g.IO.Fonts aka the main font atlas)")
         .def_rw("font", &ImGuiContext::Font, "Currently bound font. (== FontStack.back().Font)")
         .def_rw("font_baked", &ImGuiContext::FontBaked, "Currently bound font at currently bound size. (== Font->GetFontBaked(FontSize))")
         .def_rw("font_size", &ImGuiContext::FontSize, "Currently bound font size == line height (== FontSizeBase + externals scales applied in the UpdateCurrentFontSize() function).")
         .def_rw("font_size_base", &ImGuiContext::FontSizeBase, "Font size before scaling == style.FontSizeBase == value passed to PushFont() when specified.")
         .def_rw("font_baked_scale", &ImGuiContext::FontBakedScale, "== FontBaked->Size / FontSize. Scale factor over baked size. Rarely used nowadays, very often == 1.0.")
-        .def_rw("font_rasterizer_density", &ImGuiContext::FontRasterizerDensity, "Current font density. Used by all calls to GetFontBaked().")
+        .def_rw("current_pixel_density", &ImGuiContext::CurrentPixelDensity, "Current font density. Used by all calls to GetFontBaked().")
         .def_rw("current_dpi_scale", &ImGuiContext::CurrentDpiScale, "Current window/viewport DpiScale == CurrentViewport->DpiScale")
         .def_rw("draw_list_shared_data", &ImGuiContext::DrawListSharedData, "")
         .def_rw("within_end_child_id", &ImGuiContext::WithinEndChildID, "Set within EndChild()")
+        .def_rw("within_end_popup_id", &ImGuiContext::WithinEndPopupID, "Set within EndPopup()")
         .def_rw("test_engine", &ImGuiContext::TestEngine, "Test engine user data")
         .def_rw("input_events_queue", &ImGuiContext::InputEventsQueue, "Input events which will be trickled/written into IO structure.")
         .def_rw("input_events_trail", &ImGuiContext::InputEventsTrail, "Past input events processed in NewFrame(). This is to allow domain-specific application to access e.g mouse/pen trail.")
@@ -2357,6 +2555,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("wheeling_window_release_timer", &ImGuiContext::WheelingWindowReleaseTimer, "")
         .def_rw("wheeling_window_wheel_remainder", &ImGuiContext::WheelingWindowWheelRemainder, "")
         .def_rw("wheeling_axis_avg", &ImGuiContext::WheelingAxisAvg, "")
+        .def_ro("mixed_value_label", &ImGuiContext::MixedValueLabel, "Value replacement when displaying a mixed value. Default to \"-\" (Unreal uses \"Multiple values\", Unity uses \"---\"). May be interpreted as a format: must not contain single %. Set to None to display original value.")
         .def_rw("debug_draw_id_conflicts_id", &ImGuiContext::DebugDrawIdConflictsId, "Set when we detect multiple items with the same identifier")
         .def_rw("debug_hook_id_info_id", &ImGuiContext::DebugHookIdInfoId, "Will call core hooks: DebugHookIdInfo() from GetID functions, used by ID Stack Tool [next HoveredId/ActiveId to not pull in an extra cache-line]")
         .def_rw("hovered_id", &ImGuiContext::HoveredId, "Hovered widget, filled during the frame")
@@ -2367,10 +2566,13 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("hovered_id_allow_overlap", &ImGuiContext::HoveredIdAllowOverlap, "")
         .def_rw("hovered_id_is_disabled", &ImGuiContext::HoveredIdIsDisabled, "At least one widget passed the rect test, but has been discarded by disabled flag or popup inhibit. May be True even if HoveredId == 0.")
         .def_rw("item_unclip_by_log", &ImGuiContext::ItemUnclipByLog, "Disable ItemAdd() clipping, essentially a memory-locality friendly copy of LogEnabled")
+        .def_rw("any_id_has_been_edited_this_frame", &ImGuiContext::AnyIdHasBeenEditedThisFrame, "")
         .def_rw("active_id", &ImGuiContext::ActiveId, "Active widget")
         .def_rw("active_id_is_alive", &ImGuiContext::ActiveIdIsAlive, "Active widget has been seen this frame (we can't use a bool as the ActiveId may change within the frame)")
         .def_rw("active_id_timer", &ImGuiContext::ActiveIdTimer, "")
         .def_rw("active_id_is_just_activated", &ImGuiContext::ActiveIdIsJustActivated, "Set at the time of activation for one frame")
+        .def_rw("active_id_was_selected", &ImGuiContext::ActiveIdWasSelected, "Active ID was selected at the time of activating")
+        .def_rw("active_id_was_sole_selected", &ImGuiContext::ActiveIdWasSoleSelected, "Active ID was sole selection at the time of activating")
         .def_rw("active_id_allow_overlap", &ImGuiContext::ActiveIdAllowOverlap, "Active widget allows another widget to steal active id (generally for overlapping widgets, but not always)")
         .def_rw("active_id_no_clear_on_focus_loss", &ImGuiContext::ActiveIdNoClearOnFocusLoss, "Disable losing active id if the active id window gets unfocused.")
         .def_rw("active_id_has_been_pressed_before", &ImGuiContext::ActiveIdHasBeenPressedBefore, "Track whether the active id led to a press (this is to allow changing between PressOnClick and PressOnRelease without pressing twice). Used by range_select branch.")
@@ -2387,6 +2589,8 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("active_id_value_on_activation", &ImGuiContext::ActiveIdValueOnActivation, "Backup of initial value at the time of activation. ONLY SET BY SPECIFIC WIDGETS: DragXXX and SliderXXX.")
         .def_rw("last_active_id", &ImGuiContext::LastActiveId, "Store the last non-zero ActiveId, useful for animation.")
         .def_rw("last_active_id_timer", &ImGuiContext::LastActiveIdTimer, "Store the last non-zero ActiveId timer since the beginning of activation, useful for animation.")
+        .def_rw("last_active_id_was_selected", &ImGuiContext::LastActiveIdWasSelected, "")
+        .def_rw("last_active_id_was_sole_selected", &ImGuiContext::LastActiveIdWasSoleSelected, "")
         .def_rw("last_key_mods_change_time", &ImGuiContext::LastKeyModsChangeTime, "Record the last time key mods changed (affect repeat delay when using shortcut logic)")
         .def_rw("last_key_mods_change_from_none_time", &ImGuiContext::LastKeyModsChangeFromNoneTime, "Record the last time key mods changed away from being 0 (affect repeat delay when using shortcut logic)")
         .def_rw("last_keyboard_key_press_time", &ImGuiContext::LastKeyboardKeyPressTime, "Record the last time a keyboard key (ignore mouse/gamepad ones) was pressed.")
@@ -2471,6 +2675,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("nav_just_moved_to_focus_scope_id", &ImGuiContext::NavJustMovedToFocusScopeId, "Just navigated to this focus scope id (result of a successfully MoveRequest).")
         .def_rw("nav_just_moved_to_key_mods", &ImGuiContext::NavJustMovedToKeyMods, "")
         .def_rw("nav_just_moved_to_is_tabbing", &ImGuiContext::NavJustMovedToIsTabbing, "Copy of ImGuiNavMoveFlags_IsTabbing. Maybe we should store whole flags.")
+        .def_rw("nav_just_moved_to_is_init", &ImGuiContext::NavJustMovedToIsInit, "Copy of ImGuiNavMoveFlags_IsTabbing. Maybe we should store whole flags.")
         .def_rw("nav_just_moved_to_has_selection_data", &ImGuiContext::NavJustMovedToHasSelectionData, "Copy of move result's ItemFlags & ImGuiItemFlags_HasSelectionUserData). Maybe we should just store ImGuiNavItemData.")
         .def_rw("config_nav_enable_tabbing", &ImGuiContext::ConfigNavEnableTabbing, "= True. Enable tabbing (Tab, Shift+Tab). PLEASE LET ME KNOW IF YOU USE THIS.")
         .def_rw("config_nav_windowing_with_gamepad", &ImGuiContext::ConfigNavWindowingWithGamepad, "= True. Enable Ctrl+Tab by holding ImGuiKey_GamepadFaceLeft (== ImGuiKey_NavGamepadMenu). When False, the button may still be used to toggle Menu layer.")
@@ -2517,6 +2722,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("current_tab_bar", &ImGuiContext::CurrentTabBar, "")
         .def_rw("current_tab_bar_stack", &ImGuiContext::CurrentTabBarStack, "")
         .def_rw("shrink_width_buffer", &ImGuiContext::ShrinkWidthBuffer, "")
+        .def_rw("config_docking_tab_bar_flags", &ImGuiContext::ConfigDockingTabBarFlags, "Basic TabBar flags for dock nodes. PLEASE LET ME KNOW IF YOU ARE USING THIS. (#9596, #8800, #3421)")
         .def_rw("box_select_state", &ImGuiContext::BoxSelectState, "")
         .def_rw("current_multi_select", &ImGuiContext::CurrentMultiSelect, "")
         .def_rw("multi_select_temp_data_stacked", &ImGuiContext::MultiSelectTempDataStacked, "Temporary multi-select data size (because we leave previous instances undestructed, we generally don't use MultiSelectTempData.Size)")
@@ -2540,7 +2746,6 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("data_type_zero_value", &ImGuiContext::DataTypeZeroValue, "0 for all data types")
         .def_rw("begin_menu_depth", &ImGuiContext::BeginMenuDepth, "")
         .def_rw("begin_combo_depth", &ImGuiContext::BeginComboDepth, "")
-        .def_rw("color_edit_options", &ImGuiContext::ColorEditOptions, "Store user options for color edit widgets")
         .def_rw("color_edit_current_id", &ImGuiContext::ColorEditCurrentID, "Set temporarily while inside of the parent-most ColorEdit4/ColorPicker4 (because they call each others).")
         .def_rw("color_edit_saved_id", &ImGuiContext::ColorEditSavedID, "ID we are saving/restoring HS for")
         .def_rw("color_edit_saved_hue", &ImGuiContext::ColorEditSavedHue, "Backup of last Hue associated to LastColor, so we can restore Hue in lossy RGB<>HSV round trips")
@@ -2569,11 +2774,13 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("platform_ime_data_prev", &ImGuiContext::PlatformImeDataPrev, "Previous frame data. When changed we call the platform_io.Platform_SetImeDataFn() handler.")
         .def_rw("user_textures", &ImGuiContext::UserTextures, "List of textures created/managed by user or third-party extension. Automatically appended into platform_io.Textures[].")
         .def_rw("dock_context", &ImGuiContext::DockContext, "")
+        .def_rw("session_date", &ImGuiContext::SessionDate, "Packed copy of platform_io.Platform_SessionDate, when valid.")
         .def_rw("settings_loaded", &ImGuiContext::SettingsLoaded, "")
         .def_rw("settings_dirty_timer", &ImGuiContext::SettingsDirtyTimer, "Save .ini Settings to memory when time reaches zero")
         .def_rw("settings_ini_data", &ImGuiContext::SettingsIniData, "In memory .ini settings")
         .def_rw("settings_handlers", &ImGuiContext::SettingsHandlers, "List of .ini settings handlers")
         .def_rw("hook_id_next", &ImGuiContext::HookIdNext, "Next available HookId")
+        .def_rw("begin_end_window_callback_user_data", &ImGuiContext::BeginEndWindowCallbackUserData, nb::for_setter(nb::arg("value").none()), "")
         .def_rw("log_enabled", &ImGuiContext::LogEnabled, "Currently capturing")
         .def_rw("log_line_first_item", &ImGuiContext::LogLineFirstItem, "")
         .def_rw("log_flags", &ImGuiContext::LogFlags, "Capture flags/type")
@@ -2763,7 +2970,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("menu_bar_offset", &ImGuiWindowTempData::MenuBarOffset, "MenuBarOffset.x is sort of equivalent of a per-layer CursorPos.x, saved/restored as we switch to the menu bar. The only situation when MenuBarOffset.y is > 0 if when (SafeAreaPadding.y > FramePadding.y), often used on TVs.")
         .def_rw("menu_columns", &ImGuiWindowTempData::MenuColumns, "Simplified columns storage for menu items measurement")
         .def_rw("tree_depth", &ImGuiWindowTempData::TreeDepth, "Current tree depth.")
-        .def_rw("tree_has_stack_data_depth_mask", &ImGuiWindowTempData::TreeHasStackDataDepthMask, "Store whether given depth has ImGuiTreeNodeStackData data. Could be turned into a ImU64 if necessary.")
+        .def_rw("tree_has_stack_data_depth_mask", &ImGuiWindowTempData::TreeHasStackDataDepthMask, "Store whether given depth has ImGuiTreeNodeStackData data. Could be turned into a ImU64 if necessary. Sync any changes with TREE_NODE_MAX_DEPTH/TREE_NODE_GET_DEPTH_MASK!")
         .def_rw("tree_records_clipped_nodes_y2_mask", &ImGuiWindowTempData::TreeRecordsClippedNodesY2Mask, "Store whether we should keep recording Y2. Cleared when passing clip max. Equivalent TreeHasStackDataDepthMask value should always be set.")
         .def_rw("child_windows", &ImGuiWindowTempData::ChildWindows, "")
         .def_rw("state_storage", &ImGuiWindowTempData::StateStorage, "Current persistent per-window storage (store e.g. tree node open/close state)")
@@ -2903,21 +3110,17 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def(nb::init<ImGuiContext *, const char *>(),
             nb::arg("context"), nb::arg("name"))
         .def("get_id",
-            [](ImGuiWindow & self, const char * str, std::optional<std::string> str_end = std::nullopt) -> ImGuiID
+            [](ImGuiWindow & self, const char * str) -> ImGuiID
             {
-                auto GetID_adapt_const_char_pointer_with_default_null = [&self](const char * str, std::optional<std::string> str_end = std::nullopt) -> ImGuiID
+                auto GetID_adapt_text_end_params = [&self](const char * str) -> ImGuiID
                 {
-                    const char * str_end_adapt_default_null = nullptr;
-                    if (str_end.has_value())
-                        str_end_adapt_default_null = str_end.value().c_str();
-
-                    auto lambda_result = self.GetID(str, str_end_adapt_default_null);
+                    auto lambda_result = self.GetID(str, NULL);
                     return lambda_result;
                 };
 
-                return GetID_adapt_const_char_pointer_with_default_null(str, str_end);
+                return GetID_adapt_text_end_params(str);
             },
-            nb::arg("str"), nb::arg("str_end").none() = nb::none(),
+            nb::arg("str"),
             "(private API)")
         .def("get_id",
             nb::overload_cast<const void *>(&ImGuiWindow::GetID),
@@ -2966,7 +3169,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("id_", &ImGuiTabItem::ID, "")
         .def_rw("flags", &ImGuiTabItem::Flags, "")
         .def_rw("window", &ImGuiTabItem::Window, "When TabItem is part of a DockNode's TabBar, we hold on to a window.")
-        .def_rw("last_frame_visible", &ImGuiTabItem::LastFrameVisible, "")
+        .def_rw("last_frame_visible", &ImGuiTabItem::LastFrameVisible, "TabItem visibility (not contents visibility)")
         .def_rw("last_frame_selected", &ImGuiTabItem::LastFrameSelected, "This allows us to infer an ordered list of the last activated tabs with little maintenance")
         .def_rw("offset", &ImGuiTabItem::Offset, "Position relative to beginning of tab bar")
         .def_rw("width", &ImGuiTabItem::Width, "Width currently displayed")
@@ -2976,6 +3179,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("begin_order", &ImGuiTabItem::BeginOrder, "BeginTabItem() order, used to re-order tabs after toggling ImGuiTabBarFlags_Reorderable")
         .def_rw("index_during_layout", &ImGuiTabItem::IndexDuringLayout, "Index only used during TabBarLayout(). Tabs gets reordered so 'Tabs[n].IndexDuringLayout == n' but may mismatch during additions.")
         .def_rw("want_close", &ImGuiTabItem::WantClose, "Marked as closed by SetTabItemClosed()")
+        .def_rw("contents_is_visible", &ImGuiTabItem::ContentsIsVisible, "")
         .def(nb::init<>())
         ;
 
@@ -2990,7 +3194,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("selected_tab_id", &ImGuiTabBar::SelectedTabId, "Selected tab/window")
         .def_rw("next_selected_tab_id", &ImGuiTabBar::NextSelectedTabId, "Next selected tab/window. Will also trigger a scrolling animation")
         .def_rw("next_scroll_to_tab_id", &ImGuiTabBar::NextScrollToTabId, "")
-        .def_rw("visible_tab_id", &ImGuiTabBar::VisibleTabId, "Can occasionally be != SelectedTabId (e.g. when previewing contents for Ctrl+Tab preview)")
+        .def_rw("visible_tab_contents_id", &ImGuiTabBar::VisibleTabContentsId, "Can occasionally be != SelectedTabId (e.g. when previewing contents for Ctrl+Tab preview)")
         .def_rw("curr_frame_visible", &ImGuiTabBar::CurrFrameVisible, "")
         .def_rw("prev_frame_visible", &ImGuiTabBar::PrevFrameVisible, "")
         .def_rw("bar_rect", &ImGuiTabBar::BarRect, "")
@@ -3012,6 +3216,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("begin_count", &ImGuiTabBar::BeginCount, "")
         .def_rw("want_layout", &ImGuiTabBar::WantLayout, "")
         .def_rw("visible_tab_was_submitted", &ImGuiTabBar::VisibleTabWasSubmitted, "")
+        .def_rw("last_tab_item_contents_appearing", &ImGuiTabBar::LastTabItemContentsAppearing, "")
         .def_rw("tabs_added_new", &ImGuiTabBar::TabsAddedNew, "Set to True when a new tab item or button has been added to the tab bar during last frame")
         .def_rw("scroll_button_enabled", &ImGuiTabBar::ScrollButtonEnabled, "")
         .def_rw("tabs_active_count", &ImGuiTabBar::TabsActiveCount, "Number of tabs submitted this frame.")
@@ -3026,7 +3231,7 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     auto pyClassImGuiTableColumn =
         nb::class_<ImGuiTableColumn>
-            (m, "TableColumn", " [Internal] sizeof() ~ 112\n We use the terminology \"Enabled\" to refer to a column that is not Hidden by user/api.\n We use the terminology \"Clipped\" to refer to a column that is out of sight because of scrolling/clipping.\n This is in contrast with some user-facing api such as IsItemVisible() / IsRectVisible() which use \"Visible\" to mean \"not clipped\".")
+            (m, "TableColumn", " [Internal] sizeof() ~ 120\n We use the terminology \"Enabled\" to refer to a column that is not Hidden by user/api.\n We use the terminology \"Clipped\" to refer to a column that is out of sight because of scrolling/clipping.\n This is in contrast with some user-facing api such as IsItemVisible() / IsRectVisible() which use \"Visible\" to mean \"not clipped\".")
         .def_rw("flags", &ImGuiTableColumn::Flags, "Flags after some patching (not directly same as provided by user). See ImGuiTableColumnFlags_")
         .def_rw("width_given", &ImGuiTableColumn::WidthGiven, "Final/actual width visible == (MaxX - MinX), locked in TableUpdateLayout(). May be > WidthRequest to honor minimum width, may be < WidthRequest to honor shrinking columns down in tight space.")
         .def_rw("min_x", &ImGuiTableColumn::MinX, "Absolute positions")
@@ -3037,7 +3242,8 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("stretch_weight", &ImGuiTableColumn::StretchWeight, "Master width weight when (Flags & _WidthStretch). Often around ~1.0 initially.")
         .def_rw("init_stretch_weight_or_width", &ImGuiTableColumn::InitStretchWeightOrWidth, "Value passed to TableSetupColumn(). For Width it is a content width (_without padding_).")
         .def_rw("clip_rect", &ImGuiTableColumn::ClipRect, "Clipping rectangle for the column")
-        .def_rw("user_id", &ImGuiTableColumn::UserID, "Optional, value passed to TableSetupColumn()")
+        .def_rw("id_", &ImGuiTableColumn::ID, "Hash of column name (ignoring top of ID stack), used for .ini persistence when available.")
+        .def_rw("user_data", &ImGuiTableColumn::UserData, "(Optional) User data value passed to TableSetupColumn()")
         .def_rw("work_min_x", &ImGuiTableColumn::WorkMinX, "Contents region min ~(MinX + CellPaddingX + CellSpacingX1) == cursor start position when entering column")
         .def_rw("work_max_x", &ImGuiTableColumn::WorkMaxX, "Contents region max ~(MaxX - CellPaddingX - CellSpacingX2)")
         .def_rw("item_width", &ImGuiTableColumn::ItemWidth, "Current item width for the column, preserved across rows")
@@ -3061,12 +3267,47 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("is_visible_y", &ImGuiTableColumn::IsVisibleY, "")
         .def_rw("is_request_output", &ImGuiTableColumn::IsRequestOutput, "Return value for TableSetColumnIndex() / TableNextColumn(): whether we request user to output contents or not.")
         .def_rw("is_skip_items", &ImGuiTableColumn::IsSkipItems, "Do we want item submissions to this column to be completely ignored (no layout will happen).")
-        .def_rw("is_preserve_width_auto", &ImGuiTableColumn::IsPreserveWidthAuto, "")
         .def_rw("nav_layer_current", &ImGuiTableColumn::NavLayerCurrent, "ImGuiNavLayer in 1 byte")
-        .def_rw("auto_fit_queue", &ImGuiTableColumn::AutoFitQueue, "Queue of 8 values for the next 8 frames to request auto-fit")
-        .def_rw("cannot_skip_items_queue", &ImGuiTableColumn::CannotSkipItemsQueue, "Queue of 8 values for the next 8 frames to disable Clipped/SkipItem")
         .def_rw("sort_directions_avail_list", &ImGuiTableColumn::SortDirectionsAvailList, "Ordered list of available sort directions (2-bits each, total 8-bits)")
         .def(nb::init<>())
+        ;
+
+
+    auto pyClassImGuiTableReconcileColumnData =
+        nb::class_<ImGuiTableReconcileColumnData>
+            (m, "TableReconcileColumnData", " Passed to TableSetupColumn()\n sizeof() ~ 24+120 bytes")
+        .def("__init__", [](ImGuiTableReconcileColumnData * self, ImGuiID ID = ImGuiID(), ImS16 NameOffset = ImS16(), ImGuiTableColumnFlags Flags = ImGuiTableColumnFlags(), float InitWidthOrWeight = float(), ImGuiID UserData = ImGuiID(), const std::optional<const ImGuiTableColumnIdx> & ColumnNewIdx = std::nullopt, const std::optional<const ImGuiTableColumnIdx> & ColumnOldIdx = std::nullopt, const std::optional<const ImGuiTableColumn> & ColumnOldData = std::nullopt)
+        {
+            new (self) ImGuiTableReconcileColumnData();  // placement new
+            auto r_ctor_ = self;
+            r_ctor_->ID = ID;
+            r_ctor_->NameOffset = NameOffset;
+            r_ctor_->Flags = Flags;
+            r_ctor_->InitWidthOrWeight = InitWidthOrWeight;
+            r_ctor_->UserData = UserData;
+            if (ColumnNewIdx.has_value())
+                r_ctor_->ColumnNewIdx = ColumnNewIdx.value();
+            else
+                r_ctor_->ColumnNewIdx = ImGuiTableColumnIdx();
+            if (ColumnOldIdx.has_value())
+                r_ctor_->ColumnOldIdx = ColumnOldIdx.value();
+            else
+                r_ctor_->ColumnOldIdx = ImGuiTableColumnIdx();
+            if (ColumnOldData.has_value())
+                r_ctor_->ColumnOldData = ColumnOldData.value();
+            else
+                r_ctor_->ColumnOldData = ImGuiTableColumn();
+        },
+        nb::arg("id_") = ImGuiID(), nb::arg("name_offset") = ImS16(), nb::arg("flags") = ImGuiTableColumnFlags(), nb::arg("init_width_or_weight") = float(), nb::arg("user_data") = ImGuiID(), nb::arg("column_new_idx").none() = nb::none(), nb::arg("column_old_idx").none() = nb::none(), nb::arg("column_old_data").none() = nb::none()
+        )
+        .def_rw("id_", &ImGuiTableReconcileColumnData::ID, "")
+        .def_rw("name_offset", &ImGuiTableReconcileColumnData::NameOffset, "")
+        .def_rw("flags", &ImGuiTableReconcileColumnData::Flags, "")
+        .def_rw("init_width_or_weight", &ImGuiTableReconcileColumnData::InitWidthOrWeight, "")
+        .def_rw("user_data", &ImGuiTableReconcileColumnData::UserData, "")
+        .def_rw("column_new_idx", &ImGuiTableReconcileColumnData::ColumnNewIdx, "Index in the current table.")
+        .def_rw("column_old_idx", &ImGuiTableReconcileColumnData::ColumnOldIdx, "Index in the previous frame table.")
+        .def_rw("column_old_data", &ImGuiTableReconcileColumnData::ColumnOldData, "Full backup of the column. Could be avoided by storing 1 of them and applying reconcile in the right order. Not worth bothering.")
         ;
 
 
@@ -3159,6 +3400,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("border_color_light", &ImGuiTable::BorderColorLight, "")
         .def_rw("border_x1", &ImGuiTable::BorderX1, "")
         .def_rw("border_x2", &ImGuiTable::BorderX2, "")
+        .def_rw("border_size", &ImGuiTable::BorderSize, "")
         .def_rw("host_indent_x", &ImGuiTable::HostIndentX, "")
         .def_rw("min_column_width", &ImGuiTable::MinColumnWidth, "")
         .def_rw("outer_padding_x", &ImGuiTable::OuterPaddingX, "")
@@ -3189,9 +3431,9 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("draw_splitter", &ImGuiTable::DrawSplitter, "Shortcut to TempData->DrawSplitter while in table. Isolate draw commands per columns to avoid switching clip rect constantly")
         .def_rw("instance_data_first", &ImGuiTable::InstanceDataFirst, "")
         .def_rw("instance_data_extra", &ImGuiTable::InstanceDataExtra, "FIXME-OPT: Using a small-vector pattern would be good.")
-        .def_rw("sort_specs_single", &ImGuiTable::SortSpecsSingle, "")
-        .def_rw("sort_specs_multi", &ImGuiTable::SortSpecsMulti, "FIXME-OPT: Using a small-vector pattern would be good.")
         .def_rw("sort_specs", &ImGuiTable::SortSpecs, "Public facing sorts specs, this is what we return in TableGetSortSpecs()")
+        .def_rw("sort_specs_multi", &ImGuiTable::SortSpecsMulti, "FIXME-OPT: Using a small-vector pattern would be good.")
+        .def_rw("sort_specs_single", &ImGuiTable::SortSpecsSingle, "")
         .def_rw("sort_specs_count", &ImGuiTable::SortSpecsCount, "")
         .def_rw("columns_enabled_count", &ImGuiTable::ColumnsEnabledCount, "Number of enabled columns (<= ColumnsCount)")
         .def_rw("columns_enabled_fixed_count", &ImGuiTable::ColumnsEnabledFixedCount, "Number of enabled columns using fixed width (<= ColumnsCount)")
@@ -3223,7 +3465,9 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("nav_layer", &ImGuiTable::NavLayer, "ImGuiNavLayer at the time of BeginTable().")
         .def_rw("is_layout_locked", &ImGuiTable::IsLayoutLocked, "Set by TableUpdateLayout() which is called when beginning the first row.")
         .def_rw("is_inside_row", &ImGuiTable::IsInsideRow, "Set when inside TableBeginRow()/TableEndRow().")
+        .def_rw("is_new_table", &ImGuiTable::IsNewTable, "")
         .def_rw("is_initializing", &ImGuiTable::IsInitializing, "")
+        .def_rw("is_reconcile_mode", &ImGuiTable::IsReconcileMode, "")
         .def_rw("is_sort_specs_dirty", &ImGuiTable::IsSortSpecsDirty, "")
         .def_rw("is_using_headers", &ImGuiTable::IsUsingHeaders, "Set when the first row had the ImGuiTableRowFlags_Headers flag.")
         .def_rw("is_context_popup_open", &ImGuiTable::IsContextPopupOpen, "Set when default context menu is open (also see: ContextPopupColumn, InstanceInteracted).")
@@ -3231,8 +3475,11 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("is_settings_request_load", &ImGuiTable::IsSettingsRequestLoad, "")
         .def_rw("is_settings_dirty", &ImGuiTable::IsSettingsDirty, "Set when table settings have changed and needs to be reported into ImGuiTableSettings data.")
         .def_rw("is_default_display_order", &ImGuiTable::IsDefaultDisplayOrder, "Set when display order is unchanged from default (DisplayOrder contains 0...Count-1)")
-        .def_rw("is_reset_all_request", &ImGuiTable::IsResetAllRequest, "")
+        .def_rw("is_default_visibility", &ImGuiTable::IsDefaultVisibility, "Set when enabled/visibility is unchanged from default")
+        .def_rw("is_reset_all_request", &ImGuiTable::IsResetAllRequest, "Set to queue a call to TableResetSettings() in BeginTable()")
         .def_rw("is_reset_display_order_request", &ImGuiTable::IsResetDisplayOrderRequest, "")
+        .def_rw("is_reset_visibility_request", &ImGuiTable::IsResetVisibilityRequest, "")
+        .def_rw("is_reset_sizes_request", &ImGuiTable::IsResetSizesRequest, "")
         .def_rw("is_unfrozen_rows", &ImGuiTable::IsUnfrozenRows, "Set when we got past the frozen row.")
         .def_rw("is_default_sizing_policy", &ImGuiTable::IsDefaultSizingPolicy, "Set if user didn't explicitly set a sizing policy in BeginTable()")
         .def_rw("is_active_id_alive_before_table", &ImGuiTable::IsActiveIdAliveBeforeTable, "")
@@ -3247,12 +3494,14 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     auto pyClassImGuiTableTempData =
         nb::class_<ImGuiTableTempData>
-            (m, "TableTempData", " Transient data that are only needed between BeginTable() and EndTable(), those buffers are shared (1 per level of stacked table).\n - Accessing those requires chasing an extra pointer so for very frequently used data we leave them in the main table structure.\n - We also leave out of this structure data that tend to be particularly useful for debugging/metrics.\n FIXME-TABLE: more transient data could be stored in a stacked ImGuiTableTempData: e.g. SortSpecs.\n sizeof() ~ 136 bytes.")
+            (m, "TableTempData", " Transient data that are only needed between BeginTable() and EndTable(), those buffers are shared (1 per level of stacked table).\n - Accessing those requires chasing an extra pointer so for very frequently used data we leave them in the main table structure.\n - We also leave out of this structure data that tend to be particularly useful for debugging/metrics.\n FIXME-TABLE: more transient data could be stored in a stacked ImGuiTableTempData: e.g. SortSpecs.\n sizeof() ~ 176 bytes.")
         .def_rw("window_id", &ImGuiTableTempData::WindowID, "Shortcut to g.Tables[TableIndex]->OuterWindow->ID.")
         .def_rw("table_index", &ImGuiTableTempData::TableIndex, "Index in g.Tables.Buf[] pool")
         .def_rw("last_time_active", &ImGuiTableTempData::LastTimeActive, "Last timestamp this structure was used")
         .def_rw("angled_headers_extra_width", &ImGuiTableTempData::AngledHeadersExtraWidth, "Used in EndTable()")
-        .def_rw("angled_headers_requests", &ImGuiTableTempData::AngledHeadersRequests, "Used in TableAngledHeadersRow()")
+        .def_rw("border_outer_sizes", &ImGuiTableTempData::BorderOuterSizes, "")
+        .def_rw("angled_headers_requests", &ImGuiTableTempData::AngledHeadersRequests, "Used in TableAngledHeadersRow() // FIXME: Single instance is enough?")
+        .def_rw("old_columns_raw_data", &ImGuiTableTempData::OldColumnsRawData, "Used in BeginTable() -> TableUpdateLayout() when resizing.")
         .def_rw("user_outer_size", &ImGuiTableTempData::UserOuterSize, "outer_size.x passed to BeginTable()")
         .def_rw("draw_splitter", &ImGuiTableTempData::DrawSplitter, "")
         .def_rw("host_backup_work_rect", &ImGuiTableTempData::HostBackupWorkRect, "Backup of InnerWindow->WorkRect at the end of BeginTable()")
@@ -3263,6 +3512,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("host_backup_columns_offset", &ImGuiTableTempData::HostBackupColumnsOffset, "Backup of OuterWindow->DC.ColumnsOffset at the end of BeginTable()")
         .def_rw("host_backup_item_width", &ImGuiTableTempData::HostBackupItemWidth, "Backup of OuterWindow->DC.ItemWidth at the end of BeginTable()")
         .def_rw("host_backup_item_width_stack_size", &ImGuiTableTempData::HostBackupItemWidthStackSize, "Backup of OuterWindow->DC.ItemWidthStack.Size at the end of BeginTable()")
+        .def_rw("host_backup_layout_type", &ImGuiTableTempData::HostBackupLayoutType, "Backup of InnerWindow->DC.LayoutType at the end of BeginTable()")
         .def(nb::init<>())
         ;
 
@@ -3271,7 +3521,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         nb::class_<ImGuiTableColumnSettings>
             (m, "TableColumnSettings", "sizeof() ~ 16")
         .def_rw("width_or_weight", &ImGuiTableColumnSettings::WidthOrWeight, "")
-        .def_rw("user_id", &ImGuiTableColumnSettings::UserID, "")
+        .def_rw("id_", &ImGuiTableColumnSettings::ID, "")
         .def_rw("index", &ImGuiTableColumnSettings::Index, "")
         .def_rw("display_order", &ImGuiTableColumnSettings::DisplayOrder, "")
         .def_rw("sort_order", &ImGuiTableColumnSettings::SortOrder, "")
@@ -3287,13 +3537,261 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("ref_scale", &ImGuiTableSettings::RefScale, "Reference scale to be able to rescale columns on font/dpi changes.")
         .def_rw("columns_count", &ImGuiTableSettings::ColumnsCount, "")
         .def_rw("columns_count_max", &ImGuiTableSettings::ColumnsCountMax, "Maximum number of columns this settings instance can store, we can recycle a settings instance with lower number of columns but not higher")
-        .def_rw("want_apply", &ImGuiTableSettings::WantApply, "Set when loaded from .ini data (to enable merging/loading .ini data into an already running context)")
+        .def_rw("last_used_date", &ImGuiTableSettings::LastUsedDate, "")
         .def(nb::init<>())
         .def("get_column_settings",
             &ImGuiTableSettings::GetColumnSettings,
             "(private API)",
             nb::rv_policy::reference)
         ;
+
+
+    m.def("table_open_context_menu",
+        nb::overload_cast<int>(ImGui::TableOpenContextMenu), nb::arg("column_n") = -1);
+
+    m.def("table_set_column_width",
+        nb::overload_cast<int, float>(ImGui::TableSetColumnWidth), nb::arg("column_n"), nb::arg("width"));
+
+    m.def("table_set_column_sort_direction",
+        nb::overload_cast<int, ImGuiSortDirection, bool>(ImGui::TableSetColumnSortDirection), nb::arg("column_n"), nb::arg("sort_direction"), nb::arg("append_to_sort_specs"));
+
+    m.def("table_get_hovered_row",
+        nb::overload_cast<>(ImGui::TableGetHoveredRow), "Retrieve *PREVIOUS FRAME* hovered row. This difference with TableGetHoveredColumn() is the reason why this is not public yet.");
+
+    m.def("table_get_header_row_height",
+        nb::overload_cast<>(ImGui::TableGetHeaderRowHeight));
+
+    m.def("table_get_header_angled_max_label_width",
+        nb::overload_cast<>(ImGui::TableGetHeaderAngledMaxLabelWidth));
+
+    m.def("table_push_background_channel",
+        nb::overload_cast<>(ImGui::TablePushBackgroundChannel));
+
+    m.def("table_pop_background_channel",
+        nb::overload_cast<>(ImGui::TablePopBackgroundChannel));
+
+    m.def("table_push_column_channel",
+        nb::overload_cast<int>(ImGui::TablePushColumnChannel), nb::arg("column_n"));
+
+    m.def("table_pop_column_channel",
+        nb::overload_cast<>(ImGui::TablePopColumnChannel));
+
+    m.def("get_current_table",
+        ImGui::GetCurrentTable,
+        " Tables: Internals\n(private API)",
+        nb::rv_policy::reference);
+
+    m.def("table_find_by_id",
+        nb::overload_cast<ImGuiID>(ImGui::TableFindByID),
+        nb::arg("id_"),
+        nb::rv_policy::reference);
+
+    m.def("begin_table_ex",
+        [](const char * name, ImGuiID id, int columns_count, ImGuiTableFlags flags = 0, const std::optional<const ImVec2> & outer_size = std::nullopt, float inner_width = 0.0f) -> bool
+        {
+            auto BeginTableEx_adapt_mutable_param_with_default_value = [](const char * name, ImGuiID id, int columns_count, ImGuiTableFlags flags = 0, const std::optional<const ImVec2> & outer_size = std::nullopt, float inner_width = 0.0f) -> bool
+            {
+
+                const ImVec2& outer_size_or_default = [&]() -> const ImVec2 {
+                    if (outer_size.has_value())
+                        return outer_size.value();
+                    else
+                        return ImVec2(0, 0);
+                }();
+
+                auto lambda_result = ImGui::BeginTableEx(name, id, columns_count, flags, outer_size_or_default, inner_width);
+                return lambda_result;
+            };
+
+            return BeginTableEx_adapt_mutable_param_with_default_value(name, id, columns_count, flags, outer_size, inner_width);
+        },
+        nb::arg("name"), nb::arg("id_"), nb::arg("columns_count"), nb::arg("flags") = 0, nb::arg("outer_size").none() = nb::none(), nb::arg("inner_width") = 0.0f,
+        "Python bindings defaults:\n    If outer_size is None, then its default value will be: ImVec2(0, 0)");
+
+    m.def("table_begin_init_memory",
+        nb::overload_cast<ImGuiTable *, int>(ImGui::TableBeginInitMemory), nb::arg("table"), nb::arg("columns_count"));
+
+    m.def("table_apply_queued_requests",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableApplyQueuedRequests), nb::arg("table"));
+
+    m.def("table_setup_draw_channels",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableSetupDrawChannels), nb::arg("table"));
+
+    m.def("table_reconcile_columns",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableReconcileColumns), nb::arg("table"));
+
+    m.def("table_update_layout",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableUpdateLayout), nb::arg("table"));
+
+    m.def("table_update_borders",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableUpdateBorders), nb::arg("table"));
+
+    m.def("table_update_columns_weight_from_width",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableUpdateColumnsWeightFromWidth), nb::arg("table"));
+
+    m.def("table_apply_external_unclip_rect",
+        nb::overload_cast<ImGuiTable *, ImRect &>(ImGui::TableApplyExternalUnclipRect), nb::arg("table"), nb::arg("rect"));
+
+    m.def("table_draw_borders",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableDrawBorders), nb::arg("table"));
+
+    m.def("table_draw_default_context_menu",
+        nb::overload_cast<ImGuiTable *, ImGuiTableFlags>(ImGui::TableDrawDefaultContextMenu), nb::arg("table"), nb::arg("flags_for_section_to_display"));
+
+    m.def("table_begin_context_menu_popup",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableBeginContextMenuPopup), nb::arg("table"));
+
+    m.def("table_merge_draw_channels",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableMergeDrawChannels), nb::arg("table"));
+
+    m.def("table_get_instance_data",
+        nb::overload_cast<ImGuiTable *, int>(ImGui::TableGetInstanceData),
+        nb::arg("table"), nb::arg("instance_no"),
+        "(private API)",
+        nb::rv_policy::reference);
+
+    m.def("table_get_instance_id",
+        nb::overload_cast<ImGuiTable *, int>(ImGui::TableGetInstanceID),
+        nb::arg("table"), nb::arg("instance_no"),
+        "(private API)");
+
+    m.def("table_fix_display_order",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableFixDisplayOrder), nb::arg("table"));
+
+    m.def("table_sort_specs_sanitize",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableSortSpecsSanitize), nb::arg("table"));
+
+    m.def("table_sort_specs_build",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableSortSpecsBuild), nb::arg("table"));
+
+    m.def("table_init_column_defaults",
+        nb::overload_cast<ImGuiTable *, ImGuiTableColumn *, ImGuiTableColumnFlags>(ImGui::TableInitColumnDefaults), nb::arg("table"), nb::arg("column"), nb::arg("init_mask"));
+
+    m.def("table_get_column_next_sort_direction",
+        nb::overload_cast<ImGuiTableColumn *>(ImGui::TableGetColumnNextSortDirection), nb::arg("column"));
+
+    m.def("table_fix_column_sort_direction",
+        nb::overload_cast<ImGuiTable *, ImGuiTableColumn *>(ImGui::TableFixColumnSortDirection), nb::arg("table"), nb::arg("column"));
+
+    m.def("table_get_column_width_auto",
+        nb::overload_cast<ImGuiTable *, ImGuiTableColumn *>(ImGui::TableGetColumnWidthAuto), nb::arg("table"), nb::arg("column"));
+
+    m.def("table_begin_row",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableBeginRow), nb::arg("table"));
+
+    m.def("table_end_row",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableEndRow), nb::arg("table"));
+
+    m.def("table_begin_cell",
+        nb::overload_cast<ImGuiTable *, int>(ImGui::TableBeginCell), nb::arg("table"), nb::arg("column_n"));
+
+    m.def("table_end_cell",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableEndCell), nb::arg("table"));
+
+    m.def("table_get_cell_bg_rect",
+        nb::overload_cast<const ImGuiTable *, int>(ImGui::TableGetCellBgRect), nb::arg("table"), nb::arg("column_n"));
+
+    m.def("table_get_column_name",
+        nb::overload_cast<const ImGuiTable *, int>(ImGui::TableGetColumnName),
+        nb::arg("table"), nb::arg("column_n"),
+        nb::rv_policy::reference);
+
+    m.def("table_get_column_resize_id",
+        nb::overload_cast<ImGuiTable *, int, int>(ImGui::TableGetColumnResizeID), nb::arg("table"), nb::arg("column_n"), nb::arg("instance_no") = 0);
+
+    m.def("table_calc_max_column_width",
+        nb::overload_cast<const ImGuiTable *, int>(ImGui::TableCalcMaxColumnWidth), nb::arg("table"), nb::arg("column_n"));
+
+    m.def("table_set_column_width_auto_single",
+        nb::overload_cast<ImGuiTable *, int>(ImGui::TableSetColumnWidthAutoSingle), nb::arg("table"), nb::arg("column_n"));
+
+    m.def("table_set_column_width_auto_all",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableSetColumnWidthAutoAll), nb::arg("table"));
+
+    m.def("table_set_column_display_order",
+        nb::overload_cast<ImGuiTable *, int, int>(ImGui::TableSetColumnDisplayOrder), nb::arg("table"), nb::arg("column_n"), nb::arg("dst_order"));
+
+    m.def("table_queue_set_column_display_order",
+        nb::overload_cast<ImGuiTable *, int, int>(ImGui::TableQueueSetColumnDisplayOrder), nb::arg("table"), nb::arg("column_n"), nb::arg("dst_order"));
+
+    m.def("table_remove",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableRemove), nb::arg("table"));
+
+    m.def("table_gc_compact_transient_buffers",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableGcCompactTransientBuffers), nb::arg("table"));
+
+    m.def("table_gc_compact_transient_buffers",
+        nb::overload_cast<ImGuiTableTempData *>(ImGui::TableGcCompactTransientBuffers), nb::arg("table"));
+
+    m.def("table_gc_compact_settings",
+        nb::overload_cast<>(ImGui::TableGcCompactSettings));
+
+    m.def("table_load_settings",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableLoadSettings), nb::arg("table"));
+
+    m.def("table_load_settings_for_columns",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableLoadSettingsForColumns), nb::arg("table"));
+
+    m.def("table_load_settings_for_column",
+        nb::overload_cast<ImGuiTableColumn *, ImGuiTableColumnSettings *, ImGuiTableFlags>(ImGui::TableLoadSettingsForColumn), nb::arg("column"), nb::arg("column_settings"), nb::arg("load_flags"));
+
+    m.def("table_save_settings",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableSaveSettings), nb::arg("table"));
+
+    m.def("table_reset_settings",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableResetSettings), nb::arg("table"));
+
+    m.def("table_get_bound_settings",
+        nb::overload_cast<ImGuiTable *>(ImGui::TableGetBoundSettings),
+        nb::arg("table"),
+        nb::rv_policy::reference);
+
+    m.def("table_settings_add_settings_handler",
+        nb::overload_cast<>(ImGui::TableSettingsAddSettingsHandler));
+
+    m.def("table_settings_create",
+        nb::overload_cast<ImGuiID, int>(ImGui::TableSettingsCreate),
+        nb::arg("id_"), nb::arg("columns_count"),
+        nb::rv_policy::reference);
+
+    m.def("table_settings_find_by_id",
+        nb::overload_cast<ImGuiID>(ImGui::TableSettingsFindByID),
+        nb::arg("id_"),
+        nb::rv_policy::reference);
+
+    m.def("set_window_clip_rect_before_set_channel",
+        ImGui::SetWindowClipRectBeforeSetChannel, nb::arg("window"), nb::arg("clip_rect"));
+
+    m.def("begin_columns",
+        ImGui::BeginColumns,
+        nb::arg("str_id"), nb::arg("count"), nb::arg("flags") = 0,
+        "setup number of columns. use an identifier to distinguish multiple column sets. close with EndColumns().");
+
+    m.def("end_columns",
+        ImGui::EndColumns, "close columns");
+
+    m.def("push_column_clip_rect",
+        ImGui::PushColumnClipRect, nb::arg("column_index"));
+
+    m.def("push_columns_background",
+        ImGui::PushColumnsBackground);
+
+    m.def("pop_columns_background",
+        ImGui::PopColumnsBackground);
+
+    m.def("get_columns_id",
+        ImGui::GetColumnsID, nb::arg("str_id"), nb::arg("count"));
+
+    m.def("find_or_create_columns",
+        ImGui::FindOrCreateColumns,
+        nb::arg("window"), nb::arg("id_"),
+        nb::rv_policy::reference);
+
+    m.def("get_column_offset_from_norm",
+        ImGui::GetColumnOffsetFromNorm, nb::arg("columns"), nb::arg("offset_norm"));
+
+    m.def("get_column_norm_from_offset",
+        ImGui::GetColumnNormFromOffset, nb::arg("columns"), nb::arg("offset"));
 
 
     m.def("get_io",
@@ -3307,15 +3805,12 @@ void py_init_module_imgui_internal(nb::module_& m)
         nb::rv_policy::reference);
 
     m.def("get_scale",
-        ImGui::GetScale, "(private API)\n\n FIXME-DPI: I don't want to formalize this just yet. Because reasons. Please don't use.");
+        ImGui::GetScale, "(private API)\n\n FIXME-DPI: PLEASE DO NOT USE. I don't want to formalize this just yet. Because reasons.");
 
     m.def("get_current_window_read",
         ImGui::GetCurrentWindowRead,
         "(private API)",
         nb::rv_policy::reference);
-
-    m.def("get_current_window",
-        ImGui::GetCurrentWindow, nb::rv_policy::reference);
 
     m.def("find_window_by_id",
         ImGui::FindWindowByID,
@@ -3391,8 +3886,14 @@ void py_init_module_imgui_internal(nb::module_& m)
         nb::arg("window"), nb::arg("p"),
         "(private API)");
 
+    m.def("set_next_window_flags",
+        ImGui::SetNextWindowFlags, nb::arg("flags"), nb::arg("enabled"));
+
+    m.def("set_next_window_child_flags",
+        ImGui::SetNextWindowChildFlags, nb::arg("flags"), nb::arg("enabled"));
+
     m.def("focus_window",
-        ImGui::FocusWindow, nb::arg("window"), nb::arg("flags") = 0);
+        ImGui::FocusWindow, nb::arg("window").none(), nb::arg("flags") = 0);
 
     m.def("focus_top_most_window_under_one",
         ImGui::FocusTopMostWindowUnderOne, nb::arg("under_this_window"), nb::arg("ignore_window"), nb::arg("filter_viewport"), nb::arg("flags"));
@@ -3425,7 +3926,7 @@ void py_init_module_imgui_internal(nb::module_& m)
     m.def("register_user_texture",
         ImGui::RegisterUserTexture,
         nb::arg("tex"),
-        "Register external texture. EXPERIMENTAL: DO NOT USE YET.");
+        "Register external texture. EXPERIMENTAL.");
 
     m.def("unregister_user_texture",
         ImGui::UnregisterUserTexture, nb::arg("tex"));
@@ -3442,11 +3943,13 @@ void py_init_module_imgui_internal(nb::module_& m)
     m.def("update_current_font_size",
         ImGui::UpdateCurrentFontSize, nb::arg("restore_font_size_after_scaling"));
 
-    m.def("set_font_rasterizer_density",
-        ImGui::SetFontRasterizerDensity, nb::arg("rasterizer_density"));
+    m.def("set_pixel_density",
+        ImGui::SetPixelDensity,
+        nb::arg("pixel_density"),
+        "was SetFontRasterizerDensity()");
 
-    m.def("get_font_rasterizer_density",
-        ImGui::GetFontRasterizerDensity, "(private API)");
+    m.def("get_pixel_density",
+        ImGui::GetPixelDensity, "(private API)");
 
     m.def("get_rounded_font_size",
         ImGui::GetRoundedFontSize,
@@ -3510,6 +4013,11 @@ void py_init_module_imgui_internal(nb::module_& m)
     m.def("update_mouse_moving_window_end_frame",
         ImGui::UpdateMouseMovingWindowEndFrame);
 
+    m.def("find_latest_input_event",
+        ImGui::FindLatestInputEvent,
+        nb::arg("ctx"), nb::arg("type"), nb::arg("arg") = -1,
+        nb::rv_policy::reference);
+
     m.def("translate_windows_in_viewport",
         ImGui::TranslateWindowsInViewport, nb::arg("viewport"), nb::arg("old_pos"), nb::arg("new_pos"), nb::arg("old_size"), nb::arg("new_size"));
 
@@ -3543,6 +4051,11 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     m.def("clear_ini_settings",
         ImGui::ClearIniSettings);
+
+    m.def("cleanup_ini_settings",
+        ImGui::CleanupIniSettings,
+        nb::arg("args"),
+        "[BETA] Expected to turn into a public API. Please report if you are using this!");
 
     m.def("add_settings_handler",
         ImGui::AddSettingsHandler, nb::arg("handler"));
@@ -3648,7 +4161,16 @@ void py_init_module_imgui_internal(nb::module_& m)
         "Push given value as-is at the top of the ID stack (whereas PushID combines old and new hashes)");
 
     m.def("get_id_with_seed",
-        nb::overload_cast<const char *, const char *, ImGuiID>(ImGui::GetIDWithSeed), nb::arg("str_id_begin"), nb::arg("str_id_end"), nb::arg("seed"));
+        [](const char * str_id_begin, ImGuiID seed) -> ImGuiID
+        {
+            auto GetIDWithSeed_adapt_text_end_params = [](const char * str_id_begin, ImGuiID seed) -> ImGuiID
+            {
+                auto lambda_result = ImGui::GetIDWithSeed(str_id_begin, str_id_begin ? str_id_begin + strlen(str_id_begin) : nullptr, seed);
+                return lambda_result;
+            };
+
+            return GetIDWithSeed_adapt_text_end_params(str_id_begin, seed);
+        },     nb::arg("str_id_begin"), nb::arg("seed"));
 
     m.def("get_id_with_seed",
         nb::overload_cast<int, ImGuiID>(ImGui::GetIDWithSeed), nb::arg("n"), nb::arg("seed"));
@@ -3727,27 +4249,26 @@ void py_init_module_imgui_internal(nb::module_& m)
         "Start logging/capturing to internal buffer");
 
     m.def("log_rendered_text",
-        [](const ImVec2 * ref_pos, const char * text, std::optional<std::string> text_end = std::nullopt)
+        [](const ImVec2 * ref_pos, const char * text)
         {
-            auto LogRenderedText_adapt_const_char_pointer_with_default_null = [](const ImVec2 * ref_pos, const char * text, std::optional<std::string> text_end = std::nullopt)
+            auto LogRenderedText_adapt_text_end_params = [](const ImVec2 * ref_pos, const char * text)
             {
-                const char * text_end_adapt_default_null = nullptr;
-                if (text_end.has_value())
-                    text_end_adapt_default_null = text_end.value().c_str();
-
-                ImGui::LogRenderedText(ref_pos, text, text_end_adapt_default_null);
+                ImGui::LogRenderedText(ref_pos, text, NULL);
             };
 
-            LogRenderedText_adapt_const_char_pointer_with_default_null(ref_pos, text, text_end);
-        },     nb::arg("ref_pos"), nb::arg("text"), nb::arg("text_end").none() = nb::none());
+            LogRenderedText_adapt_text_end_params(ref_pos, text);
+        },     nb::arg("ref_pos"), nb::arg("text"));
 
     m.def("log_set_next_text_decoration",
         ImGui::LogSetNextTextDecoration, nb::arg("prefix"), nb::arg("suffix"));
 
     m.def("begin_child_ex",
-        ImGui::BeginChildEx,
-        nb::arg("name"), nb::arg("id_"), nb::arg("size_arg"), nb::arg("child_flags"), nb::arg("window_flags"),
-        "Childs");
+        ImGui::BeginChildEx, nb::arg("name"), nb::arg("id_"), nb::arg("size_arg"), nb::arg("child_flags"), nb::arg("window_flags"));
+
+    m.def("find_front_most_visible_child_window",
+        ImGui::FindFrontMostVisibleChildWindow,
+        nb::arg("window"),
+        nb::rv_policy::reference);
 
     m.def("begin_popup_ex",
         nb::overload_cast<ImGuiID, ImGuiWindowFlags>(ImGui::BeginPopupEx), nb::arg("id_"), nb::arg("extra_window_flags"));
@@ -3831,7 +4352,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         nb::overload_cast<ImGuiID, const ImRect &, ImGuiComboFlags>(ImGui::BeginComboPopup), nb::arg("popup_id"), nb::arg("bb"), nb::arg("flags"));
 
     m.def("begin_combo_preview",
-        ImGui::BeginComboPreview);
+        ImGui::BeginComboPreview, "Submit preview contents a combo. Call this after EndCombo() to display contents that's more than just a text label.");
 
     m.def("end_combo_preview",
         ImGui::EndComboPreview);
@@ -3879,7 +4400,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         ImGui::NavUpdateCurrentWindowIsScrollPushableX);
 
     m.def("set_nav_window",
-        ImGui::SetNavWindow, nb::arg("window"));
+        ImGui::SetNavWindow, nb::arg("window").none());
 
     m.def("set_nav_id",
         ImGui::SetNavID, nb::arg("id_"), nb::arg("nav_layer"), nb::arg("focus_scope_id"), nb::arg("rect_rel"));
@@ -4009,9 +4530,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         ImGui::SetKeyOwnersForKeyChord, nb::arg("key"), nb::arg("owner_id"), nb::arg("flags") = 0);
 
     m.def("set_item_key_owner",
-        nb::overload_cast<ImGuiKey, ImGuiInputFlags>(ImGui::SetItemKeyOwner),
-        nb::arg("key"), nb::arg("flags"),
-        "Set key owner to last item if it is hovered or active. Equivalent to 'if (IsItemHovered() || IsItemActive()) { SetKeyOwner(key, GetItemID());'.");
+        nb::overload_cast<ImGuiKey, ImGuiInputFlags>(ImGui::SetItemKeyOwner), nb::arg("key"), nb::arg("flags"));
 
     m.def("test_key_owner",
         ImGui::TestKeyOwner,
@@ -4211,40 +4730,6 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     m.def("dock_builder_set_node_size",
         ImGui::DockBuilderSetNodeSize, nb::arg("node_id"), nb::arg("size"));
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
-    //
-
-
-    auto pyClassDockBuilderSplitNodeResult =
-        nb::class_<ImGui::DockBuilderSplitNodeResult>
-            (m, "DockBuilderSplitNodeResult", "")
-        .def("__init__", [](ImGui::DockBuilderSplitNodeResult * self, ImGuiID id_at_dir = ImGuiID(), ImGuiID id_at_opposite_dir = ImGuiID())
-        {
-            new (self) ImGui::DockBuilderSplitNodeResult();  // placement new
-            auto r_ctor_ = self;
-            r_ctor_->id_at_dir = id_at_dir;
-            r_ctor_->id_at_opposite_dir = id_at_opposite_dir;
-        },
-        nb::arg("id_at_dir") = ImGuiID(), nb::arg("id_at_opposite_dir") = ImGuiID()
-        )
-        .def_rw("id_at_dir", &ImGui::DockBuilderSplitNodeResult::id_at_dir, "")
-        .def_rw("id_at_opposite_dir", &ImGui::DockBuilderSplitNodeResult::id_at_opposite_dir, "")
-        ;
-
-
-    m.def("dock_builder_split_node",
-        [](ImGuiID node_id, ImGuiDir split_dir, float size_ratio_for_node_at_dir) -> ImGui::DockBuilderSplitNodeResult
-        {
-            auto DockBuilderSplitNode_adapt_force_lambda = [](ImGuiID node_id, ImGuiDir split_dir, float size_ratio_for_node_at_dir) -> ImGui::DockBuilderSplitNodeResult
-            {
-                auto lambda_result = ImGui::DockBuilderSplitNode(node_id, split_dir, size_ratio_for_node_at_dir);
-                return lambda_result;
-            };
-
-            return DockBuilderSplitNode_adapt_force_lambda(node_id, split_dir, size_ratio_for_node_at_dir);
-        },     nb::arg("node_id"), nb::arg("split_dir"), nb::arg("size_ratio_for_node_at_dir"));
-    // #endif
-    //
 
     m.def("dock_builder_copy_node",
         ImGui::DockBuilderCopyNode, nb::arg("src_node_id"), nb::arg("dst_node_id"), nb::arg("out_node_remap_pairs"));
@@ -4260,6 +4745,9 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     m.def("pop_focus_scope",
         ImGui::PopFocusScope);
+
+    m.def("is_in_nav_focus_route",
+        ImGui::IsInNavFocusRoute, nb::arg("focus_scope_id"));
 
     m.def("get_current_focus_scope",
         ImGui::GetCurrentFocusScope, "(private API)\n\n Focus scope we are outputting into, set by PushFocusScope()");
@@ -4282,8 +4770,11 @@ void py_init_module_imgui_internal(nb::module_& m)
     m.def("render_drag_drop_target_rect_for_item",
         ImGui::RenderDragDropTargetRectForItem, nb::arg("bb"));
 
+    m.def("render_drag_drop_target_rect_for_viewport",
+        ImGui::RenderDragDropTargetRectForViewport, nb::arg("viewport_id"), nb::arg("bb"));
+
     m.def("render_drag_drop_target_rect_ex",
-        ImGui::RenderDragDropTargetRectEx, nb::arg("draw_list"), nb::arg("bb"));
+        ImGui::RenderDragDropTargetRectEx, nb::arg("draw_list"), nb::arg("bb"), nb::arg("rounding"));
 
     m.def("get_typing_select_request",
         ImGui::GetTypingSelectRequest,
@@ -4311,19 +4802,19 @@ void py_init_module_imgui_internal(nb::module_& m)
         },     nb::arg("id_"), nb::arg("p_selected"), nb::arg("p_button_flags"));
 
     m.def("multi_select_item_footer",
-        [](ImGuiID id, bool p_selected, bool p_pressed) -> std::tuple<bool, bool>
+        [](ImGuiID id, bool p_selected, bool p_pressed, ImGuiMultiSelectFlags extra_flags = 0) -> std::tuple<bool, bool>
         {
-            auto MultiSelectItemFooter_adapt_modifiable_immutable_to_return = [](ImGuiID id, bool p_selected, bool p_pressed) -> std::tuple<bool, bool>
+            auto MultiSelectItemFooter_adapt_modifiable_immutable_to_return = [](ImGuiID id, bool p_selected, bool p_pressed, ImGuiMultiSelectFlags extra_flags = 0) -> std::tuple<bool, bool>
             {
                 bool * p_selected_adapt_modifiable = & p_selected;
                 bool * p_pressed_adapt_modifiable = & p_pressed;
 
-                ImGui::MultiSelectItemFooter(id, p_selected_adapt_modifiable, p_pressed_adapt_modifiable);
+                ImGui::MultiSelectItemFooter(id, p_selected_adapt_modifiable, p_pressed_adapt_modifiable, extra_flags);
                 return std::make_tuple(p_selected, p_pressed);
             };
 
-            return MultiSelectItemFooter_adapt_modifiable_immutable_to_return(id, p_selected, p_pressed);
-        },     nb::arg("id_"), nb::arg("p_selected"), nb::arg("p_pressed"));
+            return MultiSelectItemFooter_adapt_modifiable_immutable_to_return(id, p_selected, p_pressed, extra_flags);
+        },     nb::arg("id_"), nb::arg("p_selected"), nb::arg("p_pressed"), nb::arg("extra_flags") = 0);
 
     m.def("multi_select_add_set_all",
         ImGui::MultiSelectAddSetAll, nb::arg("ms"), nb::arg("selected"));
@@ -4341,241 +4832,6 @@ void py_init_module_imgui_internal(nb::module_& m)
         ImGui::GetMultiSelectState,
         nb::arg("id_"),
         "(private API)",
-        nb::rv_policy::reference);
-
-    m.def("set_window_clip_rect_before_set_channel",
-        ImGui::SetWindowClipRectBeforeSetChannel, nb::arg("window"), nb::arg("clip_rect"));
-
-    m.def("begin_columns",
-        ImGui::BeginColumns,
-        nb::arg("str_id"), nb::arg("count"), nb::arg("flags") = 0,
-        "setup number of columns. use an identifier to distinguish multiple column sets. close with EndColumns().");
-
-    m.def("end_columns",
-        ImGui::EndColumns, "close columns");
-
-    m.def("push_column_clip_rect",
-        ImGui::PushColumnClipRect, nb::arg("column_index"));
-
-    m.def("push_columns_background",
-        ImGui::PushColumnsBackground);
-
-    m.def("pop_columns_background",
-        ImGui::PopColumnsBackground);
-
-    m.def("get_columns_id",
-        ImGui::GetColumnsID, nb::arg("str_id"), nb::arg("count"));
-
-    m.def("find_or_create_columns",
-        ImGui::FindOrCreateColumns,
-        nb::arg("window"), nb::arg("id_"),
-        nb::rv_policy::reference);
-
-    m.def("get_column_offset_from_norm",
-        ImGui::GetColumnOffsetFromNorm, nb::arg("columns"), nb::arg("offset_norm"));
-
-    m.def("get_column_norm_from_offset",
-        ImGui::GetColumnNormFromOffset, nb::arg("columns"), nb::arg("offset"));
-
-    m.def("table_open_context_menu",
-        nb::overload_cast<int>(ImGui::TableOpenContextMenu), nb::arg("column_n") = -1);
-
-    m.def("table_set_column_width",
-        nb::overload_cast<int, float>(ImGui::TableSetColumnWidth), nb::arg("column_n"), nb::arg("width"));
-
-    m.def("table_set_column_sort_direction",
-        nb::overload_cast<int, ImGuiSortDirection, bool>(ImGui::TableSetColumnSortDirection), nb::arg("column_n"), nb::arg("sort_direction"), nb::arg("append_to_sort_specs"));
-
-    m.def("table_get_hovered_row",
-        nb::overload_cast<>(ImGui::TableGetHoveredRow), "Retrieve *PREVIOUS FRAME* hovered row. This difference with TableGetHoveredColumn() is the reason why this is not public yet.");
-
-    m.def("table_get_header_row_height",
-        nb::overload_cast<>(ImGui::TableGetHeaderRowHeight));
-
-    m.def("table_get_header_angled_max_label_width",
-        nb::overload_cast<>(ImGui::TableGetHeaderAngledMaxLabelWidth));
-
-    m.def("table_push_background_channel",
-        nb::overload_cast<>(ImGui::TablePushBackgroundChannel));
-
-    m.def("table_pop_background_channel",
-        nb::overload_cast<>(ImGui::TablePopBackgroundChannel));
-
-    m.def("table_push_column_channel",
-        nb::overload_cast<int>(ImGui::TablePushColumnChannel), nb::arg("column_n"));
-
-    m.def("table_pop_column_channel",
-        nb::overload_cast<>(ImGui::TablePopColumnChannel));
-
-    m.def("table_angled_headers_row_ex",
-        nb::overload_cast<ImGuiID, float, float, const ImGuiTableHeaderData *, int>(ImGui::TableAngledHeadersRowEx), nb::arg("row_id"), nb::arg("angle"), nb::arg("max_label_width"), nb::arg("data"), nb::arg("data_count"));
-
-    m.def("get_current_table",
-        ImGui::GetCurrentTable,
-        " Tables: Internals\n(private API)",
-        nb::rv_policy::reference);
-
-    m.def("table_find_by_id",
-        nb::overload_cast<ImGuiID>(ImGui::TableFindByID),
-        nb::arg("id_"),
-        nb::rv_policy::reference);
-
-    m.def("begin_table_ex",
-        [](const char * name, ImGuiID id, int columns_count, ImGuiTableFlags flags = 0, const std::optional<const ImVec2> & outer_size = std::nullopt, float inner_width = 0.0f) -> bool
-        {
-            auto BeginTableEx_adapt_mutable_param_with_default_value = [](const char * name, ImGuiID id, int columns_count, ImGuiTableFlags flags = 0, const std::optional<const ImVec2> & outer_size = std::nullopt, float inner_width = 0.0f) -> bool
-            {
-
-                const ImVec2& outer_size_or_default = [&]() -> const ImVec2 {
-                    if (outer_size.has_value())
-                        return outer_size.value();
-                    else
-                        return ImVec2(0, 0);
-                }();
-
-                auto lambda_result = ImGui::BeginTableEx(name, id, columns_count, flags, outer_size_or_default, inner_width);
-                return lambda_result;
-            };
-
-            return BeginTableEx_adapt_mutable_param_with_default_value(name, id, columns_count, flags, outer_size, inner_width);
-        },
-        nb::arg("name"), nb::arg("id_"), nb::arg("columns_count"), nb::arg("flags") = 0, nb::arg("outer_size").none() = nb::none(), nb::arg("inner_width") = 0.0f,
-        "Python bindings defaults:\n    If outer_size is None, then its default value will be: ImVec2(0, 0)");
-
-    m.def("table_begin_init_memory",
-        nb::overload_cast<ImGuiTable *, int>(ImGui::TableBeginInitMemory), nb::arg("table"), nb::arg("columns_count"));
-
-    m.def("table_begin_apply_requests",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableBeginApplyRequests), nb::arg("table"));
-
-    m.def("table_setup_draw_channels",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableSetupDrawChannels), nb::arg("table"));
-
-    m.def("table_update_layout",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableUpdateLayout), nb::arg("table"));
-
-    m.def("table_update_borders",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableUpdateBorders), nb::arg("table"));
-
-    m.def("table_update_columns_weight_from_width",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableUpdateColumnsWeightFromWidth), nb::arg("table"));
-
-    m.def("table_draw_borders",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableDrawBorders), nb::arg("table"));
-
-    m.def("table_draw_default_context_menu",
-        nb::overload_cast<ImGuiTable *, ImGuiTableFlags>(ImGui::TableDrawDefaultContextMenu), nb::arg("table"), nb::arg("flags_for_section_to_display"));
-
-    m.def("table_begin_context_menu_popup",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableBeginContextMenuPopup), nb::arg("table"));
-
-    m.def("table_merge_draw_channels",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableMergeDrawChannels), nb::arg("table"));
-
-    m.def("table_get_instance_data",
-        nb::overload_cast<ImGuiTable *, int>(ImGui::TableGetInstanceData),
-        nb::arg("table"), nb::arg("instance_no"),
-        "(private API)",
-        nb::rv_policy::reference);
-
-    m.def("table_get_instance_id",
-        nb::overload_cast<ImGuiTable *, int>(ImGui::TableGetInstanceID),
-        nb::arg("table"), nb::arg("instance_no"),
-        "(private API)");
-
-    m.def("table_fix_display_order",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableFixDisplayOrder), nb::arg("table"));
-
-    m.def("table_sort_specs_sanitize",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableSortSpecsSanitize), nb::arg("table"));
-
-    m.def("table_sort_specs_build",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableSortSpecsBuild), nb::arg("table"));
-
-    m.def("table_get_column_next_sort_direction",
-        nb::overload_cast<ImGuiTableColumn *>(ImGui::TableGetColumnNextSortDirection), nb::arg("column"));
-
-    m.def("table_fix_column_sort_direction",
-        nb::overload_cast<ImGuiTable *, ImGuiTableColumn *>(ImGui::TableFixColumnSortDirection), nb::arg("table"), nb::arg("column"));
-
-    m.def("table_get_column_width_auto",
-        nb::overload_cast<ImGuiTable *, ImGuiTableColumn *>(ImGui::TableGetColumnWidthAuto), nb::arg("table"), nb::arg("column"));
-
-    m.def("table_begin_row",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableBeginRow), nb::arg("table"));
-
-    m.def("table_end_row",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableEndRow), nb::arg("table"));
-
-    m.def("table_begin_cell",
-        nb::overload_cast<ImGuiTable *, int>(ImGui::TableBeginCell), nb::arg("table"), nb::arg("column_n"));
-
-    m.def("table_end_cell",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableEndCell), nb::arg("table"));
-
-    m.def("table_get_cell_bg_rect",
-        nb::overload_cast<const ImGuiTable *, int>(ImGui::TableGetCellBgRect), nb::arg("table"), nb::arg("column_n"));
-
-    m.def("table_get_column_name",
-        nb::overload_cast<const ImGuiTable *, int>(ImGui::TableGetColumnName),
-        nb::arg("table"), nb::arg("column_n"),
-        nb::rv_policy::reference);
-
-    m.def("table_get_column_resize_id",
-        nb::overload_cast<ImGuiTable *, int, int>(ImGui::TableGetColumnResizeID), nb::arg("table"), nb::arg("column_n"), nb::arg("instance_no") = 0);
-
-    m.def("table_calc_max_column_width",
-        nb::overload_cast<const ImGuiTable *, int>(ImGui::TableCalcMaxColumnWidth), nb::arg("table"), nb::arg("column_n"));
-
-    m.def("table_set_column_width_auto_single",
-        nb::overload_cast<ImGuiTable *, int>(ImGui::TableSetColumnWidthAutoSingle), nb::arg("table"), nb::arg("column_n"));
-
-    m.def("table_set_column_width_auto_all",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableSetColumnWidthAutoAll), nb::arg("table"));
-
-    m.def("table_set_column_display_order",
-        nb::overload_cast<ImGuiTable *, int, int>(ImGui::TableSetColumnDisplayOrder), nb::arg("table"), nb::arg("column_n"), nb::arg("dst_order"));
-
-    m.def("table_queue_set_column_display_order",
-        nb::overload_cast<ImGuiTable *, int, int>(ImGui::TableQueueSetColumnDisplayOrder), nb::arg("table"), nb::arg("column_n"), nb::arg("dst_order"));
-
-    m.def("table_remove",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableRemove), nb::arg("table"));
-
-    m.def("table_gc_compact_transient_buffers",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableGcCompactTransientBuffers), nb::arg("table"));
-
-    m.def("table_gc_compact_transient_buffers",
-        nb::overload_cast<ImGuiTableTempData *>(ImGui::TableGcCompactTransientBuffers), nb::arg("table"));
-
-    m.def("table_gc_compact_settings",
-        nb::overload_cast<>(ImGui::TableGcCompactSettings));
-
-    m.def("table_load_settings",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableLoadSettings), nb::arg("table"));
-
-    m.def("table_save_settings",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableSaveSettings), nb::arg("table"));
-
-    m.def("table_reset_settings",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableResetSettings), nb::arg("table"));
-
-    m.def("table_get_bound_settings",
-        nb::overload_cast<ImGuiTable *>(ImGui::TableGetBoundSettings),
-        nb::arg("table"),
-        nb::rv_policy::reference);
-
-    m.def("table_settings_add_settings_handler",
-        nb::overload_cast<>(ImGui::TableSettingsAddSettingsHandler));
-
-    m.def("table_settings_create",
-        nb::overload_cast<ImGuiID, int>(ImGui::TableSettingsCreate),
-        nb::arg("id_"), nb::arg("columns_count"),
-        nb::rv_policy::reference);
-
-    m.def("table_settings_find_by_id",
-        nb::overload_cast<ImGuiID>(ImGui::TableSettingsFindByID),
-        nb::arg("id_"),
         nb::rv_policy::reference);
 
     m.def("get_current_tab_bar",
@@ -4624,6 +4880,9 @@ void py_init_module_imgui_internal(nb::module_& m)
         nb::arg("tab_bar"), nb::arg("tab"),
         nb::rv_policy::reference);
 
+    m.def("tab_bar_get_tab_pos",
+        ImGui::TabBarGetTabPos, nb::arg("tab_bar"), nb::arg("tab"));
+
     m.def("tab_bar_add_tab",
         ImGui::TabBarAddTab, nb::arg("tab_bar"), nb::arg("tab_flags"), nb::arg("window"));
 
@@ -4662,6 +4921,9 @@ void py_init_module_imgui_internal(nb::module_& m)
             return TabItemEx_adapt_modifiable_immutable_to_return(tab_bar, label, p_open, flags, docked_window);
         },     nb::arg("tab_bar"), nb::arg("label"), nb::arg("p_open"), nb::arg("flags"), nb::arg("docked_window"));
 
+    m.def("tab_item_is_contents_appearing",
+        ImGui::TabItemIsContentsAppearing);
+
     m.def("tab_item_spacing",
         ImGui::TabItemSpacing, nb::arg("str_id"), nb::arg("flags"), nb::arg("width"));
 
@@ -4690,25 +4952,29 @@ void py_init_module_imgui_internal(nb::module_& m)
         },     nb::arg("draw_list"), nb::arg("bb"), nb::arg("flags"), nb::arg("frame_padding"), nb::arg("label"), nb::arg("tab_id"), nb::arg("close_button_id"), nb::arg("is_contents_visible"), nb::arg("out_just_closed"), nb::arg("out_text_clipped"));
 
     m.def("render_text",
-        [](ImVec2 pos, const char * text, std::optional<std::string> text_end = std::nullopt, bool hide_text_after_hash = true)
+        [](ImVec2 pos, const char * text, bool hide_text_after_hash = true)
         {
-            auto RenderText_adapt_const_char_pointer_with_default_null = [](ImVec2 pos, const char * text, std::optional<std::string> text_end = std::nullopt, bool hide_text_after_hash = true)
+            auto RenderText_adapt_text_end_params = [](ImVec2 pos, const char * text, bool hide_text_after_hash = true)
             {
-                const char * text_end_adapt_default_null = nullptr;
-                if (text_end.has_value())
-                    text_end_adapt_default_null = text_end.value().c_str();
-
-                ImGui::RenderText(pos, text, text_end_adapt_default_null, hide_text_after_hash);
+                ImGui::RenderText(pos, text, NULL, hide_text_after_hash);
             };
 
-            RenderText_adapt_const_char_pointer_with_default_null(pos, text, text_end, hide_text_after_hash);
-        },     nb::arg("pos"), nb::arg("text"), nb::arg("text_end").none() = nb::none(), nb::arg("hide_text_after_hash") = true);
+            RenderText_adapt_text_end_params(pos, text, hide_text_after_hash);
+        },     nb::arg("pos"), nb::arg("text"), nb::arg("hide_text_after_hash") = true);
 
     m.def("render_text_wrapped",
-        ImGui::RenderTextWrapped, nb::arg("pos"), nb::arg("text"), nb::arg("text_end"), nb::arg("wrap_width"));
+        [](ImVec2 pos, const char * text, float wrap_width)
+        {
+            auto RenderTextWrapped_adapt_text_end_params = [](ImVec2 pos, const char * text, float wrap_width)
+            {
+                ImGui::RenderTextWrapped(pos, text, text ? text + strlen(text) : nullptr, wrap_width);
+            };
+
+            RenderTextWrapped_adapt_text_end_params(pos, text, wrap_width);
+        },     nb::arg("pos"), nb::arg("text"), nb::arg("wrap_width"));
 
     m.def("render_text_clipped",
-        [](const ImVec2 & pos_min, const ImVec2 & pos_max, const char * text, const char * text_end, const ImVec2 * text_size_if_known, const std::optional<const ImVec2> & align = std::nullopt, const ImRect * clip_rect = NULL)
+        [](const ImVec2 & pos_min, const ImVec2 & pos_max, const char * text, const ImVec2 * text_size_if_known, const std::optional<const ImVec2> & align = std::nullopt, const ImRect * clip_rect = NULL)
         {
             auto RenderTextClipped_adapt_mutable_param_with_default_value = [](const ImVec2 & pos_min, const ImVec2 & pos_max, const char * text, const char * text_end, const ImVec2 * text_size_if_known, const std::optional<const ImVec2> & align = std::nullopt, const ImRect * clip_rect = NULL)
             {
@@ -4722,14 +4988,18 @@ void py_init_module_imgui_internal(nb::module_& m)
 
                 ImGui::RenderTextClipped(pos_min, pos_max, text, text_end, text_size_if_known, align_or_default, clip_rect);
             };
+            auto RenderTextClipped_adapt_text_end_params = [&RenderTextClipped_adapt_mutable_param_with_default_value](const ImVec2 & pos_min, const ImVec2 & pos_max, const char * text, const ImVec2 * text_size_if_known, const std::optional<const ImVec2> & align = std::nullopt, const ImRect * clip_rect = NULL)
+            {
+                RenderTextClipped_adapt_mutable_param_with_default_value(pos_min, pos_max, text, text ? text + strlen(text) : nullptr, text_size_if_known, align, clip_rect);
+            };
 
-            RenderTextClipped_adapt_mutable_param_with_default_value(pos_min, pos_max, text, text_end, text_size_if_known, align, clip_rect);
+            RenderTextClipped_adapt_text_end_params(pos_min, pos_max, text, text_size_if_known, align, clip_rect);
         },
-        nb::arg("pos_min"), nb::arg("pos_max"), nb::arg("text"), nb::arg("text_end"), nb::arg("text_size_if_known"), nb::arg("align").none() = nb::none(), nb::arg("clip_rect") = nb::none(),
+        nb::arg("pos_min"), nb::arg("pos_max"), nb::arg("text"), nb::arg("text_size_if_known"), nb::arg("align").none() = nb::none(), nb::arg("clip_rect") = nb::none(),
         "Python bindings defaults:\n    If align is None, then its default value will be: ImVec2(0, 0)");
 
     m.def("render_text_clipped_ex",
-        [](ImDrawList * draw_list, const ImVec2 & pos_min, const ImVec2 & pos_max, const char * text, const char * text_end, const ImVec2 * text_size_if_known, const std::optional<const ImVec2> & align = std::nullopt, const ImRect * clip_rect = NULL)
+        [](ImDrawList * draw_list, const ImVec2 & pos_min, const ImVec2 & pos_max, const char * text, const ImVec2 * text_size_if_known, const std::optional<const ImVec2> & align = std::nullopt, const ImRect * clip_rect = NULL)
         {
             auto RenderTextClippedEx_adapt_mutable_param_with_default_value = [](ImDrawList * draw_list, const ImVec2 & pos_min, const ImVec2 & pos_max, const char * text, const char * text_end, const ImVec2 * text_size_if_known, const std::optional<const ImVec2> & align = std::nullopt, const ImRect * clip_rect = NULL)
             {
@@ -4743,14 +5013,26 @@ void py_init_module_imgui_internal(nb::module_& m)
 
                 ImGui::RenderTextClippedEx(draw_list, pos_min, pos_max, text, text_end, text_size_if_known, align_or_default, clip_rect);
             };
+            auto RenderTextClippedEx_adapt_text_end_params = [&RenderTextClippedEx_adapt_mutable_param_with_default_value](ImDrawList * draw_list, const ImVec2 & pos_min, const ImVec2 & pos_max, const char * text, const ImVec2 * text_size_if_known, const std::optional<const ImVec2> & align = std::nullopt, const ImRect * clip_rect = NULL)
+            {
+                RenderTextClippedEx_adapt_mutable_param_with_default_value(draw_list, pos_min, pos_max, text, text ? text + strlen(text) : nullptr, text_size_if_known, align, clip_rect);
+            };
 
-            RenderTextClippedEx_adapt_mutable_param_with_default_value(draw_list, pos_min, pos_max, text, text_end, text_size_if_known, align, clip_rect);
+            RenderTextClippedEx_adapt_text_end_params(draw_list, pos_min, pos_max, text, text_size_if_known, align, clip_rect);
         },
-        nb::arg("draw_list"), nb::arg("pos_min"), nb::arg("pos_max"), nb::arg("text"), nb::arg("text_end"), nb::arg("text_size_if_known"), nb::arg("align").none() = nb::none(), nb::arg("clip_rect") = nb::none(),
+        nb::arg("draw_list"), nb::arg("pos_min"), nb::arg("pos_max"), nb::arg("text"), nb::arg("text_size_if_known"), nb::arg("align").none() = nb::none(), nb::arg("clip_rect") = nb::none(),
         "Python bindings defaults:\n    If align is None, then its default value will be: ImVec2(0, 0)");
 
     m.def("render_text_ellipsis",
-        ImGui::RenderTextEllipsis, nb::arg("draw_list"), nb::arg("pos_min"), nb::arg("pos_max"), nb::arg("ellipsis_max_x"), nb::arg("text"), nb::arg("text_end"), nb::arg("text_size_if_known"));
+        [](ImDrawList * draw_list, const ImVec2 & pos_min, const ImVec2 & pos_max, float ellipsis_max_x, const char * text, const ImVec2 * text_size_if_known)
+        {
+            auto RenderTextEllipsis_adapt_text_end_params = [](ImDrawList * draw_list, const ImVec2 & pos_min, const ImVec2 & pos_max, float ellipsis_max_x, const char * text, const ImVec2 * text_size_if_known)
+            {
+                ImGui::RenderTextEllipsis(draw_list, pos_min, pos_max, ellipsis_max_x, text, text ? text + strlen(text) : nullptr, text_size_if_known);
+            };
+
+            RenderTextEllipsis_adapt_text_end_params(draw_list, pos_min, pos_max, ellipsis_max_x, text, text_size_if_known);
+        },     nb::arg("draw_list"), nb::arg("pos_min"), nb::arg("pos_max"), nb::arg("ellipsis_max_x"), nb::arg("text"), nb::arg("text_size_if_known"));
 
     m.def("render_frame",
         ImGui::RenderFrame, nb::arg("p_min"), nb::arg("p_max"), nb::arg("fill_col"), nb::arg("borders") = true, nb::arg("rounding") = 0.0f);
@@ -4762,31 +5044,12 @@ void py_init_module_imgui_internal(nb::module_& m)
         ImGui::RenderColorComponentMarker, nb::arg("bb"), nb::arg("col"), nb::arg("rounding"));
 
     m.def("render_color_rect_with_alpha_checkerboard",
-        ImGui::RenderColorRectWithAlphaCheckerboard, nb::arg("draw_list"), nb::arg("p_min"), nb::arg("p_max"), nb::arg("fill_col"), nb::arg("grid_step"), nb::arg("grid_off"), nb::arg("rounding") = 0.0f, nb::arg("flags") = 0);
+        ImGui::RenderColorRectWithAlphaCheckerboard, nb::arg("draw_list"), nb::arg("p_min"), nb::arg("p_max"), nb::arg("col"), nb::arg("alpha"), nb::arg("grid_step"), nb::arg("grid_off"), nb::arg("rounding") = 0.0f, nb::arg("flags") = 0);
 
     m.def("render_nav_cursor",
         ImGui::RenderNavCursor,
-        nb::arg("bb"), nb::arg("id_"), nb::arg("flags") = ImGuiNavRenderCursorFlags_None,
+        nb::arg("bb"), nb::arg("id_"), nb::arg("flags") = ImGuiNavRenderCursorFlags_None, nb::arg("rounding") = -1.0f,
         "Navigation highlight");
-
-    m.def("find_rendered_text_end",
-        [](const char * text, std::optional<std::string> text_end = std::nullopt) -> const char *
-        {
-            auto FindRenderedTextEnd_adapt_const_char_pointer_with_default_null = [](const char * text, std::optional<std::string> text_end = std::nullopt) -> const char *
-            {
-                const char * text_end_adapt_default_null = nullptr;
-                if (text_end.has_value())
-                    text_end_adapt_default_null = text_end.value().c_str();
-
-                auto lambda_result = ImGui::FindRenderedTextEnd(text, text_end_adapt_default_null);
-                return lambda_result;
-            };
-
-            return FindRenderedTextEnd_adapt_const_char_pointer_with_default_null(text, text_end);
-        },
-        nb::arg("text"), nb::arg("text_end").none() = nb::none(),
-        "Find the optional ## from which we stop displaying text.",
-        nb::rv_policy::reference);
 
     m.def("render_mouse_cursor",
         ImGui::RenderMouseCursor, nb::arg("pos"), nb::arg("scale"), nb::arg("mouse_cursor"), nb::arg("col_fill"), nb::arg("col_border"), nb::arg("col_shadow"));
@@ -4794,14 +5057,14 @@ void py_init_module_imgui_internal(nb::module_& m)
     m.def("render_arrow",
         ImGui::RenderArrow, nb::arg("draw_list"), nb::arg("pos"), nb::arg("col"), nb::arg("dir"), nb::arg("scale") = 1.0f);
 
+    m.def("render_arrow_ex",
+        ImGui::RenderArrowEx, nb::arg("draw_list"), nb::arg("pos"), nb::arg("col"), nb::arg("cos_a"), nb::arg("sin_a"), nb::arg("scale"), nb::arg("arrow_sizes"), nb::arg("arrow_th"));
+
     m.def("render_bullet",
         ImGui::RenderBullet, nb::arg("draw_list"), nb::arg("pos"), nb::arg("col"));
 
     m.def("render_check_mark",
         ImGui::RenderCheckMark, nb::arg("draw_list"), nb::arg("pos"), nb::arg("col"), nb::arg("sz"));
-
-    m.def("render_arrow_pointing_at",
-        ImGui::RenderArrowPointingAt, nb::arg("draw_list"), nb::arg("pos"), nb::arg("half_sz"), nb::arg("direction"), nb::arg("col"));
 
     m.def("render_arrow_dock_menu",
         ImGui::RenderArrowDockMenu, nb::arg("draw_list"), nb::arg("p_min"), nb::arg("sz"), nb::arg("col"));
@@ -4816,32 +5079,28 @@ void py_init_module_imgui_internal(nb::module_& m)
         ImGui::CalcRoundingFlagsForRectInRect, nb::arg("r_in"), nb::arg("r_outer"), nb::arg("threshold"));
 
     m.def("text_ex",
-        [](const char * text, std::optional<std::string> text_end = std::nullopt, ImGuiTextFlags flags = 0)
+        [](const char * text, ImGuiTextFlags flags = 0)
         {
-            auto TextEx_adapt_const_char_pointer_with_default_null = [](const char * text, std::optional<std::string> text_end = std::nullopt, ImGuiTextFlags flags = 0)
+            auto TextEx_adapt_text_end_params = [](const char * text, ImGuiTextFlags flags = 0)
             {
-                const char * text_end_adapt_default_null = nullptr;
-                if (text_end.has_value())
-                    text_end_adapt_default_null = text_end.value().c_str();
-
-                ImGui::TextEx(text, text_end_adapt_default_null, flags);
+                ImGui::TextEx(text, NULL, flags);
             };
 
-            TextEx_adapt_const_char_pointer_with_default_null(text, text_end, flags);
-        },     nb::arg("text"), nb::arg("text_end").none() = nb::none(), nb::arg("flags") = 0);
+            TextEx_adapt_text_end_params(text, flags);
+        },     nb::arg("text"), nb::arg("flags") = 0);
 
     m.def("text_aligned",
-        [](float align_x, float size_x, const char * fmt)
+        [](float align_x, float width, const char * fmt)
         {
-            auto TextAligned_adapt_variadic_format = [](float align_x, float size_x, const char * fmt)
+            auto TextAligned_adapt_variadic_format = [](float align_x, float width, const char * fmt)
             {
-                ImGui::TextAligned(align_x, size_x, "%s", fmt);
+                ImGui::TextAligned(align_x, width, "%s", fmt);
             };
 
-            TextAligned_adapt_variadic_format(align_x, size_x, fmt);
+            TextAligned_adapt_variadic_format(align_x, width, fmt);
         },
-        nb::arg("align_x"), nb::arg("size_x"), nb::arg("fmt"),
-        "FIXME-WIP: Works but API is likely to be reworked. This is designed for 1 item on the line. (#7024)");
+        nb::arg("align_x"), nb::arg("width"), nb::arg("fmt"),
+        "FIXME-WIP: Works but API is likely to be reworked.");
 
     m.def("button_ex",
         [](const char * label, const std::optional<const ImVec2> & size_arg = std::nullopt, ImGuiButtonFlags flags = 0) -> bool
@@ -4873,9 +5132,6 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     m.def("separator_ex",
         ImGui::SeparatorEx, nb::arg("flags"), nb::arg("thickness") = 1.0f);
-
-    m.def("separator_text_ex",
-        ImGui::SeparatorTextEx, nb::arg("id_"), nb::arg("label"), nb::arg("label_end"), nb::arg("extra_width"));
 
     m.def("checkbox_flags",
         nb::overload_cast<const char *, ImS64 *, ImS64>(ImGui::CheckboxFlags), nb::arg("label"), nb::arg("flags"), nb::arg("flags_value"));
@@ -4949,20 +5205,16 @@ void py_init_module_imgui_internal(nb::module_& m)
         },     nb::arg("bb"), nb::arg("id_"), nb::arg("axis"), nb::arg("size1"), nb::arg("size2"), nb::arg("min_size1"), nb::arg("min_size2"), nb::arg("hover_extend") = 0.0f, nb::arg("hover_visibility_delay") = 0.0f, nb::arg("bg_col") = 0);
 
     m.def("tree_node_behavior",
-        [](ImGuiID id, ImGuiTreeNodeFlags flags, const char * label, std::optional<std::string> label_end = std::nullopt) -> bool
+        [](ImGuiID id, ImGuiTreeNodeFlags flags, const char * label) -> bool
         {
-            auto TreeNodeBehavior_adapt_const_char_pointer_with_default_null = [](ImGuiID id, ImGuiTreeNodeFlags flags, const char * label, std::optional<std::string> label_end = std::nullopt) -> bool
+            auto TreeNodeBehavior_adapt_text_end_params = [](ImGuiID id, ImGuiTreeNodeFlags flags, const char * label) -> bool
             {
-                const char * label_end_adapt_default_null = nullptr;
-                if (label_end.has_value())
-                    label_end_adapt_default_null = label_end.value().c_str();
-
-                auto lambda_result = ImGui::TreeNodeBehavior(id, flags, label, label_end_adapt_default_null);
+                auto lambda_result = ImGui::TreeNodeBehavior(id, flags, label, NULL);
                 return lambda_result;
             };
 
-            return TreeNodeBehavior_adapt_const_char_pointer_with_default_null(id, flags, label, label_end);
-        },     nb::arg("id_"), nb::arg("flags"), nb::arg("label"), nb::arg("label_end").none() = nb::none());
+            return TreeNodeBehavior_adapt_text_end_params(id, flags, label);
+        },     nb::arg("id_"), nb::arg("flags"), nb::arg("label"));
 
     m.def("tree_node_draw_line_to_child_node",
         ImGui::TreeNodeDrawLineToChildNode, nb::arg("target_pos"));
@@ -4980,38 +5232,6 @@ void py_init_module_imgui_internal(nb::module_& m)
         ImGui::TreeNodeUpdateNextOpen,
         nb::arg("storage_id"), nb::arg("flags"),
         "Return open state. Consume previous SetNextItemOpen() data, if any. May return True when logging.");
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
-    //
-
-    m.def("input_text_ex",
-        [](const char * label, const char * hint, std::string s, const ImVec2 & size_arg, ImGuiInputTextFlags flags, ImGuiInputTextCallback callback = NULL) -> std::tuple<bool, std::string>
-        {
-            auto InputTextEx_adapt_modifiable_immutable_to_return = [](const char * label, const char * hint, std::string s, const ImVec2 & size_arg, ImGuiInputTextFlags flags, ImGuiInputTextCallback callback = NULL) -> std::tuple<bool, std::string>
-            {
-                std::string * s_adapt_modifiable = & s;
-
-                bool r = ImGui::InputTextEx(label, hint, s_adapt_modifiable, size_arg, flags, callback);
-                return std::make_tuple(r, s);
-            };
-
-            return InputTextEx_adapt_modifiable_immutable_to_return(label, hint, s, size_arg, flags, callback);
-        },     nb::arg("label"), nb::arg("hint"), nb::arg("s"), nb::arg("size_arg"), nb::arg("flags"), nb::arg("callback") = nb::none());
-
-    m.def("temp_input_text",
-        [](const ImRect & bb, ImGuiID id, const char * label, std::string s, ImGuiInputTextFlags flags) -> std::tuple<bool, std::string>
-        {
-            auto TempInputText_adapt_modifiable_immutable_to_return = [](const ImRect & bb, ImGuiID id, const char * label, std::string s, ImGuiInputTextFlags flags) -> std::tuple<bool, std::string>
-            {
-                std::string * s_adapt_modifiable = & s;
-
-                bool r = ImGui::TempInputText(bb, id, label, s_adapt_modifiable, flags);
-                return std::make_tuple(r, s);
-            };
-
-            return TempInputText_adapt_modifiable_immutable_to_return(bb, id, label, s, flags);
-        },     nb::arg("bb"), nb::arg("id_"), nb::arg("label"), nb::arg("s"), nb::arg("flags"));
-    // #endif
-    //
 
     m.def("input_text_deactivate_hook",
         nb::overload_cast<ImGuiID>(ImGui::InputTextDeactivateHook), nb::arg("id_"));
@@ -5035,12 +5255,6 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     m.def("color_tooltip",
         ImGui::ColorTooltip, nb::arg("text"), nb::arg("col"), nb::arg("flags"));
-
-    m.def("color_edit_options_popup",
-        nb::overload_cast<const float *, ImGuiColorEditFlags>(ImGui::ColorEditOptionsPopup), nb::arg("col"), nb::arg("flags"));
-
-    m.def("color_picker_options_popup",
-        nb::overload_cast<const float *, ImGuiColorEditFlags>(ImGui::ColorPickerOptionsPopup), nb::arg("ref_col"), nb::arg("flags"));
 
     m.def("set_next_item_color_marker",
         ImGui::SetNextItemColorMarker,
@@ -5109,7 +5323,15 @@ void py_init_module_imgui_internal(nb::module_& m)
         ImGui::DebugDrawItemRect, nb::arg("col") = IM_COL32(255, 0, 0, 255));
 
     m.def("debug_text_unformatted_with_locate_item",
-        ImGui::DebugTextUnformattedWithLocateItem, nb::arg("line_begin"), nb::arg("line_end"));
+        [](const char * line_begin)
+        {
+            auto DebugTextUnformattedWithLocateItem_adapt_text_end_params = [](const char * line_begin)
+            {
+                ImGui::DebugTextUnformattedWithLocateItem(line_begin, line_begin ? line_begin + strlen(line_begin) : nullptr);
+            };
+
+            DebugTextUnformattedWithLocateItem_adapt_text_end_params(line_begin);
+        },     nb::arg("line_begin"));
 
     m.def("debug_locate_item",
         ImGui::DebugLocateItem,
@@ -5178,7 +5400,7 @@ void py_init_module_imgui_internal(nb::module_& m)
         ImGui::DebugNodeTable, nb::arg("table"));
 
     m.def("debug_node_table_settings",
-        ImGui::DebugNodeTableSettings, nb::arg("settings"));
+        ImGui::DebugNodeTableSettings, nb::arg("settings"), nb::arg("table"));
 
     m.def("debug_node_input_text_state",
         ImGui::DebugNodeInputTextState, nb::arg("state"));
@@ -5296,10 +5518,13 @@ void py_init_module_imgui_internal(nb::module_& m)
         .def_rw("max_rect_bounds", &ImFontAtlasBuilder::MaxRectBounds, "Bottom-right most used pixels")
         .def_rw("lock_disable_resize", &ImFontAtlasBuilder::LockDisableResize, "Disable resizing texture")
         .def_rw("preloaded_all_glyphs_ranges", &ImFontAtlasBuilder::PreloadedAllGlyphsRanges, "Set when missing ImGuiBackendFlags_RendererHasTextures features forces atlas to preload everything.")
+        .def_rw("loaded_font_default_as_vector", &ImFontAtlasBuilder::LoadedFontDefaultAsVector, "-1, or record with 0/1 whereas AddFontDefault() picked bitmap or vector font.")
         .def_rw("baked_map", &ImFontAtlasBuilder::BakedMap, "BakedId --> ImFontBaked*")
         .def_rw("baked_discarded_count", &ImFontAtlasBuilder::BakedDiscardedCount, "")
         .def_rw("pack_id_mouse_cursors", &ImFontAtlasBuilder::PackIdMouseCursors, "White pixel + mouse cursors. Also happen to be fallback in case of packing failure.")
         .def_rw("pack_id_lines_tex_data", &ImFontAtlasBuilder::PackIdLinesTexData, "")
+        .def_rw("pack_id_line_fract_tex_data", &ImFontAtlasBuilder::PackIdLineFractTexData, "")
+        .def_rw("pack_id_corners_tex_data", &ImFontAtlasBuilder::PackIdCornersTexData, "")
         ;
 
 
@@ -5381,6 +5606,9 @@ void py_init_module_imgui_internal(nb::module_& m)
     m.def("im_font_atlas_baked_set_font_glyph_bitmap",
         ImFontAtlasBakedSetFontGlyphBitmap, nb::arg("atlas"), nb::arg("baked"), nb::arg("src"), nb::arg("glyph"), nb::arg("r"), nb::arg("src_pixels"), nb::arg("src_fmt"), nb::arg("src_pitch"));
 
+    m.def("im_font_baked_build_load_glyph_advance_x",
+        ImFontBaked_BuildLoadGlyphAdvanceX, nb::arg("baked"), nb::arg("codepoint"));
+
     m.def("im_font_atlas_pack_init",
         ImFontAtlasPackInit, nb::arg("atlas"));
 
@@ -5415,8 +5643,8 @@ void py_init_module_imgui_internal(nb::module_& m)
     m.def("im_font_atlas_update_draw_lists_shared_data",
         nb::overload_cast<ImFontAtlas *>(ImFontAtlasUpdateDrawListsSharedData), nb::arg("atlas"));
 
-    m.def("im_font_atlas_texture_block_convert",
-        ImFontAtlasTextureBlockConvert, nb::arg("src_pixels"), nb::arg("src_fmt"), nb::arg("src_pitch"), nb::arg("dst_pixels"), nb::arg("dst_fmt"), nb::arg("dst_pitch"), nb::arg("w"), nb::arg("h"));
+    m.def("im_font_atlas_heuristic_should_use_default_vector_font",
+        ImFontAtlasHeuristicShouldUseDefaultVectorFont, nb::arg("atlas"));
 
     m.def("im_font_atlas_texture_block_post_process",
         ImFontAtlasTextureBlockPostProcess, nb::arg("data"));
@@ -5432,6 +5660,12 @@ void py_init_module_imgui_internal(nb::module_& m)
 
     m.def("im_font_atlas_texture_block_queue_upload",
         ImFontAtlasTextureBlockQueueUpload, nb::arg("atlas"), nb::arg("tex"), nb::arg("x"), nb::arg("y"), nb::arg("w"), nb::arg("h"));
+
+    m.def("im_texture_data_update_new_frame",
+        ImTextureDataUpdateNewFrame, nb::arg("tex"));
+
+    m.def("im_texture_data_queue_upload",
+        ImTextureDataQueueUpload, nb::arg("tex"), nb::arg("x"), nb::arg("y"), nb::arg("w"), nb::arg("h"));
 
     m.def("im_texture_data_get_format_bytes_per_pixel",
         ImTextureDataGetFormatBytesPerPixel, nb::arg("format"));
@@ -5509,6 +5743,22 @@ void py_init_module_imgui_internal(nb::module_& m)
     { // <namespace ImStb>
         nb::module_ pyNsImStb = m.def_submodule("im_stb", "");
     } // </namespace ImStb>
+
+    m.def("get_current_window",
+        []() -> ImGuiWindow* {
+            if (GImGui == NULL)
+                throw std::runtime_error("ImGui::GetCurrentWindow() -> ImGuiContext is NULL. This is likely because you are calling ImGui functions even before ImGui::CreateContext().");
+            if (GImGui->CurrentWindow == NULL)
+                throw std::runtime_error("ImGui::GetCurrentWindow() -> CurrentWindow is NULL. This is likely because you are calling ImGui functions after ImGui::EndFrame()/ImGui::Render() and before the next ImGui::NewFrame().");
+            return ImGui::GetCurrentWindow();
+        },
+        nb::rv_policy::reference);
+    m.def("table_angled_headers_row_ex",
+        [](ImGuiID row_id, float angle, float max_label_width, const std::vector<ImGuiTableHeaderData>& data) {
+            ImGui::TableAngledHeadersRowEx(row_id, angle, max_label_width, data.data(), (int)data.size());
+        },
+        nb::arg("row_id"), nb::arg("angle"), nb::arg("max_label_width"), nb::arg("data"),
+        "Draws the angled headers row, one TableHeaderData per angled column (its index and colors).");
     ////////////////////    </generated_from:imgui_internal.h>    ////////////////////
 
 
@@ -5526,6 +5776,79 @@ void py_init_module_imgui_internal(nb::module_& m)
         },
         nb::arg("node_id"), nb::arg("split_dir"), nb::arg("size_ratio_for_node_at_dir"),
         " DockBuilderSplitNode_Py() create 2 child nodes within 1 node. The initial node becomes a parent node.\n This version is an adaptation for the python bindings (the C++ version uses two output parameters for the ID of the child nodes, this version returns a tuple)");
+
+
+    auto pyClassDockBuilderSplitNodeResult =
+        nb::class_<ImGui::DockBuilderSplitNodeResult>
+            (m, "DockBuilderSplitNodeResult", "Result of DockBuilderSplitNode() (python version)")
+        .def("__init__", [](ImGui::DockBuilderSplitNodeResult * self, ImGuiID id_at_dir = ImGuiID(), ImGuiID id_at_opposite_dir = ImGuiID())
+        {
+            new (self) ImGui::DockBuilderSplitNodeResult();  // placement new
+            auto r_ctor_ = self;
+            r_ctor_->id_at_dir = id_at_dir;
+            r_ctor_->id_at_opposite_dir = id_at_opposite_dir;
+        },
+        nb::arg("id_at_dir") = ImGuiID(), nb::arg("id_at_opposite_dir") = ImGuiID()
+        )
+        .def_rw("id_at_dir", &ImGui::DockBuilderSplitNodeResult::id_at_dir, "")
+        .def_rw("id_at_opposite_dir", &ImGui::DockBuilderSplitNodeResult::id_at_opposite_dir, "")
+        ;
+
+
+    m.def("dock_builder_split_node",
+        [](ImGuiID node_id, ImGuiDir split_dir, float size_ratio_for_node_at_dir) -> ImGui::DockBuilderSplitNodeResult
+        {
+            auto DockBuilderSplitNode_adapt_force_lambda = [](ImGuiID node_id, ImGuiDir split_dir, float size_ratio_for_node_at_dir) -> ImGui::DockBuilderSplitNodeResult
+            {
+                auto lambda_result = ImGui::DockBuilderSplitNode(node_id, split_dir, size_ratio_for_node_at_dir);
+                return lambda_result;
+            };
+
+            return DockBuilderSplitNode_adapt_force_lambda(node_id, split_dir, size_ratio_for_node_at_dir);
+        },
+        nb::arg("node_id"), nb::arg("split_dir"), nb::arg("size_ratio_for_node_at_dir"),
+        " DockBuilderSplitNode() creates 2 child nodes within 1 node. The initial node becomes a parent node.\n (python version: the two output parameters of the C++ version are returned in a struct)");
+
+    m.def("input_text_ex",
+        [](const char * label, const char * hint, std::string s, const ImVec2 & size_arg, ImGuiInputTextFlags flags, ImGuiInputTextCallback callback = NULL) -> std::tuple<bool, std::string>
+        {
+            auto InputTextEx_adapt_modifiable_immutable_to_return = [](const char * label, const char * hint, std::string s, const ImVec2 & size_arg, ImGuiInputTextFlags flags, ImGuiInputTextCallback callback = NULL) -> std::tuple<bool, std::string>
+            {
+                std::string * s_adapt_modifiable = & s;
+
+                bool r = ImGui::InputTextEx(label, hint, s_adapt_modifiable, size_arg, flags, callback);
+                return std::make_tuple(r, s);
+            };
+
+            return InputTextEx_adapt_modifiable_immutable_to_return(label, hint, s, size_arg, flags, callback);
+        },     nb::arg("label"), nb::arg("hint"), nb::arg("s"), nb::arg("size_arg"), nb::arg("flags"), nb::arg("callback") = nb::none());
+
+    m.def("temp_input_text",
+        [](const ImRect & bb, ImGuiID id, const char * label, std::string s, ImGuiInputTextFlags flags) -> std::tuple<bool, std::string>
+        {
+            auto TempInputText_adapt_modifiable_immutable_to_return = [](const ImRect & bb, ImGuiID id, const char * label, std::string s, ImGuiInputTextFlags flags) -> std::tuple<bool, std::string>
+            {
+                std::string * s_adapt_modifiable = & s;
+
+                bool r = ImGui::TempInputText(bb, id, label, s_adapt_modifiable, flags);
+                return std::make_tuple(r, s);
+            };
+
+            return TempInputText_adapt_modifiable_immutable_to_return(bb, id, label, s, flags);
+        },     nb::arg("bb"), nb::arg("id_"), nb::arg("label"), nb::arg("s"), nb::arg("flags"));
+
+    m.def("separator_text_ex",
+        [](ImGuiID id, const char * label, float extra_width)
+        {
+            auto SeparatorTextEx_adapt_force_lambda = [](ImGuiID id, const char * label, float extra_width)
+            {
+                ImGui::SeparatorTextEx(id, label, extra_width);
+            };
+
+            SeparatorTextEx_adapt_force_lambda(id, label, extra_width);
+        },
+        nb::arg("id_"), nb::arg("label"), nb::arg("extra_width"),
+        " Python version of SeparatorTextEx(): the label is shown up to its \"##\" (as in SeparatorText()).\n extra_width reserves room after the label: same_line() then places an item there (e.g. an icon).");
     ////////////////////    </generated_from:imgui_internal_pywrappers.h>    ////////////////////
 
     // </litgen_pydef> // Autogenerated code end

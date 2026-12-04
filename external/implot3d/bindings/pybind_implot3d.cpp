@@ -52,18 +52,27 @@ void py_init_module_implot3d(nb::module_& m)
     //
     // #endif
     //
+    // #if !defined(IMGUI_HAS_TEXTURES) && !defined(IMPLOT3D_NO_IMTEXTUREREF)
+    //
+    // #endif
+    //
 
 
     auto pyEnumProp_ =
         nb::enum_<ImPlot3DProp_>(m, "Prop_", nb::is_arithmetic(), nb::is_flag(), "Plotting properties. These provide syntactic sugar for creating ImPlot3DSpec from (ImPlot3DProp,value) pairs")
             .value("line_color", ImPlot3DProp_LineColor, "Line color; IMPLOT3D_AUTO_COL will use next Colormap color")
+            .value("line_colors", ImPlot3DProp_LineColors, "Array of line colors (ImU32*); if None, use LineColor for all")
             .value("line_weight", ImPlot3DProp_LineWeight, "Line weight in pixels")
             .value("fill_color", ImPlot3DProp_FillColor, "Fill color (applies to shaded regions); IMPLOT3D_AUTO_COL will use next Colormap color")
-            .value("fill_alpha", ImPlot3DProp_FillAlpha, "Alpha multiplier (applies to FillColor and MarkerFillColor)")
+            .value("fill_colors", ImPlot3DProp_FillColors, "Array of fill colors (ImU32*); if None, use FillColor for all")
+            .value("fill_alpha", ImPlot3DProp_FillAlpha, "Alpha multiplier (applies to FillColor, FillColors, MarkerFillColor, and MarkerFillColors)")
             .value("marker", ImPlot3DProp_Marker, "Marker type")
             .value("marker_size", ImPlot3DProp_MarkerSize, "Size of markers (radius) *in pixels*")
+            .value("marker_sizes", ImPlot3DProp_MarkerSizes, "Array of marker sizes (float*); if None, use MarkerSize for all")
             .value("marker_line_color", ImPlot3DProp_MarkerLineColor, "Marker outline color; IMPLOT3D_AUTO_COL will use next LineColor")
+            .value("marker_line_colors", ImPlot3DProp_MarkerLineColors, "Array of marker outline colors (ImU32*); if None, use MarkerLineColor for all")
             .value("marker_fill_color", ImPlot3DProp_MarkerFillColor, "Marker fill color; IMPLOT3D_AUTO_COL will use LineColor")
+            .value("marker_fill_colors", ImPlot3DProp_MarkerFillColors, "Array of marker fill colors (ImU32*); if None, use MarkerFillColor for all")
             .value("offset", ImPlot3DProp_Offset, "Data index offset")
             .value("stride", ImPlot3DProp_Stride, "Data stride in bytes; IMPLOT3D_AUTO will result in sizeof(T) where T is the type passed to PlotX")
             .value("flags", ImPlot3DProp_Flags, "Optional item flags; can be composed from common ImPlot3DItemFlags and/or specialized ImPlot3DXFlags");
@@ -105,6 +114,9 @@ void py_init_module_implot3d(nb::module_& m)
             .value("axis_text", ImPlot3DCol_AxisText, "Axis label and tick lables color")
             .value("axis_grid", ImPlot3DCol_AxisGrid, "Axis grid color")
             .value("axis_tick", ImPlot3DCol_AxisTick, "Axis tick color (defaults to AxisGrid)")
+            .value("axis_bg", ImPlot3DCol_AxisBg, "Background color of axis hover region (defaults to transparent)")
+            .value("axis_bg_hovered", ImPlot3DCol_AxisBgHovered, "Axis hover color (defaults to ImGuiCol_ButtonHovered)")
+            .value("axis_bg_active", ImPlot3DCol_AxisBgActive, "Axis active color (defaults to ImGuiCol_ButtonActive)")
             .value("count", ImPlot3DCol_COUNT, "");
 
 
@@ -300,7 +312,7 @@ void py_init_module_implot3d(nb::module_& m)
 
     auto pyClassImPlot3DSpec =
         nb::class_<ImPlot3DSpec>
-            (m, "Spec", " Plot item styling specification. Provide these to PlotX functions to override styling, specify\n offsetting or stride, or set optional flags. This struct can be used in the following ways:\n\n 1. By declaring and defining a struct instance:\n\n    ImPlot3DSpec spec;\n    spec.LineColor = ImVec4(1,0,0,1);\n    spec.LineWeight = 2.0;\n    spec.Marker = ImPlot3DMarker_Circle;\n    spec.Flags = ImPlot3DItemFlags_NoLegend | ImPlot3DLineFlags_Segments;\n    ImPlot3D::PlotLine(\"MyLine\", xs, ys, zs, 100, spec);\n\n 2. Inline using ImPlot3DProp,value pairs (order does NOT matter):\n\n    ImPlot3D::PlotLine(\"MyLine\", xs, ys, zs, 100, {\n      ImPlot3DProp_LineColor, ImVec4(1,0,0,1),\n      ImPlot3DProp_LineWeight, 2.0,\n      ImPlot3DProp_Marker, ImPlot3DMarker_Circle,\n      ImPlot3DProp_Flags, ImPlot3DItemFlags_NoLegend | ImPlot3DLineFlags_Segments\n    });")
+            (m, "Spec", nb::dynamic_attr(), " Plot item styling specification. Provide these to PlotX functions to override styling, specify\n offsetting or stride, or set optional flags. This struct can be used in the following ways:\n\n 1. By declaring and defining a struct instance:\n\n    ImPlot3DSpec spec;\n    spec.LineColor = ImVec4(1,0,0,1);\n    spec.LineWeight = 2.0;\n    spec.Marker = ImPlot3DMarker_Circle;\n    spec.Flags = (ImPlot3DItemFlags)ImPlot3DItemFlags_NoLegend | ImPlot3DLineFlags_Segments;\n    ImPlot3D::PlotLine(\"MyLine\", xs, ys, zs, 100, spec);\n\n 2. Inline using ImPlot3DProp,value pairs (order does NOT matter):\n\n    ImPlot3D::PlotLine(\"MyLine\", xs, ys, zs, 100, {\n      ImPlot3DProp_LineColor, ImVec4(1,0,0,1),\n      ImPlot3DProp_LineWeight, 2.0,\n      ImPlot3DProp_Marker, ImPlot3DMarker_Circle,\n      ImPlot3DProp_Flags, (ImPlot3DItemFlags)ImPlot3DItemFlags_NoLegend | ImPlot3DLineFlags_Segments\n    });")
         .def("__init__", [](ImPlot3DSpec * self, const std::optional<const ImVec4> & LineColor = std::nullopt, float LineWeight = 1.0f, const std::optional<const ImVec4> & FillColor = std::nullopt, float FillAlpha = IMPLOT3D_AUTO, const std::optional<const ImPlot3DMarker> & Marker = std::nullopt, float MarkerSize = IMPLOT3D_AUTO, const std::optional<const ImVec4> & MarkerLineColor = std::nullopt, const std::optional<const ImVec4> & MarkerFillColor = std::nullopt, int Offset = 0, int Stride = IMPLOT3D_AUTO, ImPlot3DItemFlags Flags = ImPlot3DItemFlags_None)
         {
             new (self) ImPlot3DSpec();  // placement new
@@ -337,7 +349,7 @@ void py_init_module_implot3d(nb::module_& m)
         .def_rw("line_color", &ImPlot3DSpec::LineColor, "Line color; IMPLOT3D_AUTO_COL will use next Colormap color")
         .def_rw("line_weight", &ImPlot3DSpec::LineWeight, "Line weight in pixels")
         .def_rw("fill_color", &ImPlot3DSpec::FillColor, "Fill color (applies to shaded regions); IMPLOT3D_AUTO_COL will use next Colormap color")
-        .def_rw("fill_alpha", &ImPlot3DSpec::FillAlpha, "Alpha multiplier (applies to FillColor and MarkerFillColor)")
+        .def_rw("fill_alpha", &ImPlot3DSpec::FillAlpha, "Alpha multiplier (applies to FillColor, FillColors, MarkerFillColor, and MarkerFillColors)")
         .def_rw("marker", &ImPlot3DSpec::Marker, "Marker type")
         .def_rw("marker_size", &ImPlot3DSpec::MarkerSize, "Size of markers (radius) *in pixels*")
         .def_rw("marker_line_color", &ImPlot3DSpec::MarkerLineColor, "Marker outline color; IMPLOT3D_AUTO_COL will use LineColor")
@@ -346,6 +358,163 @@ void py_init_module_implot3d(nb::module_& m)
         .def_rw("stride", &ImPlot3DSpec::Stride, "Data stride in bytes; IMPLOT3D_AUTO will result in sizeof(T) where T is the type passed to PlotX")
         .def_rw("flags", &ImPlot3DSpec::Flags, "Optional item flags; can be composed from common ImPlot3DItemFlags and/or specialized ImPlot3DXFlags")
         ;
+
+    pyClassImPlot3DSpec.def_prop_rw("line_colors",
+        [](nb::handle self) -> nb::object {
+            if (nb::hasattr(self, "_line_colors_ref"))
+                return self.attr("_line_colors_ref");
+            return nb::none();
+        },
+        [](nb::handle self, nb::object value) {
+            ImPlot3DSpec& spec = nb::cast<ImPlot3DSpec&>(self);
+            if (value.is_none()) {
+                spec.LineColors = nullptr;
+                if (nb::hasattr(self, "_line_colors_ref"))
+                    nb::delattr(self, "_line_colors_ref");
+                return;
+            }
+            if (!nb::isinstance<nb::ndarray<nb::ro>>(value))
+                throw nb::type_error("line_colors requires a np.uint32 array");
+            auto arr = nb::cast<nb::ndarray<nb::ro>>(value);
+            if (arr.dtype() != nb::dtype<uint32_t>())
+                throw nb::type_error("line_colors requires a np.uint32 array");
+            // Reject non-contiguous input (e.g. a slice): we keep the raw data
+            // pointer, so a contiguous copy would dangle. Strides are in elements.
+            if (arr.ndim() != 1 || arr.stride(0) != 1)
+                throw nb::value_error("line_colors requires a 1-D contiguous array (use np.ascontiguousarray)");
+            spec.LineColors = (ImU32*)arr.data();
+            // Keep the array alive for the Spec's lifetime, and let the getter
+            // return the very object the caller passed (identity preserved):
+            self.attr("_line_colors_ref") = value;
+        },
+        nb::arg("value").none(),
+        "array of colors (np.uint32) for each line. Must have the same length as the data arrays. If None, use LineColor for all lines.");
+
+    pyClassImPlot3DSpec.def_prop_rw("fill_colors",
+        [](nb::handle self) -> nb::object {
+            if (nb::hasattr(self, "_fill_colors_ref"))
+                return self.attr("_fill_colors_ref");
+            return nb::none();
+        },
+        [](nb::handle self, nb::object value) {
+            ImPlot3DSpec& spec = nb::cast<ImPlot3DSpec&>(self);
+            if (value.is_none()) {
+                spec.FillColors = nullptr;
+                if (nb::hasattr(self, "_fill_colors_ref"))
+                    nb::delattr(self, "_fill_colors_ref");
+                return;
+            }
+            if (!nb::isinstance<nb::ndarray<nb::ro>>(value))
+                throw nb::type_error("fill_colors requires a np.uint32 array");
+            auto arr = nb::cast<nb::ndarray<nb::ro>>(value);
+            if (arr.dtype() != nb::dtype<uint32_t>())
+                throw nb::type_error("fill_colors requires a np.uint32 array");
+            // Reject non-contiguous input (e.g. a slice): we keep the raw data
+            // pointer, so a contiguous copy would dangle. Strides are in elements.
+            if (arr.ndim() != 1 || arr.stride(0) != 1)
+                throw nb::value_error("fill_colors requires a 1-D contiguous array (use np.ascontiguousarray)");
+            spec.FillColors = (ImU32*)arr.data();
+            // Keep the array alive for the Spec's lifetime, and let the getter
+            // return the very object the caller passed (identity preserved):
+            self.attr("_fill_colors_ref") = value;
+        },
+        nb::arg("value").none(),
+        "array of colors (np.uint32) for each fill. Must have the same length as the data arrays. If None, use FillColor for all fills.");
+
+    pyClassImPlot3DSpec.def_prop_rw("marker_line_colors",
+        [](nb::handle self) -> nb::object {
+            if (nb::hasattr(self, "_marker_line_colors_ref"))
+                return self.attr("_marker_line_colors_ref");
+            return nb::none();
+        },
+        [](nb::handle self, nb::object value) {
+            ImPlot3DSpec& spec = nb::cast<ImPlot3DSpec&>(self);
+            if (value.is_none()) {
+                spec.MarkerLineColors = nullptr;
+                if (nb::hasattr(self, "_marker_line_colors_ref"))
+                    nb::delattr(self, "_marker_line_colors_ref");
+                return;
+            }
+            if (!nb::isinstance<nb::ndarray<nb::ro>>(value))
+                throw nb::type_error("marker_line_colors requires a np.uint32 array");
+            auto arr = nb::cast<nb::ndarray<nb::ro>>(value);
+            if (arr.dtype() != nb::dtype<uint32_t>())
+                throw nb::type_error("marker_line_colors requires a np.uint32 array");
+            // Reject non-contiguous input (e.g. a slice): we keep the raw data
+            // pointer, so a contiguous copy would dangle. Strides are in elements.
+            if (arr.ndim() != 1 || arr.stride(0) != 1)
+                throw nb::value_error("marker_line_colors requires a 1-D contiguous array (use np.ascontiguousarray)");
+            spec.MarkerLineColors = (ImU32*)arr.data();
+            // Keep the array alive for the Spec's lifetime, and let the getter
+            // return the very object the caller passed (identity preserved):
+            self.attr("_marker_line_colors_ref") = value;
+        },
+        nb::arg("value").none(),
+        "array of colors (np.uint32) for each marker edge. Must have the same length as the data arrays. If None, use MarkerLineColor for all markers.");
+
+    pyClassImPlot3DSpec.def_prop_rw("marker_fill_colors",
+        [](nb::handle self) -> nb::object {
+            if (nb::hasattr(self, "_marker_fill_colors_ref"))
+                return self.attr("_marker_fill_colors_ref");
+            return nb::none();
+        },
+        [](nb::handle self, nb::object value) {
+            ImPlot3DSpec& spec = nb::cast<ImPlot3DSpec&>(self);
+            if (value.is_none()) {
+                spec.MarkerFillColors = nullptr;
+                if (nb::hasattr(self, "_marker_fill_colors_ref"))
+                    nb::delattr(self, "_marker_fill_colors_ref");
+                return;
+            }
+            if (!nb::isinstance<nb::ndarray<nb::ro>>(value))
+                throw nb::type_error("marker_fill_colors requires a np.uint32 array");
+            auto arr = nb::cast<nb::ndarray<nb::ro>>(value);
+            if (arr.dtype() != nb::dtype<uint32_t>())
+                throw nb::type_error("marker_fill_colors requires a np.uint32 array");
+            // Reject non-contiguous input (e.g. a slice): we keep the raw data
+            // pointer, so a contiguous copy would dangle. Strides are in elements.
+            if (arr.ndim() != 1 || arr.stride(0) != 1)
+                throw nb::value_error("marker_fill_colors requires a 1-D contiguous array (use np.ascontiguousarray)");
+            spec.MarkerFillColors = (ImU32*)arr.data();
+            // Keep the array alive for the Spec's lifetime, and let the getter
+            // return the very object the caller passed (identity preserved):
+            self.attr("_marker_fill_colors_ref") = value;
+        },
+        nb::arg("value").none(),
+        "array of colors (np.uint32) for each marker face. Must have the same length as the data arrays. If None, use MarkerFillColor for all markers.");
+
+    pyClassImPlot3DSpec.def_prop_rw("marker_sizes",
+        [](nb::handle self) -> nb::object {
+            if (nb::hasattr(self, "_marker_sizes_ref"))
+                return self.attr("_marker_sizes_ref");
+            return nb::none();
+        },
+        [](nb::handle self, nb::object value) {
+            ImPlot3DSpec& spec = nb::cast<ImPlot3DSpec&>(self);
+            if (value.is_none()) {
+                spec.MarkerSizes = nullptr;
+                if (nb::hasattr(self, "_marker_sizes_ref"))
+                    nb::delattr(self, "_marker_sizes_ref");
+                return;
+            }
+            if (!nb::isinstance<nb::ndarray<nb::ro>>(value))
+                throw nb::type_error("marker_sizes requires a np.float32 array");
+            auto arr = nb::cast<nb::ndarray<nb::ro>>(value);
+            if (arr.dtype() != nb::dtype<float>())
+                throw nb::type_error("marker_sizes requires a np.float32 array");
+            // Reject non-contiguous input (e.g. a slice): we keep the raw data
+            // pointer, so a contiguous copy would dangle. Strides are in elements.
+            if (arr.ndim() != 1 || arr.stride(0) != 1)
+                throw nb::value_error("marker_sizes requires a 1-D contiguous array (use np.ascontiguousarray)");
+            spec.MarkerSizes = (float*)arr.data();
+            // Keep the array alive for the Spec's lifetime, and let the getter
+            // return the very object the caller passed (identity preserved):
+            self.attr("_marker_sizes_ref") = value;
+        },
+        nb::arg("value").none(),
+        "array of sizes (np.float32) for each marker. Must have the same length as the data arrays. If None, use MarkerSize for all markers.");
+
+
 
 
     m.def("create_context",
@@ -365,7 +534,7 @@ void py_init_module_implot3d(nb::module_& m)
 
     m.def("set_current_context",
         ImPlot3D::SetCurrentContext,
-        nb::arg("ctx"),
+        nb::arg("ctx").none(),
         "Sets the current ImPlot3D context");
 
     m.def("begin_plot",
@@ -429,7 +598,7 @@ void py_init_module_implot3d(nb::module_& m)
             SetupAxisLimits_adapt_mutable_param_with_default_value(axis, v_min, v_max, cond);
         },
         nb::arg("axis"), nb::arg("v_min"), nb::arg("v_max"), nb::arg("cond").none() = nb::none(),
-        " Sets an axis range limits. If ImPlot3DCond_Always is used, the axis limits will be locked.\n Note: To invert an axis, use ImPlot3DAxisFlags_Invert with SetupAxis instead of swapping min/max\n\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
+        " Sets an axis range limits. If ImPlot3DCond_Always is used, the axis limits will be locked.\n Note: To invert an axis, use ImPlot3DAxisFlags_Invert with SetupAxis instead of swapping min/max\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
 
     m.def("setup_axis_scale",
         [](ImAxis3D axis, ImPlot3DScale scale)
@@ -478,7 +647,7 @@ void py_init_module_implot3d(nb::module_& m)
             SetupAxesLimits_adapt_mutable_param_with_default_value(x_min, x_max, y_min, y_max, z_min, z_max, cond);
         },
         nb::arg("x_min"), nb::arg("x_max"), nb::arg("y_min"), nb::arg("y_max"), nb::arg("z_min"), nb::arg("z_max"), nb::arg("cond").none() = nb::none(),
-        " Sets the X/Y/Z axes range limits. If ImPlot3DCond_Always is used, the axes limits will be locked (shorthand for three calls to SetupAxisLimits)\n\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
+        " Sets the X/Y/Z axes range limits. If ImPlot3DCond_Always is used, the axes limits will be locked (shorthand for three calls to SetupAxisLimits)\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
 
     m.def("setup_box_rotation",
         [](double elevation, double azimuth, bool animate = false, const std::optional<const ImPlot3DCond> & cond = std::nullopt)
@@ -499,7 +668,7 @@ void py_init_module_implot3d(nb::module_& m)
             SetupBoxRotation_adapt_mutable_param_with_default_value(elevation, azimuth, animate, cond);
         },
         nb::arg("elevation"), nb::arg("azimuth"), nb::arg("animate") = false, nb::arg("cond").none() = nb::none(),
-        " Sets the plot box rotation given the elevation and azimuth angles in degrees. If ImPlot3DCond_Always is used, the rotation will be locked\n\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
+        " Sets the plot box rotation given the elevation and azimuth angles in degrees. If ImPlot3DCond_Always is used, the rotation will be locked\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
 
     m.def("setup_box_rotation",
         [](ImPlot3DQuat rotation, bool animate = false, const std::optional<const ImPlot3DCond> & cond = std::nullopt)
@@ -520,7 +689,7 @@ void py_init_module_implot3d(nb::module_& m)
             SetupBoxRotation_adapt_mutable_param_with_default_value(rotation, animate, cond);
         },
         nb::arg("rotation"), nb::arg("animate") = false, nb::arg("cond").none() = nb::none(),
-        " Sets the plot box rotation given a quaternion. If ImPlot3DCond_Always is used, the rotation will be locked\n\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
+        " Sets the plot box rotation given a quaternion. If ImPlot3DCond_Always is used, the rotation will be locked\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
 
     m.def("setup_box_initial_rotation",
         nb::overload_cast<double, double>(ImPlot3D::SetupBoxInitialRotation),
@@ -548,7 +717,7 @@ void py_init_module_implot3d(nb::module_& m)
             auto PlotScatter_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & zs, const ImPlot3DSpec & spec = ImPlot3DSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -556,20 +725,26 @@ void py_init_module_implot3d(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_scatter: xs and ys must have the same length");
 
                 // Check if the array is 1D and C-contiguous
-                if (! (zs.ndim() == 1 && zs.stride(0) == 1))
+                if (zs.ndim() != 1 || (zs.shape(0) > 1 && zs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * zs_from_pyarray = zs.data();
                 size_t zs_count = zs.shape(0);
+                // ys and zs share the same count
+                if (zs_count != ys_count)
+                    throw std::runtime_error("plot_scatter: ys and zs must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -596,6 +771,36 @@ void py_init_module_implot3d(nb::module_& m)
                 char zs_type = _nanobind_buffer_type_to_letter_code(dtype_code_zs, sizeof_item_zs);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'zs' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != zs_type)
+                    throw std::runtime_error(
+                        std::string("plot_scatter: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"zs\" has dtype " + _nanobind_dtype_letter_to_name(zs_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(zs.dtype).");
+                // Ensure 'ys' shares the dtype of 'zs' (the C++ function is templated on a single type)
+                char ys_type = _nanobind_buffer_type_to_letter_code(ys.dtype().code, ys.dtype().bits / 8);
+                if (ys_type != zs_type)
+                    throw std::runtime_error(
+                        std::string("plot_scatter: all numeric arrays must share the same dtype, ")
+                        + "but \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + " while \"zs\" has dtype " + _nanobind_dtype_letter_to_name(zs_type)
+                        + ". Convert them to a common dtype, e.g. ys = ys.astype(zs.dtype).");
                 if (zs_type == 'B')
                     ImPlot3D::PlotScatter(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<const uint8_t *>(zs_from_pyarray), static_cast<int>(zs_count), spec);
                 else if (zs_type == 'b')
@@ -640,7 +845,7 @@ void py_init_module_implot3d(nb::module_& m)
             PlotScatter_adapt_mutable_param_with_default_value(label_id, xs, ys, zs, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("zs"), nb::arg("spec").none() = nb::none(),
-        " Plots a scatter plot in 3D. Points are rendered as markers at the specified coordinates\n\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        " Plots a scatter plot in 3D. Points are rendered as markers at the specified coordinates\n\nNote: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_line",
         [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & zs, const std::optional<const ImPlot3DSpec> & spec = std::nullopt)
@@ -648,7 +853,7 @@ void py_init_module_implot3d(nb::module_& m)
             auto PlotLine_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & zs, const ImPlot3DSpec & spec = ImPlot3DSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -656,20 +861,26 @@ void py_init_module_implot3d(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_line: xs and ys must have the same length");
 
                 // Check if the array is 1D and C-contiguous
-                if (! (zs.ndim() == 1 && zs.stride(0) == 1))
+                if (zs.ndim() != 1 || (zs.shape(0) > 1 && zs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * zs_from_pyarray = zs.data();
                 size_t zs_count = zs.shape(0);
+                // ys and zs share the same count
+                if (zs_count != ys_count)
+                    throw std::runtime_error("plot_line: ys and zs must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -696,6 +907,36 @@ void py_init_module_implot3d(nb::module_& m)
                 char zs_type = _nanobind_buffer_type_to_letter_code(dtype_code_zs, sizeof_item_zs);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'zs' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != zs_type)
+                    throw std::runtime_error(
+                        std::string("plot_line: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"zs\" has dtype " + _nanobind_dtype_letter_to_name(zs_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(zs.dtype).");
+                // Ensure 'ys' shares the dtype of 'zs' (the C++ function is templated on a single type)
+                char ys_type = _nanobind_buffer_type_to_letter_code(ys.dtype().code, ys.dtype().bits / 8);
+                if (ys_type != zs_type)
+                    throw std::runtime_error(
+                        std::string("plot_line: all numeric arrays must share the same dtype, ")
+                        + "but \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + " while \"zs\" has dtype " + _nanobind_dtype_letter_to_name(zs_type)
+                        + ". Convert them to a common dtype, e.g. ys = ys.astype(zs.dtype).");
                 if (zs_type == 'B')
                     ImPlot3D::PlotLine(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<const uint8_t *>(zs_from_pyarray), static_cast<int>(zs_count), spec);
                 else if (zs_type == 'b')
@@ -740,7 +981,7 @@ void py_init_module_implot3d(nb::module_& m)
             PlotLine_adapt_mutable_param_with_default_value(label_id, xs, ys, zs, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("zs"), nb::arg("spec").none() = nb::none(),
-        " Plots a line in 3D. Consecutive points are connected with line segments\n\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        " Plots a line in 3D. Consecutive points are connected with line segments\n\nNote: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_triangle",
         [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & zs, const std::optional<const ImPlot3DSpec> & spec = std::nullopt)
@@ -748,7 +989,7 @@ void py_init_module_implot3d(nb::module_& m)
             auto PlotTriangle_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & zs, const ImPlot3DSpec & spec = ImPlot3DSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -756,20 +997,26 @@ void py_init_module_implot3d(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_triangle: xs and ys must have the same length");
 
                 // Check if the array is 1D and C-contiguous
-                if (! (zs.ndim() == 1 && zs.stride(0) == 1))
+                if (zs.ndim() != 1 || (zs.shape(0) > 1 && zs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * zs_from_pyarray = zs.data();
                 size_t zs_count = zs.shape(0);
+                // ys and zs share the same count
+                if (zs_count != ys_count)
+                    throw std::runtime_error("plot_triangle: ys and zs must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -796,6 +1043,36 @@ void py_init_module_implot3d(nb::module_& m)
                 char zs_type = _nanobind_buffer_type_to_letter_code(dtype_code_zs, sizeof_item_zs);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'zs' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != zs_type)
+                    throw std::runtime_error(
+                        std::string("plot_triangle: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"zs\" has dtype " + _nanobind_dtype_letter_to_name(zs_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(zs.dtype).");
+                // Ensure 'ys' shares the dtype of 'zs' (the C++ function is templated on a single type)
+                char ys_type = _nanobind_buffer_type_to_letter_code(ys.dtype().code, ys.dtype().bits / 8);
+                if (ys_type != zs_type)
+                    throw std::runtime_error(
+                        std::string("plot_triangle: all numeric arrays must share the same dtype, ")
+                        + "but \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + " while \"zs\" has dtype " + _nanobind_dtype_letter_to_name(zs_type)
+                        + ". Convert them to a common dtype, e.g. ys = ys.astype(zs.dtype).");
                 if (zs_type == 'B')
                     ImPlot3D::PlotTriangle(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<const uint8_t *>(zs_from_pyarray), static_cast<int>(zs_count), spec);
                 else if (zs_type == 'b')
@@ -840,7 +1117,7 @@ void py_init_module_implot3d(nb::module_& m)
             PlotTriangle_adapt_mutable_param_with_default_value(label_id, xs, ys, zs, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("zs"), nb::arg("spec").none() = nb::none(),
-        " Plots triangles in 3D. Every 3 consecutive points define a triangle\n\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        " Plots triangles in 3D. Every 3 consecutive points define a triangle\n\nNote: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_quad",
         [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & zs, const std::optional<const ImPlot3DSpec> & spec = std::nullopt)
@@ -848,7 +1125,7 @@ void py_init_module_implot3d(nb::module_& m)
             auto PlotQuad_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & zs, const ImPlot3DSpec & spec = ImPlot3DSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -856,20 +1133,26 @@ void py_init_module_implot3d(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_quad: xs and ys must have the same length");
 
                 // Check if the array is 1D and C-contiguous
-                if (! (zs.ndim() == 1 && zs.stride(0) == 1))
+                if (zs.ndim() != 1 || (zs.shape(0) > 1 && zs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * zs_from_pyarray = zs.data();
                 size_t zs_count = zs.shape(0);
+                // ys and zs share the same count
+                if (zs_count != ys_count)
+                    throw std::runtime_error("plot_quad: ys and zs must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -896,6 +1179,36 @@ void py_init_module_implot3d(nb::module_& m)
                 char zs_type = _nanobind_buffer_type_to_letter_code(dtype_code_zs, sizeof_item_zs);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'zs' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != zs_type)
+                    throw std::runtime_error(
+                        std::string("plot_quad: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"zs\" has dtype " + _nanobind_dtype_letter_to_name(zs_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(zs.dtype).");
+                // Ensure 'ys' shares the dtype of 'zs' (the C++ function is templated on a single type)
+                char ys_type = _nanobind_buffer_type_to_letter_code(ys.dtype().code, ys.dtype().bits / 8);
+                if (ys_type != zs_type)
+                    throw std::runtime_error(
+                        std::string("plot_quad: all numeric arrays must share the same dtype, ")
+                        + "but \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + " while \"zs\" has dtype " + _nanobind_dtype_letter_to_name(zs_type)
+                        + ". Convert them to a common dtype, e.g. ys = ys.astype(zs.dtype).");
                 if (zs_type == 'B')
                     ImPlot3D::PlotQuad(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<const uint8_t *>(zs_from_pyarray), static_cast<int>(zs_count), spec);
                 else if (zs_type == 'b')
@@ -940,7 +1253,7 @@ void py_init_module_implot3d(nb::module_& m)
             PlotQuad_adapt_mutable_param_with_default_value(label_id, xs, ys, zs, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("zs"), nb::arg("spec").none() = nb::none(),
-        " Plots quads in 3D. Every 4 consecutive points define a quadrilateral\n\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        " Plots quads in 3D. Every 4 consecutive points define a quadrilateral\n\nNote: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
     // #ifdef IMGUI_BUNDLE_PYTHON_API
     //
 
@@ -950,7 +1263,7 @@ void py_init_module_implot3d(nb::module_& m)
             auto PlotSurface_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & zs, int x_count, int y_count, double scale_min = 0.0, double scale_max = 0.0, const ImPlot3DSpec & spec = ImPlot3DSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -958,7 +1271,7 @@ void py_init_module_implot3d(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -966,7 +1279,7 @@ void py_init_module_implot3d(nb::module_& m)
                 size_t ys_count = ys.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (zs.ndim() == 1 && zs.stride(0) == 1))
+                if (zs.ndim() != 1 || (zs.shape(0) > 1 && zs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -998,6 +1311,36 @@ void py_init_module_implot3d(nb::module_& m)
                 char zs_type = _nanobind_buffer_type_to_letter_code(dtype_code_zs, sizeof_item_zs);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'zs' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != zs_type)
+                    throw std::runtime_error(
+                        std::string("plot_surface: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"zs\" has dtype " + _nanobind_dtype_letter_to_name(zs_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(zs.dtype).");
+                // Ensure 'ys' shares the dtype of 'zs' (the C++ function is templated on a single type)
+                char ys_type = _nanobind_buffer_type_to_letter_code(ys.dtype().code, ys.dtype().bits / 8);
+                if (ys_type != zs_type)
+                    throw std::runtime_error(
+                        std::string("plot_surface: all numeric arrays must share the same dtype, ")
+                        + "but \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + " while \"zs\" has dtype " + _nanobind_dtype_letter_to_name(zs_type)
+                        + ". Convert them to a common dtype, e.g. ys = ys.astype(zs.dtype).");
                 if (zs_type == 'B')
                     ImPlot3D::PlotSurface(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<int>(xs_count), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<int>(ys_count), static_cast<const uint8_t *>(zs_from_pyarray), static_cast<int>(zs_count), x_count, y_count, scale_min, scale_max, spec);
                 else if (zs_type == 'b')
@@ -1042,7 +1385,7 @@ void py_init_module_implot3d(nb::module_& m)
             PlotSurface_adapt_mutable_param_with_default_value(label_id, xs, ys, zs, x_count, y_count, scale_min, scale_max, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("zs"), nb::arg("x_count"), nb::arg("y_count"), nb::arg("scale_min") = 0.0, nb::arg("scale_max") = 0.0, nb::arg("spec").none() = nb::none(),
-        " Plot the surface defined by a grid of vertices. The grid is defined by the x and y arrays,\n and the z array contains the height of each vertex.\n A total of x_count * y_count vertices are expected for each array.\n Leave #scale_min and #scale_max both at 0 for automatic color scaling, or set them to a predefined range.\n\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        " Plot the surface defined by a grid of vertices. The grid is defined by the x and y arrays,\n and the z array contains the height of each vertex.\n A total of x_count * y_count vertices are expected for each array.\n Leave #scale_min and #scale_max both at 0 for automatic color scaling, or set them to a predefined range.\n\nNote: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
     // #endif
     //
     // #ifdef IMGUI_BUNDLE_PYTHON_API
@@ -1135,7 +1478,7 @@ void py_init_module_implot3d(nb::module_& m)
             PlotImage_adapt_mutable_param_with_default_value(label_id, tex_ref, center, axis_u, axis_v, uv0, uv1, tint_col, spec);
         },
         nb::arg("label_id"), nb::arg("tex_ref"), nb::arg("center"), nb::arg("axis_u"), nb::arg("axis_v"), nb::arg("uv0").none() = nb::none(), nb::arg("uv1").none() = nb::none(), nb::arg("tint_col").none() = nb::none(), nb::arg("spec").none() = nb::none(),
-        " Plots a rectangular image in 3D defined by its center and two direction vectors (axes).\n #center is the center of the rectangle in plot coordinates.\n #axis_u and #axis_v define the local axes and half-extents of the rectangle in 3D space.\n The rectangle is formed by moving from the center along ±axis_u and ±axis_v.\n #uv0 and #uv1 define the texture mapping.\n #tint_col can be used to tint the image.\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * uv0: ImVec2(0, 0)\n        * uv1: ImVec2(1, 1)\n        * tint_col: ImVec4(1, 1, 1, 1)\n        * spec: Spec()");
+        " Plots a rectangular image in 3D defined by its center and two direction vectors (axes).\n #center is the center of the rectangle in plot coordinates.\n #axis_u and #axis_v define the local axes and half-extents of the rectangle in 3D space.\n The rectangle is formed by moving from the center along ±axis_u and ±axis_v.\n #uv0 and #uv1 define the texture mapping.\n #tint_col can be used to tint the image.\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * uv0: ImVec2(0, 0)\n        * uv1: ImVec2(1, 1)\n        * tint_col: ImVec4(1, 1, 1, 1)\n        * spec: Spec()");
 
     m.def("plot_image",
         [](const char * label_id, ImTextureRef tex_ref, const ImPlot3DPoint & p0, const ImPlot3DPoint & p1, const ImPlot3DPoint & p2, const ImPlot3DPoint & p3, const std::optional<const ImVec2> & uv0 = std::nullopt, const std::optional<const ImVec2> & uv1 = std::nullopt, const std::optional<const ImVec2> & uv2 = std::nullopt, const std::optional<const ImVec2> & uv3 = std::nullopt, const std::optional<const ImVec4> & tint_col = std::nullopt, const std::optional<const ImPlot3DSpec> & spec = std::nullopt)
@@ -1191,7 +1534,7 @@ void py_init_module_implot3d(nb::module_& m)
             PlotImage_adapt_mutable_param_with_default_value(label_id, tex_ref, p0, p1, p2, p3, uv0, uv1, uv2, uv3, tint_col, spec);
         },
         nb::arg("label_id"), nb::arg("tex_ref"), nb::arg("p0"), nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("uv0").none() = nb::none(), nb::arg("uv1").none() = nb::none(), nb::arg("uv2").none() = nb::none(), nb::arg("uv3").none() = nb::none(), nb::arg("tint_col").none() = nb::none(), nb::arg("spec").none() = nb::none(),
-        " Plots an image using four arbitrary 3D points that define a quad in space.\n Each corner (p0 to p3) corresponds to a corner in the image, and #uv0 to #uv3 are the texture coordinates for each.\n This overload allows full control over orientation, shape, and distortion.\n Note: The quad is internally split into two triangles, so non-rectangular quads may produce rendering artifacts\n since distortion is interpolated per triangle rather than over the full quad.\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * uv0: ImVec2(0, 0)\n        * uv1: ImVec2(1, 0)\n        * uv2: ImVec2(1, 1)\n        * uv3: ImVec2(0, 1)\n        * tint_col: ImVec4(1, 1, 1, 1)\n        * spec: Spec()");
+        " Plots an image using four arbitrary 3D points that define a quad in space.\n Each corner (p0 to p3) corresponds to a corner in the image, and #uv0 to #uv3 are the texture coordinates for each.\n This overload allows full control over orientation, shape, and distortion.\n Note: The quad is internally split into two triangles, so non-rectangular quads may produce rendering artifacts\n since distortion is interpolated per triangle rather than over the full quad.\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * uv0: ImVec2(0, 0)\n        * uv1: ImVec2(1, 0)\n        * uv2: ImVec2(1, 1)\n        * uv3: ImVec2(0, 1)\n        * tint_col: ImVec4(1, 1, 1, 1)\n        * spec: Spec()");
 
     m.def("plot_text",
         [](const char * text, double x, double y, double z, double angle = 0.0, const std::optional<const ImVec2> & pix_offset = std::nullopt)
@@ -1212,7 +1555,7 @@ void py_init_module_implot3d(nb::module_& m)
             PlotText_adapt_mutable_param_with_default_value(text, x, y, z, angle, pix_offset);
         },
         nb::arg("text"), nb::arg("x"), nb::arg("y"), nb::arg("z"), nb::arg("angle") = 0.0, nb::arg("pix_offset").none() = nb::none(),
-        " Plots a centered text label at point x,y,z with optional rotation angle (in radians) and pixel offset\n\n\nPython bindings defaults:\n    If pix_offset is None, then its default value will be: ImVec2(0, 0)");
+        " Plots a centered text label at point x,y,z with optional rotation angle (in radians) and pixel offset\n\nPython bindings defaults:\n    If pix_offset is None, then its default value will be: ImVec2(0, 0)");
 
     m.def("plot_dummy",
         [](const char * label_id, const std::optional<const ImPlot3DSpec> & spec = std::nullopt)
@@ -1233,7 +1576,7 @@ void py_init_module_implot3d(nb::module_& m)
             PlotDummy_adapt_mutable_param_with_default_value(label_id, spec);
         },
         nb::arg("label_id"), nb::arg("spec").none() = nb::none(),
-        " Plots a dummy item (can be used to modify legend entry appearance when called after plotting an item, or add a dummy legend entry)\n\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        " Plots a dummy item (can be used to modify legend entry appearance when called after plotting an item, or add a dummy legend entry)\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_to_pixels",
         nb::overload_cast<const ImPlot3DPoint &>(ImPlot3D::PlotToPixels), nb::arg("point"));
@@ -1302,14 +1645,14 @@ void py_init_module_implot3d(nb::module_& m)
         "Undo temporary style color modification(s). Undo multiple pushes at once by increasing count");
 
     m.def("push_style_var",
-        nb::overload_cast<ImPlot3DStyleVar, float>(ImPlot3D::PushStyleVar),
-        nb::arg("idx"), nb::arg("val"),
-        "Temporarily modify a style variable of float type. Don't forget to call PopStyleVar!");
-
-    m.def("push_style_var",
         nb::overload_cast<ImPlot3DStyleVar, int>(ImPlot3D::PushStyleVar),
         nb::arg("idx"), nb::arg("val"),
         "Temporarily modify a style variable of int type. Don't forget to call PopStyleVar!");
+
+    m.def("push_style_var",
+        nb::overload_cast<ImPlot3DStyleVar, float>(ImPlot3D::PushStyleVar),
+        nb::arg("idx"), nb::arg("val"),
+        "Temporarily modify a style variable of float type. Don't forget to call PopStyleVar!");
 
     m.def("push_style_var",
         nb::overload_cast<ImPlot3DStyleVar, const ImVec2 &>(ImPlot3D::PushStyleVar),
@@ -1388,7 +1731,7 @@ void py_init_module_implot3d(nb::module_& m)
             return GetColormapSize_adapt_mutable_param_with_default_value(cmap);
         },
         nb::arg("cmap").none() = nb::none(),
-        " Returns the size of a colormap\n\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT3D_AUTO");
+        " Returns the size of a colormap\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT3D_AUTO");
 
     m.def("get_colormap_color",
         [](int idx, const std::optional<const ImPlot3DColormap> & cmap = std::nullopt) -> ImVec4
@@ -1410,7 +1753,7 @@ void py_init_module_implot3d(nb::module_& m)
             return GetColormapColor_adapt_mutable_param_with_default_value(idx, cmap);
         },
         nb::arg("idx"), nb::arg("cmap").none() = nb::none(),
-        " Returns a color from a colormap given an index >= 0 (modulo will be performed)\n\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT3D_AUTO");
+        " Returns a color from a colormap given an index >= 0 (modulo will be performed)\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT3D_AUTO");
 
     m.def("sample_colormap",
         [](float t, const std::optional<const ImPlot3DColormap> & cmap = std::nullopt) -> ImVec4
@@ -1432,7 +1775,7 @@ void py_init_module_implot3d(nb::module_& m)
             return SampleColormap_adapt_mutable_param_with_default_value(t, cmap);
         },
         nb::arg("t"), nb::arg("cmap").none() = nb::none(),
-        " Sample a color from the current colormap given t between 0 and 1\n\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT3D_AUTO");
+        " Sample a color from the current colormap given t between 0 and 1\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT3D_AUTO");
 
     m.def("show_demo_window",
         [](std::optional<bool> p_open = std::nullopt) -> std::optional<bool>
@@ -1564,24 +1907,32 @@ void py_init_module_implot3d(nb::module_& m)
             "(private API)")
         .def("__mul__",
             nb::overload_cast<double>(&ImPlot3DPoint::operator*, nb::const_), nb::arg("rhs"))
+        .def("__mul__",
+            nb::overload_cast<const ImPlot3DPoint &>(&ImPlot3DPoint::operator*, nb::const_), nb::arg("rhs"))
         .def("__truediv__",
             nb::overload_cast<double>(&ImPlot3DPoint::operator/, nb::const_), nb::arg("rhs"))
+        .def("__truediv__",
+            nb::overload_cast<const ImPlot3DPoint &>(&ImPlot3DPoint::operator/, nb::const_), nb::arg("rhs"))
         .def("__add__",
             &ImPlot3DPoint::operator+, nb::arg("rhs"))
         .def("__sub__",
             nb::overload_cast<const ImPlot3DPoint &>(&ImPlot3DPoint::operator-, nb::const_), nb::arg("rhs"))
-        .def("__mul__",
-            nb::overload_cast<const ImPlot3DPoint &>(&ImPlot3DPoint::operator*, nb::const_), nb::arg("rhs"))
-        .def("__truediv__",
-            nb::overload_cast<const ImPlot3DPoint &>(&ImPlot3DPoint::operator/, nb::const_), nb::arg("rhs"))
         .def("__neg__",
             [](ImPlot3DPoint & self) { return self.operator-(); }, "Unary operator")
         .def("__imul__",
             nb::overload_cast<double>(&ImPlot3DPoint::operator*=),
             nb::arg("rhs"),
             nb::rv_policy::reference)
+        .def("__imul__",
+            nb::overload_cast<const ImPlot3DPoint &>(&ImPlot3DPoint::operator*=),
+            nb::arg("rhs"),
+            nb::rv_policy::reference)
         .def("__itruediv__",
             nb::overload_cast<double>(&ImPlot3DPoint::operator/=),
+            nb::arg("rhs"),
+            nb::rv_policy::reference)
+        .def("__itruediv__",
+            nb::overload_cast<const ImPlot3DPoint &>(&ImPlot3DPoint::operator/=),
             nb::arg("rhs"),
             nb::rv_policy::reference)
         .def("__iadd__",
@@ -1590,14 +1941,6 @@ void py_init_module_implot3d(nb::module_& m)
             nb::rv_policy::reference)
         .def("__isub__",
             &ImPlot3DPoint::operator-=,
-            nb::arg("rhs"),
-            nb::rv_policy::reference)
-        .def("__imul__",
-            nb::overload_cast<const ImPlot3DPoint &>(&ImPlot3DPoint::operator*=),
-            nb::arg("rhs"),
-            nb::rv_policy::reference)
-        .def("__itruediv__",
-            nb::overload_cast<const ImPlot3DPoint &>(&ImPlot3DPoint::operator/=),
             nb::arg("rhs"),
             nb::rv_policy::reference)
         .def("__eq__",
@@ -1750,14 +2093,14 @@ void py_init_module_implot3d(nb::module_& m)
             nb::overload_cast<const ImPlot3DQuat &>(&ImPlot3DQuat::operator*, nb::const_),
             nb::arg("rhs"),
             "Quaternion multiplication")
-        .def("normalize",
-            &ImPlot3DQuat::Normalize,
-            "Normalize the quaternion in place",
-            nb::rv_policy::reference)
         .def("__mul__",
             nb::overload_cast<const ImPlot3DPoint &>(&ImPlot3DQuat::operator*, nb::const_),
             nb::arg("point"),
             "Rotate a 3D point using the quaternion")
+        .def("normalize",
+            &ImPlot3DQuat::Normalize,
+            "Normalize the quaternion in place",
+            nb::rv_policy::reference)
         .def("__eq__",
             &ImPlot3DQuat::operator==, nb::arg("rhs"))
         .def("__ne__",

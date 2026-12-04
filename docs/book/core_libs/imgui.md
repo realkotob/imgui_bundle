@@ -141,13 +141,16 @@ Many ImGui functions come in pairs:
 :::{tab-item} Python
 ```python
 if imgui.begin_menu("File"):
-    if imgui.menu_item("Open"):
+    if imgui.menu_item_simple("Open"):
         open_file()
     # you should call `end_*` after `begin_*`, if the `begin_*` returned `True`.
     imgui.end_menu()
 
 # Note: begin() is an exception, always call end(), even if begin() returned False
-if imgui.begin("My Window"):
+# begin() returns two values: (expanded, opened); opened is the state of the close button, if any
+# (begin_simple("My Window") returns expanded alone, for a window without a close button)
+expanded, _ = imgui.begin("My Window")
+if expanded:
     imgui.text("Content here")
 imgui.end()  # Always call end!
 ```
@@ -224,6 +227,41 @@ imgui.button("Two")
 imgui.same_line()
 imgui.button("Three")
 ```
+
+### Horizontal and vertical layouts (StackLayout)
+
+The bundle's Dear ImGui includes StackLayout (by thedmd): `begin_horizontal()` / `end_horizontal()`, `begin_vertical()` / `end_vertical()`, and `spring()`, which takes the free space.
+
+Prefer it to `same_line()`:
+- for many items on one line;
+- for right-aligned or centered content, with `spring()`;
+- for flexible spacing between groups of widgets.
+
+::::{tab-set}
+:::{tab-item} Python
+```python
+imgui.begin_horizontal("toolbar", imgui.ImVec2(imgui.get_content_region_avail().x, 0.0))
+imgui.button("Left")
+imgui.button("Also Left")
+imgui.spring()  # pushes the next items to the right
+imgui.text("Right-aligned")
+imgui.end_horizontal()
+```
+:::
+:::{tab-item} C++
+```cpp
+ImGui::BeginHorizontal("toolbar", ImVec2(ImGui::GetContentRegionAvail().x, 0.f));
+ImGui::Button("Left");
+ImGui::Button("Also Left");
+ImGui::Spring();  // pushes the next items to the right
+ImGui::Text("Right-aligned");
+ImGui::EndHorizontal();
+```
+:::
+::::
+
+- The size of a layout: 0 is automatic, a positive value is fixed, a negative value is relative to the far edge of the content region, as for other widgets (`-FLT_MIN` fills it).
+- A layout scopes its contents like `push_id()`. A popup opened inside a layout and begun after it needs an ID taken before the layout: `popup_id = imgui.get_id("popup")`, then `imgui.open_popup(popup_id)` inside, and `imgui.begin_popup("popup")` after the layout.
 
 ### DPI-Aware Sizing (Basic)
 

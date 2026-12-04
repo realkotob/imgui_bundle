@@ -15,6 +15,9 @@ class ExternalLibrary:
 
     official_branch: str = "master"
     official_remote_name: str = "official"
+    # An official library pinned to a release tag: checked out at the tag, no tracking branch, never pulled. An update
+    # is a deliberate step: a new tag here, then `git checkout <tag>` in the submodule.
+    pinned_tag: Optional[str] = None
 
     fork_git_url: Optional[str] = None
     fork_branch: str = "imgui_bundle"
@@ -23,10 +26,10 @@ class ExternalLibrary:
     is_published_in_python: bool = True
     is_sub_library: bool = False
 
-    def base_folder_abs_path(self):
+    def base_folder_abs_path(self) -> str:
         return external_libraries_dir() + "/" + self.name
 
-    def is_submodule(self):
+    def is_submodule(self) -> bool:
         return self.fork_git_url is not None or self.official_git_url is not None
 
     def git_url(self) -> Optional[str]:
@@ -62,7 +65,7 @@ class ExternalLibrary:
     def cpp_pybind_files(self) -> List[str]:
         files = os.listdir(self.bindings_folder_abs_path())
 
-        def is_pybind_file(filename: str):
+        def is_pybind_file(filename: str) -> bool:
             return filename.startswith("pybind_") and filename.endswith(".cpp")
 
         pybind_files = list(filter(is_pybind_file, files))
@@ -74,7 +77,7 @@ class ExternalLibrary:
     def generator_script_name(self) -> str:
         files = os.listdir(self.bindings_folder_abs_path())
 
-        def is_generator_module(filename: str):
+        def is_generator_module(filename: str) -> bool:
             return filename.startswith("generate_") and filename.endswith(".py")
 
         generators_modules = list(filter(is_generator_module, files))
@@ -125,6 +128,12 @@ class ExternalLibrary:
         return ShellCommands(cmd)
 
     def cmd_attach_branches(self) -> ShellCommands:
+        if self.pinned_tag is not None:
+            cmd = f"""
+                cd {self.git_folder_abs_path()}
+                git checkout {self.pinned_tag}
+            """
+            return ShellCommands(cmd)
         cmd = f"""
             cd {self.git_folder_abs_path()}
             git checkout -b {self.attached_git_branch()} || git checkout {self.attached_git_branch()}
@@ -167,7 +176,8 @@ class ExternalLibrary:
         date_str_yyyymmdd = os.popen("date +%Y%m%d").read().strip()
         cmd = f"""
         cd {self.git_folder_abs_path()}
-        git tag bundle_{date_str_yyyymmdd}
+        # the tag may already exist (e.g. after "just libs_tag"): keep it
+        (git tag bundle_{date_str_yyyymmdd} || echo "tag bundle_{date_str_yyyymmdd} already exists: keeping it")
         git push {self.fork_remote_name} --tags
         git fetch {self.official_remote_name}
         git fetch {self.fork_remote_name}
@@ -180,7 +190,7 @@ class ExternalLibrary:
         """
         return ShellCommands(cmd)
 
-    def run_reattach_submodule(self):
+    def run_reattach_submodule(self) -> None:
         """
         Will remove existing git remotes
         Then add two remotes if it is a fork
@@ -200,11 +210,14 @@ class ExternalLibrary:
         self.cmd_fetch_all().run()
         self.cmd_attach_branches().run()
 
-    def run_pull(self):
+    def run_pull(self) -> None:
         if not self.is_submodule():
             print(
                 f"run_pull: skipped {self.name} because it does not appear to be a submodule"
             )
+            return
+        if self.pinned_tag is not None:
+            print(f"run_pull: skipped {self.name}, pinned to the tag {self.pinned_tag}")
             return
         self.cmd_pull().run()
 
@@ -218,12 +231,11 @@ class ExternalLibrary:
 
         has_changes = False
 
-        # self.cmd_fetch_all().run()
+        self.cmd_fetch_all().run()
         cur_dir = os.getcwd()
         os.chdir(self.git_folder_abs_path())
         cmd_str = f"git --no-pager log  --oneline {self.fork_branch}..{self.official_remote_name}/{self.official_branch}"
 
-        cmd_result_str: str
         process_result = subprocess.run(cmd_str, shell=True, capture_output=True, text=True)
         if len(process_result.stdout) > 0:
             has_changes = True

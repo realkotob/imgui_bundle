@@ -12,7 +12,7 @@ STUB_DIR = THIS_DIR + "/../../../bindings/imgui_bundle/"
 CPP_HEADERS_DIR = THIS_DIR + "/../ImAnim"
 
 
-def main():
+def main() -> None:
     print("autogenerate_imanim")
     input_cpp_header = CPP_HEADERS_DIR + "/im_anim.h"
     output_cpp_pydef_file = PYDEF_DIR + "/pybind_imanim.cpp"
@@ -21,8 +21,18 @@ def main():
     # Configure options
     options = litgen.LitgenOptions()
     options.use_nanobind()
+    # In the comments' backticks, C++ names become Python names: `ImGui::Text()` -> `imgui.text()`
+    options.comments_python_names_in_backticks = True
+    options.comments_python_modules = {"ImGui": "imgui"}
+    options.comments_python_names_of_other_modules = {
+        "imgui": litgen.python_names_in_stub(STUB_DIR + "/imgui/__init__.pyi")
+    }
 
-    options.srcmlcpp_options.header_filter_acceptable__regex += "|IMGUI_BUNDLE_PYTHON_API"
+    options.srcmlcpp_options.header_filter_acceptable__regex = code_utils.append_regex(options.srcmlcpp_options.header_filter_acceptable__regex, "IMGUI_BUNDLE_PYTHON_API")
+
+    options.srcmlcpp_options.functions_api_prefixes = "IM_ANIM_API"
+    options.fn_exclude_non_api = False  # class methods and inline helpers have no IM_ANIM_API prefix
+    options.fn_non_api_comment = ""
 
     options.original_signature_flag_show = True
 

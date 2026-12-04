@@ -12,22 +12,22 @@ STUB_DIR = THIS_DIR + "/../../../bindings/imgui_bundle/"
 
 HEADER_PARENT_DIR = THIS_DIR + "/../"
 STL_SUBDIR = "ImGuizmoPure"
-OFFICIAL_SUBDIR = "ImGuizmo"
+OFFICIAL_SUBDIR = "ImGuizmo/src"
 
 
-def make_amalgamated_header(header_file: str) -> str:
+def make_amalgamated_header() -> str:
     options = amalgamated_header.AmalgamationOptions()
 
     options.base_dir = HEADER_PARENT_DIR
-    options.local_includes_startwith = OFFICIAL_SUBDIR
-    options.include_subdirs = [OFFICIAL_SUBDIR]
-    options.main_header_file = STL_SUBDIR + "/" + header_file
+    options.local_includes_startwith = "ImGuiz"
+    options.include_subdirs = ["ImGuizmo/src"]
+    options.main_header_file = "ImGuizmoPure/ImGuizmoPure.h"
 
     amalgamation = amalgamated_header.amalgamation_content(options)
     return amalgamation
 
 
-def main():
+def main() -> None:
     print("autogenerate_imguizmo")
 
     output_cpp_pydef_file = PYDEF_DIR + "/pybind_imguizmo.cpp"
@@ -35,7 +35,14 @@ def main():
 
     # Configure options
     options = litgen.LitgenOptions()
+    options.original_signature_flag_show = True
     options.use_nanobind()
+    # In the comments' backticks, C++ names become Python names: `ImGui::Text()` -> `imgui.text()`
+    options.comments_python_names_in_backticks = True
+    options.comments_python_modules = {"ImGui": "imgui"}
+    options.comments_python_names_of_other_modules = {
+        "imgui": litgen.python_names_in_stub(STUB_DIR + "/imgui/__init__.pyi")
+    }
     options.fn_params_type_replacements.add_replacements([(r"\bImVec2\b", "ImVec2Like"), (r"\bImVec4\b", "ImVec4Like")])
 
     options.class_override_virtual_methods_in_python__regex = r".*"
@@ -60,8 +67,12 @@ def main():
     options.srcmlcpp_options.functions_api_prefixes = "IMGUI_API"
     options.fn_exclude_by_param_type__regex = r"float[ ]*\*"
     options.fn_exclude_by_name__regex = r"^SetID$"  # deprecated function
+    # The end of a text must point inside the text, which a Python string cannot do (see litgen_options_imgui.py)
+    options.fn_params_text_end_names__regex = r"_end$"
+    # Without their end, the two-string overloads equal the one-string ones
+    options.fn_exclude_by_name_and_signature = {"PushID": "const char *, const char *", "GetID": "const char *, const char *"}
     options.fn_force_overload__regex = "DecomposeMatrixToComponents|RecomposeMatrixFromComponents|DrawCubes|DrawGrid|Manipulate"
-    amalgamation = make_amalgamated_header("ImGuizmoPure.h")
+    amalgamation = make_amalgamated_header()
     generator.process_cpp_code(code=amalgamation, filename="ImGuizmoPure.h")
     generator.write_generated_code(
         output_cpp_pydef_file=output_cpp_pydef_file,

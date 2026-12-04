@@ -9,6 +9,10 @@ env:
   MACOSX_DEPLOYMENT_TARGET: "11.0"
   DISPLAY: ":0"
 
+# The token reads only; a job that publishes asks for more
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Pip
@@ -20,15 +24,17 @@ jobs:
         python-version: [
           "3.11",
           "3.12",
-          ">=3.13.5 <3.14"  # python 3.13.4 has an annoying bug which causes the CI to fail
+          ">=3.13.5 <3.14",  # python 3.13.4 has an annoying bug which causes the CI to fail
+          "3.14"
         ]
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
+        persist-credentials: false
         submodules: recursive
 
-    - uses: actions/setup-python@v6
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
       with:
         python-version: ${{ matrix.python-version }}
 
@@ -54,13 +60,10 @@ jobs:
         python_dir=$(dirname $(which python))
         cp mesa3d/x64/*.* $python_dir
 
-#    - name: Setup interactive tmate session
-#      uses: mxschmitt/action-tmate@v3
-
     - name: Build and install
       shell: bash
       run: |
-        pip install --verbose .[test]
+        pip install --verbose ".[test,full]"
         pip install numpy
 
     # On macOS, run tests, ignoring the GUI tests
@@ -79,3 +82,11 @@ jobs:
       run: |
         cd .github/ci_automation_tests
         python ci_automation_test_app_bundle.py
+
+#    - name: Setup interactive tmate session
+#      uses: mxschmitt/action-tmate@35b54afac29c97fb54faba5b513f8fbd1882f113  # v3.9
+
+    - name: Run mypy
+      shell: bash
+      run: |
+        mypy

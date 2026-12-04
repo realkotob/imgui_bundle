@@ -25,8 +25,6 @@ ImmVision: interactive image display with zoom, pan, and pixel inspection.
 from imgui_bundle import immvision, immapp
 import numpy as np
 
-immvision.use_rgb_color_order()
-
 image = np.zeros((100, 100, 3), dtype=np.uint8)
 params = immvision.ImageParams()
 
@@ -67,7 +65,14 @@ int main() {
 ```
 
 :::{note}
-This example uses `cv::Mat` from OpenCV, but **OpenCV is optional**. ImmVision works standalone with its own `ImmVision::ImageBuffer` type. If you don't need OpenCV, replace `cv::Mat` with `ImageBuffer` and use `UseRgbColorOrder()` instead.
+This example uses `cv::Mat` from OpenCV, but **OpenCV is optional**. ImmVision works standalone with its own `ImmVision::ImageBuffer` type. If you don't need OpenCV, replace `cv::Mat` with `ImageBuffer` and remove `UseBgrColorOrder()` (RGB is the default).
+
+To pass `cv::Mat` to ImmVision, your application must define `IMMVISION_HAS_OPENCV` and link OpenCV by itself (ImmVision never links it, the conversions are header-only):
+```cmake
+find_package(OpenCV REQUIRED)
+target_compile_definitions(my_app PRIVATE IMMVISION_HAS_OPENCV)
+target_link_libraries(my_app PRIVATE opencv_core)
+```
 :::
 
 :::
@@ -80,14 +85,14 @@ This example uses `cv::Mat` from OpenCV, but **OpenCV is optional**. ImmVision w
 - Pan by dragging with left mouse button
 - Settings panel for colormap, channels, etc.
 
-:::{tip} 
-Call `immvision.use_rgb_color_order()` once at startup for RGB images. Call `use_bgr_color_order()` for OpenCV BGR images.
+:::{tip}
+Images are in RGB order by default. For OpenCV (BGR) images, call `immvision.use_bgr_color_order()` once at startup.
 :::
 
 ### Full Demo
 
 ::::{card}
-:link: https://traineq.org/ImGuiBundle/emscripten/bin/demo_immvision_launcher.html
+:link: https://imgui-bundle.pages.dev/explorer/demo_immvision_launcher.html
 ```{figure} ../images/demo_immvision_process_1.jpg
 :width: 350
 Click the image to run a launcher that includes several examples.
@@ -141,7 +146,7 @@ edges = cv2.Canny(gray, 100, 200)
 
 immdebug(image, "image")  # inspect the original image
 immdebug(gray, "gray")    # inspect different steps of your processing pipeline
-immdebug(edges, "edges")  
+immdebug(edges, "edges")
 ```
 
 Works with OpenCV, PIL, matplotlib, or any numpy array. See the [immdebug PyPI package](https://pypi.org/project/immdebug/) for full API documentation.
@@ -189,8 +194,8 @@ Enable imgui_tex_inspect by passing `with_tex_inspect=True` (Python) or `addons.
 
 ### Full Demo
 
-- [Demo Window](https://traineq.org/ImGuiBundle/emscripten/bin/demo_tex_inspect_demo_window.html) | [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_tex_inspect/demo_tex_inspect_demo_window.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_tex_inspect/demo_tex_inspect_demo_window.cpp)
-- [Simple Example](https://traineq.org/ImGuiBundle/emscripten/bin/demo_tex_inspect_simple.html) | [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_tex_inspect/demo_tex_inspect_simple.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_tex_inspect/demo_tex_inspect_simple.cpp)
+- [Demo Window](https://imgui-bundle.pages.dev/explorer/demo_tex_inspect_demo_window.html) | [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_tex_inspect/demo_tex_inspect_demo_window.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_tex_inspect/demo_tex_inspect_demo_window.cpp)
+- [Simple Example](https://imgui-bundle.pages.dev/explorer/demo_tex_inspect_simple.html) | [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_tex_inspect/demo_tex_inspect_simple.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_tex_inspect/demo_tex_inspect_simple.cpp)
 
 ### Documented APIs
 

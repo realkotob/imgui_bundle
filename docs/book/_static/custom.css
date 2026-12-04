@@ -10,3 +10,149 @@
   border: none !important;
   box-shadow: none !important;
 }
+/* The demos' cards (intro/demos.md): "More" is a discreet disclosure line, not a box */
+.myst-card details.myst-dropdown {
+  margin: -0.5rem 0 1rem 0;
+  box-shadow: none;
+  background: none;
+  border-radius: 0;
+}
+.myst-card details.myst-dropdown > summary {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  min-height: 0;
+  font-size: 0.9rem;
+  font-weight: normal;
+}
+.myst-card .myst-dropdown-header-title {
+  color: inherit;
+  opacity: 0.7;
+}
+.myst-card .myst-dropdown-header-title > span {
+  display: inline;
+  float: none;  /* the chevron, before "More" */
+}
+.myst-card .myst-dropdown-header-icon {
+  width: 1rem;
+  height: 1rem;
+  padding-left: 0;
+  margin-right: 0.25rem;
+}
+.myst-card .myst-dropdown-body {
+  padding: 0;
+}
+.myst-card .myst-dropdown-body > p {
+  margin: 0.5rem 0 0 0;
+}
+/* The cards' pictures: 16:10, as in the launcher, cropped, or fitted (demo-fit) when their shape is too different */
+.myst-card img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+.myst-card .demo-fit img {  /* mystmd puts the class on the <picture> */
+  object-fit: contain;
+  background: rgb(20, 22, 26);
+}
+/* The languages' labels, before their links: a fixed width, so that the links of the rows align */
+.myst-card .demo-lang {
+  display: inline-block;
+  min-width: 4em;
+}
+/* No "external link" icon after each link of a card (the theme's rule is very specific) */
+.myst-card .link-icon {
+  display: none !important;
+}
+
+/* The API pages: a header's comment laid out in ASCII (imgui.h) is a text block, whose long lines wrap */
+.header-comment pre,
+.header-comment pre code,
+.signature pre,
+.signature pre code,
+.cpp-signature pre,
+.cpp-signature pre code {
+  white-space: pre-wrap !important;  /* the theme sets white-space: pre inline on the code element */
+  overflow-wrap: anywhere;
+}
+
+/* The API pages: an entry's heading (H4, a code span) stands out from the signatures and the doc around it */
+h4:has(> .heading-text > code:first-child) {
+  margin-top: 2.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(128, 128, 128, 0.25);
+}
+h4 > .heading-text > code:first-child {
+  font-size: 1.05rem;  /* under the sections' H3 */
+  font-weight: 600;
+  background: none;
+  padding: 0;
+}
+
+/* The API pages: the C++ signatures under the Python ones, muted; litgen's bindings notes, small */
+.cpp-signature {
+  box-shadow: none !important;
+  background: none !important;
+  border-left: 3px solid rgba(128, 128, 128, 0.35);
+  margin: -0.6rem 0 1.2rem 0 !important;
+  font-size: 0.8em;
+  opacity: 0.8;
+}
+.cpp-signature::before {
+  content: "C++";
+  display: block;
+  padding: 0.3rem 0 0 0.75rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  color: rgb(128, 128, 128);
+}
+.bindings-note {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+/* The API pages: "See it live", a link to the ImGui Explorer's demo, and its picture, which links there too */
+.api-demo {
+  font-size: 0.9em;
+  margin-bottom: 1rem;
+}
+.api-demo p {
+  margin: 0.3rem 0;
+}
+.api-demo picture {
+  margin: 0.4rem 0 !important;  /* the theme's figure margins */
+}
+.api-demo img {
+  max-width: min(480px, 100%) !important;  /* the picture's own width: its widgets are at 0.8 of their size */
+  margin: 0 !important;  /* the theme centers images */
+  border-radius: 4px;
+}
+.api-demo a:has(img) .link-icon {
+  display: none !important;
+}
+/* Its "Code from the demo", collapsed: a discreet bar, the size of the line above it */
+.api-demo .myst-dropdown {
+  margin: 0.5rem 0 !important;
+}
+.api-demo .myst-dropdown-header {
+  font-size: 0.9rem !important;
+  min-height: 0 !important;
+}
+/* A heading reached by its anchor clears the fixed top bar (the theme sets no scroll margin) */
+h1[id], h2[id], h3[id], h4[id], h5[id], h6[id] {
+  scroll-margin-top: 4.5rem;
+}
+/* The top bar on a narrow phone: the site's name wraps to two lines, so that the theme button stays on the screen.
+   With the theme's shrink-0, the page is wider than the screen, and takes the swipes meant for a code block */
+.myst-top-nav-bar > div:first-child {
+  flex-shrink: 1;
+}
+.myst-home-link-logo {
+  flex-shrink: 0;  /* the name wraps, the logo keeps its size */
+}
+.myst-home-link > span {
+  line-height: 1.15;
+}
+/* A heading's "¶" link, after its text: on a narrow screen, it can go past the right edge, and widen the page too */
+h1[id], h2[id], h3[id], h4[id], h5[id], h6[id] {
+  overflow-x: clip;
+}

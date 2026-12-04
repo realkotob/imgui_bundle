@@ -9,7 +9,7 @@ PYDEF_DIR = THIS_DIR
 STUB_DIR = THIS_DIR + "/../../../bindings/imgui_bundle/"
 
 
-def main():
+def main() -> None:
     print("autogenerate_immvision")
     output_cpp_pydef_file = PYDEF_DIR + "/pybind_immvision.cpp"
     output_stub_pyi_file = STUB_DIR + "/immvision.pyi"
@@ -22,10 +22,20 @@ def main():
     options.original_signature_flag_show = True
     options.original_location_flag_show = False
     options.namespaces_root = ["ImmVision"]
+    # In the comments' backticks, C++ names become Python names: `ImGui::Text()` -> `imgui.text()`
+    options.comments_python_names_in_backticks = True
+    options.comments_python_modules = {"ImmVision": "immvision", "ImGui": "imgui"}
+    options.comments_python_names_of_other_modules = {
+        "imgui": litgen.python_names_in_stub(STUB_DIR + "/imgui/__init__.pyi")
+    }
     options.srcmlcpp_options.functions_api_prefixes = "IMMVISION_API"
     options.srcmlcpp_options.header_filter_acceptable__regex = r"IMMVISION_SERIALIZE_JSON"
     options.python_run_black_formatter = True
     options.fn_exclude_non_api = False
+    options.fn_non_api_comment = ""  # the structs' methods carry no IMMVISION_API: they are API all the same
+
+    # GlTexture has a move-assignment operator, which has no Python equivalent: silence the warning.
+    options.srcmlcpp_options.ignored_warning_parts += ["GlTexture& operator="]
 
     # Exclude types that are handled by custom nanobind type casters
     # (ImageBuffer <-> numpy, Point/Point2d/Size <-> tuple, Matrix33d <-> list)
@@ -33,9 +43,9 @@ def main():
 
     # Exclude ImageDepth enum and ImageDepthSize function (implementation details)
     options.enum_exclude_by_name__regex = r"^ImageDepth$"
-    options.fn_exclude_by_name__regex = r"^ImageDepthSize$"
+    options.fn_exclude_by_name__regex = r"^ImageDepth"
 
-    def post_process_stub(code: str):
+    def post_process_stub(code: str) -> str:
         r = (
             code
             # Fix default values for types handled by type casters

@@ -44,6 +44,8 @@ function(iex_setup_demo_code_dir)
 
     # C++ demo files
     _iex_copy(${b}/external/ImAnim/ImAnim/im_anim_demo_basics.cpp    ${dest})
+    _iex_copy(${b}/external/imgui_kit/imgui_kit/imgui_kit_demo.cpp    ${dest})
+    _iex_copy(${b}/external/imgui_touch/imgui_touch/imgui_touch_demo.cpp ${dest})
     if(IMGUI_BUNDLE_WITH_IMANIM_FULL_DEMOS)
         _iex_copy(${b}/external/ImAnim/ImAnim/im_anim_demo.cpp           ${dest})
         _iex_copy(${b}/external/ImAnim/ImAnim/im_anim_doc.cpp            ${dest})
@@ -59,6 +61,8 @@ function(iex_setup_demo_code_dir)
     _iex_copy(${pydemos}/imgui_demo.py          ${dest})
     _iex_copy(${pydemos}/implot_demo.py         ${dest})
     _iex_copy(${pydemos}/implot3d_demo.py       ${dest})
+    _iex_copy(${pydemos}/imgui_kit_demo.py      ${dest})
+    _iex_copy(${pydemos}/imgui_touch_demo.py    ${dest})
 
     # C++ API headers
     _iex_copy(${b}/external/imgui/imgui/imgui.h                      ${dest})
@@ -68,6 +72,8 @@ function(iex_setup_demo_code_dir)
     _iex_copy(${b}/external/implot3d/implot3d/implot3d.h             ${dest})
     _iex_copy(${b}/external/implot3d/implot3d/implot3d_internal.h    ${dest})
     _iex_copy(${b}/external/ImAnim/ImAnim/im_anim.h                  ${dest})
+    _iex_copy(${b}/external/imgui_kit/imgui_kit/imgui_kit.h            ${dest})
+    _iex_copy(${b}/external/imgui_touch/imgui_touch/imgui_touch.h      ${dest})
 
     # Python stubs (renamed: subdir/__init__.pyi → flat name)
     set(stubs ${b}/bindings/imgui_bundle)
@@ -78,6 +84,24 @@ function(iex_setup_demo_code_dir)
     _iex_copy_as(${stubs}/implot3d/__init__.pyi  implot3d.pyi          ${dest})
     _iex_copy_as(${stubs}/implot3d/internal.pyi  implot3d_internal.pyi ${dest})
     _iex_copy_as(${stubs}/im_anim.pyi            im_anim.pyi           ${dest})
+    _iex_copy_as(${stubs}/imgui_kit.pyi          imgui_kit.pyi         ${dest})
+    _iex_copy_as(${stubs}/imgui_touch.pyi        imgui_touch.pyi       ${dest})
+
+    # The API index (one JSON per module, read by the code viewer's API tab), written by `just api_pages`
+    # into docs/book/api/json/ (ignored by git): copied when present
+    set(api_json ${b}/docs/book/api/json)
+    set(api_modules imgui imgui.internal implot implot.internal implot3d implot3d.internal im_anim imgui_kit imgui_touch)
+    set(api_missing "")
+    foreach(module ${api_modules})
+        if(EXISTS ${api_json}/${module}.json)
+            _iex_copy(${api_json}/${module}.json ${dest}/api_index)
+        else()
+            list(APPEND api_missing ${module})
+        endif()
+    endforeach()
+    if(api_missing)
+        message(STATUS "imgui_explorer: no API index for ${api_missing} (run `just api_pages`, then configure again)")
+    endif()
 endfunction()
 
 
@@ -93,10 +117,12 @@ function(iex_add_imgui_explorer_lib)
         ${src}/src/library_config.h
         ${src}/src/demo_code_viewer.cpp
         ${src}/src/demo_code_viewer.h
+        ${src}/src/api_index.cpp
+        ${src}/src/api_index.h
         ${src}/imgui_explorer.h
     )
     target_link_libraries(imgui_explorer_lib PUBLIC
-        imgui implot implot3d hello_imgui immapp imgui_color_text_edit imgui_md)
+        imgui implot implot3d hello_imgui immapp imgui_color_text_edit imgui_rich_md imgui_kit imgui_touch)
     if(IMGUI_BUNDLE_WITH_IMANIM)
         target_link_libraries(imgui_explorer_lib PUBLIC imanim)
         if(IMGUI_BUNDLE_WITH_IMANIM_FULL_DEMOS)
@@ -105,7 +131,8 @@ function(iex_add_imgui_explorer_lib)
     endif()
 
     target_include_directories(imgui_explorer_lib
-        PUBLIC  $<BUILD_INTERFACE:${src}>        # for imgui_explorer.h
+        PUBLIC  $<BUILD_INTERFACE:${src}/..>     # for imgui_explorer/imgui_explorer.h, the path of an install
+        PUBLIC  $<BUILD_INTERFACE:${src}>        # for imgui_explorer.h (the library's own sources)
         PRIVATE $<BUILD_INTERFACE:${src}/src>    # for internal headers
     )
     # Desktop: demo code is read via std::ifstream from the binary-dir demo_code/ folder.
@@ -135,8 +162,27 @@ endfunction()
 # Standalone exe (optional)
 # ---------------------------------------------------------------------------
 function(iex_add_imgui_explorer_app)
+    # The output folder, set before the target is created: hello_imgui places the web favicon there at configure time
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    # The web page's title, description and loading text: what search engines and AI assistants read, since they
+    # fetch the page without running it. Then its card when a link to it is shared (LinkedIn, X, Discord...).
+    # All are slots of hello_imgui's shell.
+    if(EMSCRIPTEN)
+        set(HELLO_IMGUI_ICON_DISPLAY_NAME "Dear ImGui Explorer")
+    endif()
+    set(HELLO_IMGUI_SHELL_LOADING_TEXT [=[<p><b>Dear ImGui Explorer</b>: the demos of Dear ImGui, ImPlot, ImPlot3D, ImGuiTouch and ImGuiKit, live, each beside its code, in C++ and Python.</p>
+    <p>Part of <a href="https://imgui-bundle.pages.dev/">Dear ImGui Bundle</a></p>
+    <p>For AI assistants: <a href="https://imgui-bundle.pages.dev/llms/explorers.txt">imgui-bundle.pages.dev/llms/explorers.txt</a></p>]=])
+    set(HELLO_IMGUI_SHELL_HEAD [=[<meta name="description" content="The demos of Dear ImGui, ImPlot, ImPlot3D, ImGuiTouch and ImGuiKit, live in your browser, each beside its code, in C++ and Python, with the API at hand.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Dear ImGui Explorer">
+    <meta property="og:description" content="The demos of Dear ImGui, ImPlot, ImPlot3D, ImGuiTouch and ImGuiKit, live in your browser, each beside its code, in C++ and Python, with the API at hand.">
+    <meta property="og:url" content="https://pthom.github.io/imgui_explorer/">
+    <meta property="og:image" content="https://imgui-bundle.pages.dev/resources/og/imgui_explorer.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">]=])
     imgui_bundle_add_app(imgui_explorer ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/imgui_explorer.main.cpp)
-    set_target_properties(imgui_explorer PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     if(EMSCRIPTEN)
         set_target_properties(imgui_explorer PROPERTIES OUTPUT_NAME index)
     endif()

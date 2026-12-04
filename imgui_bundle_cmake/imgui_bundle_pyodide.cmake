@@ -89,10 +89,8 @@ function(ibd_pyodide_manually_link_sdl_to_bindings)
         message(STATUS "Pyodide: Linking PIC html5: ${ems_lib_path_pic}/libhtml5.a")
         target_link_libraries(_imgui_bundle PUBLIC ${ems_lib_path_pic}/libhtml5.a)
 
-        # Add -sRELOCATABLE=1 to the target:
-        # This is not useful for the moment, but may become if/when pyodide correctly handles SDL and html native link.
-        target_compile_options(_imgui_bundle PUBLIC "-sRELOCATABLE=1")
-        target_link_options(_imgui_bundle PUBLIC "-sRELOCATABLE=1")
+        # Note: do not pass -sRELOCATABLE=1 explicitly: emscripten 5 removed it
+        # (relocatability comes implicitly from -sSIDE_MODULE, set by pyodide-build)
 
         # CRITICAL: Handle EM_JS symbols from SDL2
         # ========================================
@@ -145,10 +143,12 @@ function(_ibd_pyodide_set_build_options)
     set(HELLOIMGUI_HAS_OPENGL3 ON CACHE BOOL "" FORCE)
     set(HELLOIMGUI_USE_GLFW3 OFF CACHE BOOL "" FORCE)
 
-    # No test engine for pyodide
-    # (We cannot afford to have test engines, because severe headaches would happen
-    #  since we would need to handle threads in between javascript, python and C++...)
-    set(HELLOIMGUI_WITH_TEST_ENGINE OFF CACHE BOOL "" FORCE)
+    # As for the desktop Python bindings: the obsolete functions add overloads that the bindings cannot resolve
+    set(IMGUI_DISABLE_OBSOLETE_FUNCTIONS ON CACHE BOOL "" FORCE)
+
+    # Test engine: Pyodide has no threads, so its coroutine is a Pyodide task instead of a std::thread
+    # (see external/bindings_generation/cpp/pybind_test_engine_pyodide.cpp)
+    set(HELLOIMGUI_WITH_TEST_ENGINE ON CACHE BOOL "" FORCE)
 
     # We need to keep the pthreads enabled, for compatibility with precompiled emscripten OpenCV
     set(HELLOIMGUI_EMSCRIPTEN_PTHREAD ON CACHE BOOL "" FORCE)

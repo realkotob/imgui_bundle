@@ -1,5 +1,12 @@
-"""Hello, Dear ImGui: cross-platform Gui apps for Windows / Mac / Linux / iOS / Android / Emscripten with the simplicity of a "Hello World" app
-https://github.com/pthom/hello_imgui
+"""Hello ImGui: the app runner. It creates the window and the rendering backend, and runs the loop, on desktop, mobile
+and the web.
+
+Around Dear ImGui, it adds what an app needs: dockable windows and layouts, a menu and a status bar, fonts and
+icons, assets, DPI awareness, themes, power saving when idle, and the user's settings.
+
+Start with `hello_imgui.run(gui_function)`; for more control, fill a `RunnerParams`. `immapp.run` does the same, and
+also sets up the add-ons (ImPlot, markdown, the node editor...): most apps of the bundle use it.
+Docs: https://pthom.github.io/hello_imgui/book/
 """
 
 ###############################################################################
@@ -18,7 +25,7 @@ from typing import List, Any, Callable, Tuple, Optional, overload, Dict
 import numpy as np
 import enum
 
-from imgui_bundle.imgui.internal import DockNodeFlags_, DockNodeFlags
+from imgui_bundle.imgui import DockNodeFlags_, DockNodeFlags
 from imgui_bundle.imgui import (
     ImVec2,
     ImVec4,
@@ -32,6 +39,7 @@ from imgui_bundle.imgui import (
 )
 
 from imgui_bundle.imgui import test_engine
+from imgui_bundle import imgui_touch
 
 # Notebook convenience API (injected at runtime)
 from . import hello_imgui_nb as nb  # noqa: F401
@@ -44,12 +52,15 @@ ImGuiDefaultSettings = imgui_default_settings  # noqa: F821
 
 ImGuiDockNodeFlags_ = DockNodeFlags_
 ImGuiDockNodeFlags = DockNodeFlags
+ImGuiTouchConfig = imgui_touch.Config
 
 DockSpaceName = str
 ImGuiTestEngine = test_engine.TestEngine
+CallbackId = int  # C++: ImGuiID
 
 VoidFunction = Callable[[], None]
 AnyEventCallback = Callable[[Any], None]
+ConfirmExitCallback = Callable[[], bool]
 ScreenSize = Tuple[int, int]
 ScreenPosition = Tuple[int, int]
 ImGuiCond_FirstUseEver = Cond_.first_use_ever
@@ -102,15 +113,14 @@ def set_load_asset_file_data_function(fn: Callable[[str], bytes]) -> None:
 #                       hello_imgui.h                                                                          //
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-# @@md#DpiAwareParams
-
+# struct DpiAwareParams    /* original C++ signature */
 class DpiAwareParams:
     """
     Hello ImGui will try its best to automatically handle DPI scaling for you.
 
     Parameter to change the scaling behavior:
     ------------------------------------------
-    - `dpiWindowSizeFactor`:
+    - `dpi_window_size_factor`:
            factor by which window size should be multiplied
        By default, Hello ImGui will compute it automatically, when it is set to 0.
 
@@ -120,16 +130,16 @@ class DpiAwareParams:
     If it fails (i.e. your window and/or fonts are too big or too small),
     you may set them manually:
        (1) Either by setting them programmatically in your application
-           (set their values in `runnerParams.dpiAwareParams`)
+           (set their values in `runner_params.dpi_aware_params`)
        (2) Either by setting them in a `hello_imgui.ini` file. See hello_imgui/hello_imgui_example.ini for more info
     Note: if several methods are used, the order of priority is (1) > (2)
 
-    For more information, see the documentation on DPI handling, here: https://pthom.github.io/hello_imgui/book/doc_api.html#handling-screens-with-high-dpi
+    For more information, see the documentation on DPI handling, here: https://pthom.github.io/hello_imgui/book/doc-api/#handling-screens-with-high-dpi
 
     """
 
     # float dpiWindowSizeFactor = 0.0f;    /* original C++ signature */
-    # `dpiWindowSizeFactor`
+    # `dpi_window_size_factor`
     #     factor by which window size should be multiplied to get a similar
     #     physical size on different OSes (as if they were all displayed on a 96 PPI screen).
     #     This affects the size of native app windows,
@@ -144,31 +154,19 @@ class DpiAwareParams:
     #  Hello ImGui does its best to compute it on all OSes.
     #  However, if it fails you may set its value manually.
     #  If it is set to 0, Hello ImGui will compute it automatically,
-    #  and the resulting value will be stored in `dpiWindowSizeFactor`.
+    #  and the resulting value will be stored in `dpi_window_size_factor`.
+    #
+    #  This factor is also applied to fonts and widget sizes:
+    #  Hello ImGui sets `imgui.get_style().font_scale_dpi = dpi_window_size_factor`,
+    #  so that fonts are scaled at display time (via the dynamic font atlas),
+    #  and it calls `imgui.get_style().scale_all_sizes()` to scale paddings/spacings.
     dpi_window_size_factor: float = 0.0
-
-    # float DpiFontLoadingFactor() const {    /* original C++ signature */
-    #         return dpiWindowSizeFactor;
-    #     }
-    def dpi_font_loading_factor(self) -> float:
-        """`DpiFontLoadingFactor`
-           factor by which font size should be multiplied at loading time to get a similar visible size on different OSes.
-           This is equal to dpiWindowSizeFactor
-        The size will be equivalent to a size given for a 96 PPI screen
-        """
-        pass
-    # DpiAwareParams(float dpiWindowSizeFactor = 0.0f);    /* original C++ signature */
     def __init__(self, dpi_window_size_factor: float = 0.0) -> None:
         """Auto-generated default constructor with named params"""
         pass
 
 # ----------------------------------------------------------------------------
 
-# @@md
-
-# *
-# @@md#DocEmToVec2
-#
 # Special care must be taken in order to correctly handle screen with high DPI
 # (for example, almost all recent laptops screens).
 #
@@ -178,11 +176,7 @@ class DpiAwareParams:
 #
 # Instead, you should use scale your widgets and windows relatively to the font size,
 # as is done with the [em CSS Unit](https://www.w3schools.com/cssref/css_units.php).
-#
-# @@md
-# *
 
-# @@md#EmToVec2
 #  __HelloImGui::EmToVec2()__ returns an ImVec2 that you can use to size
 #  or place your widgets in a DPI independent way.
 #  Values are in multiples of the font size (i.e. as in the em CSS unit).
@@ -218,8 +212,6 @@ def pixel_size_to_em(pixel_size: float) -> float:
     """__HelloImGui::PixelSizeToEm()__ converts a size in pixels coord to a size in em units"""
     pass
 
-# @@md
-
 # DpiAwareParams* GetDpiAwareParams();    /* original C++ signature */
 def get_dpi_aware_params() -> DpiAwareParams:
     """Returns the current DpiAwareParams, which are used
@@ -232,13 +224,6 @@ def get_dpi_aware_params() -> DpiAwareParams:
 #
 # Legacy API, you should use RunnerParams.dpiAwareParams instead
 #
-# float DpiFontLoadingFactor();    /* original C++ signature */
-def dpi_font_loading_factor() -> float:
-    """Multiply font sizes by this factor when loading fonts manually with ImGui::GetIO().Fonts->AddFont...
-    (HelloImGui::LoadFontTTF does this by default)
-    """
-    pass
-
 # float DpiWindowSizeFactor();    /* original C++ signature */
 def dpi_window_size_factor() -> float:
     """DpiWindowSizeFactor() is the factor by which window size should be multiplied to get a similar visible size on different OSes.
@@ -249,11 +234,8 @@ def dpi_window_size_factor() -> float:
 # ----------------------------------------------------------------------------
 #           Handling screens with high DPI
 # ----------------------------------------------------------------------------
-#
-# @@md#HandlingScreenHighDPI
-#
-# _Note: This part is relevant only for more advanced usages. If you use `HelloImGui::LoadFont()`,
-# and always use `HelloImGui::EmToVec2()` to place widgets, you do not need to worry about DPI handling_
+# _Note: This part is relevant only for more advanced usages. If you use `hello_imgui.load_font()`,
+# and always use `hello_imgui.em_to_vec2()` to place widgets, you do not need to worry about DPI handling_
 #
 ### OS specificities
 #
@@ -293,7 +275,7 @@ def dpi_window_size_factor() -> float:
 #
 # The frame buffer size is the size of the internal buffer used by the rendering backend.
 # It might be bigger than the actual window size.
-# `ImVec2 ImGui::GetIO().DisplayFramebufferScale` is a factor by which the frame buffer size is bigger than the window size.
+# `imgui.get_io().display_framebuffer_scale` (an ImVec2) is a factor by which the frame buffer size is bigger than the window size.
 # It is set by the platform backend after it was initialized, and typically reflects the scaling ratio between
 # physical pixels and screen coordinates.
 #
@@ -308,41 +290,36 @@ def dpi_window_size_factor() -> float:
 #
 #### Using HelloImGui (recommended)
 #
-# [`HelloImGui::LoadFont()`](https://pthom.github.io/hello_imgui/book/doc_api.html#load-fonts) will load fonts
+# [`hello_imgui.load_font()`](https://pthom.github.io/hello_imgui/book/doc-api/#load-fonts) will load fonts
 # with the correct size, taking into account the DPI scaling.
 #
 #### Using Dear ImGui
-# `ImGui::GetIO().Fonts->AddFontFromFileTTF()` loads a font with a given size, in *physical pixels*.
+# The font atlas, `imgui.get_io().fonts`, loads a font with a given size, in *physical pixels*.
 # KKDYNFONT: TBC...
 #
 ### Reproducible physical window sizes (in mm or inches)
 #
 #### Using HelloImGui
-# Simply specify a window size that corresponds to theoretical 96 PPI screen (inside `RunnerParams.appWindowParams.windowGeometry.size`)
+# Simply specify a window size that corresponds to theoretical 96 PPI screen (inside `RunnerParams.app_window_params.window_geometry.size`)
 #
 #### Using your own code to create the backend window
 # If you prefer to create the window by yourself, its physical size in millimeters may vary widely,
 # depending on the OS and the current screen DPI setting.
 # Typically under Windows, your window may appear to be very small if your screen is high DPI.
 #
-# To get a similar window size on different OSes/DPI, you should multiply the window size by `HelloImGui::DpiWindowSizeFactor()`.
+# To get a similar window size on different OSes/DPI, you should multiply the window size by `hello_imgui.dpi_window_size_factor()`.
 #
 # Note: DpiWindowSizeFactor() is equal to `CurrentScreenPixelPerInch / 96` under windows and linux, and always 1 under macOS.
 #
 ### Fine tune DPI Handling
 #
-# See [`HelloImGui::DpiAwareParams`](https://pthom.github.io/hello_imgui/book/doc_params.html#dpi-aware-params)
+# See [`hello_imgui.DpiAwareParams`](https://pthom.github.io/hello_imgui/book/doc-params/#dpi-aware-params)
 # for more information on how to fine tune DPI handling when using Hello ImGui.
-# @@md
-#
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #                       hello_imgui/hello_imgui_assets.h included by hello_imgui.h                             //
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-# *
-# @@md#AssetsStructure
-#
 # Assets located beside the application CMakeLists are embedded automatically.
 #
 # For example, you can have the following project structure:
@@ -356,18 +333,13 @@ def dpi_window_size_factor() -> float:
 # ```
 #
 # Then you can load the asset "fonts/my_font.ttf", on all platforms.
-#
-# @@md
-#
 
-# @@md#LoadAssetFileData
-
+# struct AssetFileData    /* original C++ signature */
 class AssetFileData:
     # void * data = nullptr;    /* original C++ signature */
-    data: Any = None
+    data: Optional[Any] = None
     # size_t dataSize = 0;    /* original C++ signature */
     data_size: int = 0
-    # AssetFileData(size_t dataSize = 0);    /* original C++ signature */
     def __init__(self, data_size: int = 0) -> None:
         """Auto-generated default constructor with named params"""
         pass
@@ -394,16 +366,12 @@ def free_asset_file_data(asset_file_data: AssetFileData) -> None:
     """
     pass
 
-# @@md
-
 # AssetFileData DefaultLoadAssetFileData(const char *assetPath);    /* original C++ signature */
 def default_load_asset_file_data(asset_path: str) -> AssetFileData:
     """This function actually performs the asset load, as described in
     LoadAssetFileData
     """
     pass
-
-# @@md#assetFileFullPath
 
 # std::string AssetFileFullPath(const std::string& assetRelativeFilename,    /* original C++ signature */
 #                               bool assertIfNotFound = true);
@@ -414,7 +382,7 @@ def asset_file_full_path(
     will return the path to assets.
 
     This works under all platforms *except Android*
-    For compatibility with Android and other platforms, prefer to use `LoadAssetFileData`
+    For compatibility with Android and other platforms, prefer to use `load_asset_file_data`
     whenever possible.
        * Under iOS it will give a path in the app bundle (/private/XXX/....)
        * Under emscripten, it will be stored in the virtual filesystem at "/"
@@ -429,12 +397,7 @@ def asset_exists(asset_relative_filename: str) -> bool:
     """Returns True if this asset file exists"""
     pass
 
-# @@md
-
-# @@md#AssetsSearchPaths
-
 # void SetAssetsFolder(const std::string& folder);    /* original C++ signature */
-@overload
 def set_assets_folder(folder: str) -> None:
     """Sets the assets folder location
     (when using this, automatic assets installation on mobile platforms may not work)
@@ -474,21 +437,6 @@ def get_assets_search_paths() -> List[str]:
     """Return the current list of search paths."""
     pass
 
-# @@md
-
-# void SetAssetsFolder(const char* folder);    /* original C++ signature */
-@overload
-def set_assets_folder(folder: str) -> None:
-    """Legacy API, kept for compatibility"""
-    pass
-
-# inline std::string assetFileFullPath(const std::string& assetRelativeFilename, bool assertIfNotFound = true)    /* original C++ signature */
-#     { return AssetFileFullPath(assetRelativeFilename, assertIfNotFound); }
-def asset_file_full_path(
-    asset_relative_filename: str, assert_if_not_found: bool = True
-) -> str:
-    pass
-
 # void overrideAssetsFolder(const char* folder);     /* original C++ signature */
 def override_assets_folder(folder: str) -> None:
     """synonym of SetAssetsFolder"""
@@ -501,6 +449,7 @@ def override_assets_folder(folder: str) -> None:
 # ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #                       hello_imgui/hello_imgui_logger.h included by hello_imgui.h                             //
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////////
+# enum class LogLevel    /* original C++ signature */
 class LogLevel(enum.IntEnum):
     # Debug,    /* original C++ signature */
     debug = enum.auto()  # (= 0)
@@ -532,8 +481,7 @@ def log_gui(size: Optional[ImVec2Like] = None) -> None:
 #                       hello_imgui/image_from_asset.h included by hello_imgui.h                               //
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-# @@md#HelloImGui::ImageFromAsset
-
+# Images from the assets
 #
 # Images are loaded when first displayed, and then cached
 # (they will be freed just before the application exits).
@@ -563,7 +511,6 @@ def image_from_asset(
     """`HelloImGui::ImageFromAsset(const char *assetPath, size, ...)`:
      will display a static image from the assets.
 
-
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
             * size: ImVec2(0, 0)
@@ -584,9 +531,8 @@ def image_from_asset_with_bg(
     tint_col: Optional[ImVec4Like] = None,
     border_col: Optional[ImVec4Like] = None,
 ) -> None:
-    """`HelloImGui::ImageFromAsset(const char *assetPath, size, ...)`:
+    """`HelloImGui::ImageFromAssetWithBg(const char *assetPath, size, ...)`:
      will display a static image from the assets, with a colored background and a border.
-
 
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
@@ -615,7 +561,6 @@ def image_button_from_asset(
     """`bool HelloImGui::ImageButtonFromAsset(const char *assetPath, size, ...)`:
      will display a button using an image from the assets.
 
-
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
             * size: ImVec2(0, 0)
@@ -640,6 +585,7 @@ def image_size_from_asset(asset_path: str) -> ImVec2:
     """
     pass
 
+# struct ImageAndSize    /* original C++ signature */
 class ImageAndSize:
     """`HelloImGui::ImageAndSize HelloImGui::ImageAndSizeFromAsset(assetPath)`:
     will return the texture ID and the size of an image loaded from the assets.
@@ -649,14 +595,12 @@ class ImageAndSize:
     texture_id: ImTextureID = ImTextureID(0)
     # ImVec2 size = ImVec2(0.f, 0.f);    /* original C++ signature */
     size: ImVec2 = ImVec2(0.0, 0.0)
-    # ImageAndSize(ImTextureID textureId = ImTextureID(0), ImVec2 size = ImVec2(0.f, 0.f));    /* original C++ signature */
     def __init__(
         self,
         texture_id: Optional[ImTextureID] = None,
         size: Optional[ImVec2Like] = None,
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -682,7 +626,23 @@ def image_proportional_size(asked_size: ImVec2Like, image_size: ImVec2Like) -> I
     """
     pass
 
-# @@md
+# To upload raw RGBA pixel data to a caller-owned GPU texture, see
+# `hello_imgui.create_texture_gpu_from_rgba_data()` in `texture_gpu.h`.
+
+# void FreeImageCache();    /* original C++ signature */
+def free_image_cache() -> None:
+    """`hello_imgui.free_image_cache()`: clears the asset image cache shared by
+    `image_from_asset`, `image_and_size_from_asset` and `image_and_size_from_encoded_data`.
+    Inside a `hello_imgui.run()` context this is called automatically at
+    shutdown. When using imgui_md (or any of the helpers above) without
+    `run()`, the cache lives until process exit unless you call this manually
+    before destroying your GL context.
+    """
+    pass
+
+# ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+#                       hello_imgui/texture_gpu.h included by hello_imgui.h                                    //
+# //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #                       hello_imgui/imgui_theme.h included by hello_imgui.h                                    //
@@ -695,6 +655,7 @@ def image_proportional_size(asked_size: ImVec2Like, image_size: ImVec2Like) -> I
 # Some themes were adapted by themes posted by ImGui users at https://github.com/ocornut/imgui/issues/707
 #
 
+# enum ImGuiTheme_    /* original C++ signature */
 class ImGuiTheme_(enum.IntEnum):
     # ImGuiTheme_ImGuiColorsClassic = 0,    /* original C++ signature */
     imgui_colors_classic = enum.auto()  # (= 0)
@@ -750,6 +711,7 @@ def theme_to_style(theme: ImGuiTheme_) -> ImGuiStyle:
 def apply_theme(theme: ImGuiTheme_) -> None:
     pass
 
+# struct ImGuiThemeTweaks    /* original C++ signature */
 class ImGuiThemeTweaks:
     # float Rounding = -1.f;    /* original C++ signature */
     # Common rounding for widgets. If < 0, this is ignored.
@@ -784,10 +746,11 @@ class ImGuiThemeTweaks:
     # (Background of checkbox, radio button, plot, slider, text input)
     value_multiplier_frame_bg: float = -1.0
 
-    # ImGuiThemeTweaks() {}    /* original C++ signature */
+    # ImGuiThemeTweaks();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiTweakedTheme    /* original C++ signature */
 class ImGuiTweakedTheme:
     # ImGuiTheme_ Theme = ImGuiTheme_DarculaDarker;    /* original C++ signature */
     theme: ImGuiTheme_ = ImGuiTheme_.darcula_darker
@@ -795,7 +758,7 @@ class ImGuiTweakedTheme:
     tweaks: ImGuiThemeTweaks = ImGuiThemeTweaks()
 
     # ImGuiTweakedTheme(ImGuiTheme_ theme = ImGuiTheme_DarculaDarker, const ImGuiThemeTweaks& tweaks = ImGuiThemeTweaks())    /* original C++ signature */
-    #             : Theme(theme), Tweaks(tweaks) {}
+    #             : Theme(theme), Tweaks(tweaks);
     def __init__(
         self,
         theme: ImGuiTheme_ = ImGuiTheme_.darcula_darker,
@@ -888,26 +851,20 @@ def show_theme_tweak_gui_window(p_open: Optional[bool] = None) -> Optional[bool]
 #                       hello_imgui/hello_imgui_font.h included by hello_imgui.h                               //
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-# @@md#Fonts
-
-# When loading fonts, use
-#          HelloImGui::LoadFont(..)
-#      or
-#      	HelloImGui::LoadDpiResponsiveFont()
+# Font loading
 #
-# Use these functions instead of ImGui::GetIO().Fonts->AddFontFromFileTTF(),
-# because they will automatically adjust the font size to account for HighDPI,
-# and will help you to get consistent font size across different OSes.
+# HelloImGui::LoadFont() loads a font from the assets folder, which exists on every platform
+# (desktop, mobile, browser), where ImGui::GetIO().Fonts->AddFontFromFileTTF() needs a file path.
+# Its parameters can also merge the font into the previous one, or load its color glyphs.
+#
+# Fonts are loaded at their nominal size: the scaling to the screen's DPI is applied at display
+# time by ImGui (ImGui::GetStyle().FontScaleDpi, set by the runner).
 
+# struct FontLoadingParams    /* original C++ signature */
 class FontLoadingParams:
     """
     Font loading parameters: several options are available (color, merging, range, ...)
     """
-
-    # bool adjustSizeToDpi = true;    /* original C++ signature */
-    # if True, the font size will be adjusted automatically to account for HighDPI
-    #
-    adjust_size_to_dpi: bool = True
 
     # bool mergeToLastFont = false;    /* original C++ signature */
     # if True, the font will be merged to the last font
@@ -926,17 +883,14 @@ class FontLoadingParams:
     # ImFontConfig fontConfig = ImFontConfig();    /* original C++ signature */
     # ImGui native font config to use
     font_config: ImFontConfig = ImFontConfig()
-    # FontLoadingParams(bool adjustSizeToDpi = true, bool mergeToLastFont = false, bool loadColor = false, bool insideAssets = true, ImFontConfig fontConfig = ImFontConfig());    /* original C++ signature */
     def __init__(
         self,
-        adjust_size_to_dpi: bool = True,
         merge_to_last_font: bool = False,
         load_color: bool = False,
         inside_assets: bool = True,
         font_config: Optional[ImFontConfig] = None,
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If fontConfig is None, then its default value will be: ImFontConfig()
@@ -949,8 +903,10 @@ class FontLoadingParams:
 def load_font(
     font_filename: str, font_size: float, params: Optional[FontLoadingParams] = None
 ) -> ImFont:
-    """Python bindings defaults:
-    If params is None, then its default value will be: initialized with default value
+    """Loads a font (from the assets by default), with the loading parameters above
+
+    Python bindings defaults:
+        If params is None, then its default value will be: initialized with default value
     """
     pass
 
@@ -962,8 +918,10 @@ def load_font(
 def load_font_ttf(
     font_filename: str, font_size: float, config: Optional[ImFontConfig] = None
 ) -> ImFont:
-    """Python bindings defaults:
-    If config is None, then its default value will be: ImFontConfig()
+    """Loads a font from the assets, with an ImGui font config
+
+    Python bindings defaults:
+        If config is None, then its default value will be: ImFontConfig()
     """
     pass
 
@@ -975,12 +933,13 @@ def load_font_ttf(
 def load_font_ttf_with_font_awesome_icons(
     font_filename: str, font_size: float, config_font: Optional[ImFontConfig] = None
 ) -> ImFont:
-    """Python bindings defaults:
-    If configFont is None, then its default value will be: ImFontConfig()
+    """Loads a font from the assets and merges the icons of Font Awesome into it
+     (Font Awesome 4 or 6, as set by RunnerParams.callbacks.defaultIconFont)
+
+    Python bindings defaults:
+        If configFont is None, then its default value will be: ImFontConfig()
     """
     pass
-
-# @@md
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #                       hello_imgui/runner_params.h included by hello_imgui.h                                  //
@@ -994,25 +953,27 @@ def load_font_ttf_with_font_awesome_icons(
 #                       hello_imgui/screen_bounds.h included by hello_imgui/app_window_params.h                //
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-# Note: note related to DPI and high resolution screens:
+# Screen coordinates and high DPI screens
+#
 # ScreenPosition and ScreenSize are in "Screen Coordinates":
 # Screen coordinates *might* differ from real pixel on high dpi screens; but this depends on the OS.
 # - For example, on apple a retina screenpixel size 3456x2052 might be seen as 1728x1026 in screen coordinates
 # - Under windows, ScreenCoordinates correspond to pixels, even on high density screens
 
+# struct ScreenBounds    /* original C++ signature */
 class ScreenBounds:
     # ScreenPosition position = DefaultScreenPosition;    /* original C++ signature */
     position: ScreenPosition = DefaultScreenPosition
     # ScreenSize size = DefaultWindowSize;    /* original C++ signature */
     size: ScreenSize = DefaultWindowSize
 
-    # ScreenPosition TopLeftCorner() const{ return position; }    /* original C++ signature */
+    # ScreenPosition TopLeftCorner() const;    /* original C++ signature */
     def top_left_corner(self) -> ScreenPosition:
         pass
-    # ScreenPosition BottomRightCorner() const{ return { position[0] + size[0], position[1] + size[1] }; }    /* original C++ signature */
+    # ScreenPosition BottomRightCorner() const;    /* original C++ signature */
     def bottom_right_corner(self) -> ScreenPosition:
         pass
-    # ScreenPosition Center() const{ return { position[0] + size[0] / 2, position[1] + size[1] / 2 }; }    /* original C++ signature */
+    # ScreenPosition Center() const;    /* original C++ signature */
     def center(self) -> ScreenPosition:
         pass
     # bool Contains(ScreenPosition pixel) const;    /* original C++ signature */
@@ -1030,16 +991,15 @@ class ScreenBounds:
     ) -> ScreenBounds:
         pass
     # bool operator==(const ScreenBounds& other) const;    /* original C++ signature */
-    def __eq__(self, other: ScreenBounds) -> bool:
+    def __eq__(self, other: object) -> bool:
         pass
-    # ScreenBounds(ScreenPosition position = DefaultScreenPosition, ScreenSize size = DefaultWindowSize);    /* original C++ signature */
+
     def __init__(
         self,
         position: Optional[ScreenPosition] = None,
         size: Optional[ScreenSize] = None,
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -1052,6 +1012,7 @@ class ScreenBounds:
 #                       hello_imgui/app_window_params.h continued                                              //
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+# enum class FullScreenMode    /* original C++ signature */
 class FullScreenMode(enum.IntEnum):
     # NoFullScreen,    /* original C++ signature */
     no_full_screen = enum.auto()  # (= 0)
@@ -1066,6 +1027,7 @@ class FullScreenMode(enum.IntEnum):
         enum.auto()
     )  # (= 3)  # Fake full screen, maximized window on the selected monitor
 
+# enum class WindowSizeState    /* original C++ signature */
 class WindowSizeState(enum.IntEnum):
     # Standard,    /* original C++ signature */
     standard = enum.auto()  # (= 0)
@@ -1075,6 +1037,7 @@ class WindowSizeState(enum.IntEnum):
     # }
     maximized = enum.auto()  # (= 2)
 
+# enum class WindowPositionMode    /* original C++ signature */
 class WindowPositionMode(enum.IntEnum):
     # OsDefault,    /* original C++ signature */
     os_default = enum.auto()  # (= 0)
@@ -1084,6 +1047,7 @@ class WindowPositionMode(enum.IntEnum):
     # }
     from_coords = enum.auto()  # (= 2)
 
+# enum class EmscriptenKeyboardElement    /* original C++ signature */
 class EmscriptenKeyboardElement(enum.IntEnum):
     # Window,    /* original C++ signature */
     window = enum.auto()  # (= 0)
@@ -1097,6 +1061,7 @@ class EmscriptenKeyboardElement(enum.IntEnum):
     # }
     default = enum.auto()  # (= 4)
 
+# enum class WindowSizeMeasureMode    /* original C++ signature */
 class WindowSizeMeasureMode(enum.IntEnum):
     # ScreenCoords,    /* original C++ signature */
     # ScreenCoords: measure window size in screen coords.
@@ -1115,11 +1080,9 @@ class WindowSizeMeasureMode(enum.IntEnum):
     #    1600x120 (in screen coords) if the monitor dpi is 192
     relative_to96_ppi = enum.auto()  # (= 1)
 
+# struct WindowGeometry    /* original C++ signature */
 class WindowGeometry:
-    """@@md#WindowGeometry
-
-    WindowGeometry is a struct that defines the window geometry.
-    """
+    """WindowGeometry is a struct that defines the window geometry."""
 
     # --------------- Window Size ------------------
 
@@ -1128,6 +1091,7 @@ class WindowGeometry:
     # used if fullScreenMode==NoFullScreen and sizeAuto==False. Default=(800, 600)
     # The size will be handled as if it was specified for a 96PPI screen
     # (i.e. a given size will correspond to the same physical size on different screens, whatever their DPI)
+    # In a browser, a popup window (opened by window.open) is resized to this size; a tab is not.
     size: ScreenSize = DefaultWindowSize
 
     # bool sizeAuto = false;    /* original C++ signature */
@@ -1139,7 +1103,7 @@ class WindowGeometry:
     size_auto: bool = False
 
     # WindowSizeState windowSizeState = WindowSizeState::Standard;    /* original C++ signature */
-    # `windowSizeState`: _WindowSizeState, default=Standard_
+    # `window_size_state`: _WindowSizeState, default=Standard_
     #  You can choose between several window size states:
     #      Standard,
     #      Minimized,
@@ -1147,7 +1111,7 @@ class WindowGeometry:
     window_size_state: WindowSizeState = WindowSizeState.standard
 
     # WindowSizeMeasureMode windowSizeMeasureMode = WindowSizeMeasureMode::RelativeTo96Ppi;    /* original C++ signature */
-    # `windowSizeMeasureMode`: _WindowSizeMeasureMode_, default=RelativeTo96Ppi
+    # `window_size_measure_mode`: _WindowSizeMeasureMode_, default=RelativeTo96Ppi
     # Define how the window size is specified:
     #      * RelativeTo96Ppi enables to give a screen size whose physical result
     #      (in millimeters) is independent of the screen density.
@@ -1164,7 +1128,7 @@ class WindowGeometry:
     # --------------- Position ------------------
 
     # WindowPositionMode positionMode = WindowPositionMode::OsDefault;    /* original C++ signature */
-    # `positionMode`: you can choose between several window position modes:
+    # `position_mode`: you can choose between several window position modes:
     #      OsDefault,
     #      MonitorCenter,
     #      FromCoords,
@@ -1175,14 +1139,14 @@ class WindowGeometry:
     position: ScreenPosition = DefaultScreenPosition
 
     # int monitorIdx = 0;    /* original C++ signature */
-    # `monitorIdx`: index of the monitor to use, default=0
+    # `monitor_idx`: index of the monitor to use, default=0
     #  used if positionMode==MonitorCenter or if fullScreenMode!=NoFullScreen
     monitor_idx: int = 0
 
     # --------------- Full screen ------------------
 
     # FullScreenMode fullScreenMode = FullScreenMode::NoFullScreen;    /* original C++ signature */
-    # `fullScreenMode`: you can choose between several full screen modes:
+    # `full_screen_mode`: you can choose between several full screen modes:
     #      NoFullScreen,
     #      FullScreen,                  // Full screen with specified resolution
     #      FullScreenDesktopResolution, // Full screen with current desktop mode & resolution
@@ -1192,7 +1156,7 @@ class WindowGeometry:
     # --------------- Auto Resize ------------------
 
     # bool resizeAppWindowAtNextFrame = false;    /* original C++ signature */
-    # `resizeAppWindowAtNextFrame`: _bool_, default=False;
+    # `resize_app_window_at_next_frame`: _bool_, default=False;
     #  If you set this to flag to True at any point during the execution, the application
     #  window will then try to resize based on its content on the next displayed frame,
     #  and this flag will subsequently be set to False.
@@ -1204,7 +1168,15 @@ class WindowGeometry:
     #  Note: this flag is intended to be used during execution, not at startup
     #  (use sizeAuto at startup).
     resize_app_window_at_next_frame: bool = False
-    # WindowGeometry(ScreenSize size = DefaultWindowSize, bool sizeAuto = false, WindowSizeState windowSizeState = WindowSizeState::Standard, WindowSizeMeasureMode windowSizeMeasureMode = WindowSizeMeasureMode::RelativeTo96Ppi, WindowPositionMode positionMode = WindowPositionMode::OsDefault, ScreenPosition position = DefaultScreenPosition, int monitorIdx = 0, FullScreenMode fullScreenMode = FullScreenMode::NoFullScreen, bool resizeAppWindowAtNextFrame = false);    /* original C++ signature */
+
+    # bool followMonitorScale = false;    /* original C++ signature */
+    # `follow_monitor_scale`: _bool_, default=False (experimental, Windows with GLFW only; with SDL, the window keeps
+    #  its size in pixels).
+    #  If True, the window and the GUI follow a change of scale when the window moves to a monitor
+    #  with another scale: Windows resizes the window, and the fonts and the style follow.
+    #  During a drag, the content is redrawn once when the window reaches the other monitor.
+    #  If False, the window keeps its size in pixels.
+    follow_monitor_scale: bool = False
     def __init__(
         self,
         size: Optional[ScreenSize] = None,
@@ -1216,9 +1188,9 @@ class WindowGeometry:
         monitor_idx: int = 0,
         full_screen_mode: FullScreenMode = FullScreenMode.no_full_screen,
         resize_app_window_at_next_frame: bool = False,
+        follow_monitor_scale: bool = False,
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -1227,8 +1199,7 @@ class WindowGeometry:
         """
         pass
 
-# @@md
-
+# struct EdgeInsets    /* original C++ signature */
 class EdgeInsets:
     """If there is a notch on the iPhone, you should not display inside these insets"""
 
@@ -1240,7 +1211,6 @@ class EdgeInsets:
     bottom: float = 0.0  # Typically around 34
     # double right = 0.;    /* original C++ signature */
     right: float = 0.0  # Typically 0
-    # EdgeInsets(double top = 0., double left = 0., double bottom = 0., double right = 0.);    /* original C++ signature */
     def __init__(
         self,
         top: float = 0.0,
@@ -1251,10 +1221,9 @@ class EdgeInsets:
         """Auto-generated default constructor with named params"""
         pass
 
+# struct AppWindowParams    /* original C++ signature */
 class AppWindowParams:
-    """@@md#AppWindowParams
-
-     AppWindowParams is a struct that defines the application window display params.
+    """AppWindowParams is a struct that defines the application window display params.
     See https://raw.githubusercontent.com/pthom/hello_imgui/master/src/hello_imgui/doc_src/hello_imgui_diagram.jpg
      for details.
     """
@@ -1262,18 +1231,18 @@ class AppWindowParams:
     # --------------- Standard params ------------------
 
     # std::string windowTitle;    /* original C++ signature */
-    # `windowTitle`: _string, default=""_. Title of the application window
+    # `window_title`: _string, default=""_. Title of the application window
     window_title: str
 
     # WindowGeometry windowGeometry;    /* original C++ signature */
-    # `windowGeometry`: _WindowGeometry_
+    # `window_geometry`: _WindowGeometry_
     #  Enables to precisely set the window geometry (position, monitor, size,
     #  full screen, fake full screen, etc.)
     #   _Note: on a mobile device, the application will always be full screen._
     window_geometry: WindowGeometry
 
     # bool restorePreviousGeometry = false;    /* original C++ signature */
-    # `restorePreviousGeometry`: _bool, default=false_.
+    # `restore_previous_geometry`: _bool, default=false_.
     # If True, then save & restore windowGeometry from last run (the geometry
     # will be written in imgui_app_window.ini)
     restore_previous_geometry: bool = False
@@ -1286,10 +1255,11 @@ class AppWindowParams:
     # `hidden`: _bool, default = false_. Should the window be hidden.
     # This is taken into account dynamically (you can show/hide the window with this).
     # Full screen windows cannot be hidden.
+    # The environment variable HELLOIMGUI_TEST_HIDDEN_WINDOWS=1 hides every window (for automated tests, screenshots).
     hidden: bool = False
 
     # bool topMost = false;    /* original C++ signature */
-    # `topMost`: _bool, default = false_. Should the window stay on top of other windows.
+    # `top_most`: _bool, default = false_. Should the window stay on top of other windows.
     # This is taken into account dynamically (you can change this at runtime).
     # Note: This is only supported on desktop platforms (Windows, macOS, Linux).
     # On mobile platforms (iOS, Android) and web (Emscripten), this setting is ignored.
@@ -1303,21 +1273,21 @@ class AppWindowParams:
     # This is taken into account at creation.
     borderless: bool = False
     # bool   borderlessMovable = true;    /* original C++ signature */
-    # `borderlessMovable`: if the window is borderless, should it be movable.
+    # `borderless_movable`: if the window is borderless, should it be movable.
     #   If so, a drag zone is displayed at the top of the window when the mouse is over it.
     borderless_movable: bool = True
     # bool   borderlessResizable = true;    /* original C++ signature */
-    # `borderlessResizable`: if the window is borderless, should it be resizable.
+    # `borderless_resizable`: if the window is borderless, should it be resizable.
     #  If so, a drag zone is displayed at the bottom-right of the window
     #  when the mouse is over it.
     borderless_resizable: bool = True
     # bool   borderlessClosable = true;    /* original C++ signature */
-    # `borderlessClosable`: if the window is borderless, should it have a close button.
+    # `borderless_closable`: if the window is borderless, should it have a close button.
     #  If so, a close button is displayed at the top-right of the window
     #  when the mouse is over it.
     borderless_closable: bool = True
     # ImVec4 borderlessHighlightColor = ImVec4(0.2f, 0.4f, 1.f, 0.3f);    /* original C++ signature */
-    # `borderlessHighlightColor`:
+    # `borderless_highlight_color`:
     #   Color of the highlight displayed on resize/move zones.
     #   If borderlessHighlightColor.w==0, then the highlightColor will be automatically
     #   set to ImGui::GetColorU32(ImGuiCol_TitleBgActive, 0.6)
@@ -1326,7 +1296,7 @@ class AppWindowParams:
     # --------------- iOS Notch ------------------
 
     # EdgeInsets edgeInsets;    /* original C++ signature */
-    # `edgeInsets`: _EdgeInsets_. iOS only, out values filled by HelloImGui.
+    # `edge_insets`: _EdgeInsets_. iOS only, out values filled by HelloImGui.
     # If there is a notch on the iPhone, you should not display inside these insets.
     # HelloImGui handles this automatically, if handleEdgeInsets is True and
     # if runnerParams.imGuiWindowParams.defaultImGuiWindowType is not NoDefaultWindow.
@@ -1334,13 +1304,13 @@ class AppWindowParams:
     #  they are typically 0 for the first 4 frames)
     edge_insets: EdgeInsets
     # bool       handleEdgeInsets = true;    /* original C++ signature */
-    # `handleEdgeInsets`: _bool, default = true_. iOS only.
+    # `handle_edge_insets`: _bool, default = true_. iOS only.
     # If True, HelloImGui will handle the edgeInsets on iOS.
     handle_edge_insets: bool = True
 
     # EmscriptenKeyboardElement emscriptenKeyboardElement = EmscriptenKeyboardElement::Default;    /* original C++ signature */
     # --------------- Emscripten ------------------
-    # `emscriptenKeyboardElement`: _EmscriptenKeyboardElement, default=Default_. HTML element in which SDL will capture the keyboard events.
+    # `emscripten_keyboard_element`: _EmscriptenKeyboardElement, default=Default_. HTML element in which SDL will capture the keyboard events.
     # (For Emscripten only)
     # Choose between: Window, Document, Screen, Canvas, Default.
     # If Default:
@@ -1352,7 +1322,7 @@ class AppWindowParams:
     )
 
     # bool emscriptenAllowBrowserZoomShortcuts = true;    /* original C++ signature */
-    # `emscriptenAllowBrowserZoomShortcuts`: _bool, default=true_. (For Emscripten with GLFW backend only)
+    # `emscripten_allow_browser_zoom_shortcuts`: _bool, default=true_. (For Emscripten with GLFW backend only)
     # If True, browser zoom shortcuts (Ctrl/Cmd + Plus/Minus/0) are forwarded to the browser
     # instead of being captured by the application.
     # Set to False if your application needs to handle these key combinations itself.
@@ -1365,7 +1335,6 @@ class AppWindowParams:
     # Do read https://github.com/pthom/hello_imgui/issues/112 for info about the possible gotchas
     # (This API is not stable, as the name suggests, and this is not supported)
     repaint_during_resize_gotcha_reentrant_repaint: bool = False
-    # AppWindowParams(std::string windowTitle = std::string(), WindowGeometry windowGeometry = WindowGeometry(), bool restorePreviousGeometry = false, bool resizable = true, bool hidden = false, bool topMost = false, bool borderless = false, bool borderlessMovable = true, bool borderlessResizable = true, bool borderlessClosable = true, ImVec4 borderlessHighlightColor = ImVec4(0.2f, 0.4f, 1.f, 0.3f), EdgeInsets edgeInsets = EdgeInsets(), bool handleEdgeInsets = true, EmscriptenKeyboardElement emscriptenKeyboardElement = EmscriptenKeyboardElement::Default, bool emscriptenAllowBrowserZoomShortcuts = true, bool repaintDuringResize_GotchaReentrantRepaint = false);    /* original C++ signature */
     def __init__(
         self,
         window_title: str = "",
@@ -1387,7 +1356,6 @@ class AppWindowParams:
     ) -> None:
         """Auto-generated default constructor with named params
 
-
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
                 * windowGeometry: WindowGeometry()
@@ -1396,35 +1364,29 @@ class AppWindowParams:
         """
         pass
 
-# @@md
-
 # ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #                       hello_imgui/imgui_window_params.h included by hello_imgui/runner_params.h              //
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-# @@md#DefaultImGuiWindowType
-
+# enum class DefaultImGuiWindowType    /* original C++ signature */
 class DefaultImGuiWindowType(enum.IntEnum):
     """`DefaultImGuiWindowType` is an enum class that defines whether a full screen background
     window is provided or not
     """
 
     # ProvideFullScreenWindow,    /* original C++ signature */
-    # `ProvideFullScreenWindow`: a full window is provided in the background
+    # `provide_full_screen_window`: a full window is provided in the background
     provide_full_screen_window = enum.auto()  # (= 0)
     # ProvideFullScreenDockSpace,    /* original C++ signature */
-    # `ProvideFullScreenDockSpace`: a full screen dockspace is provided in the background
+    # `provide_full_screen_dock_space`: a full screen dockspace is provided in the background
     provide_full_screen_dock_space = enum.auto()  # (= 1)
     # NoDefaultWindow    /* original C++ signature */
     # }
-    # `NoDefaultWindow`: No default window is provided
+    # `no_default_window`: No default window is provided
     # (except for ImGui's default "debug" window)
     no_default_window = enum.auto()  # (= 2)
 
-# @@md
-
-# @@md#ImGuiWindowParams
-
+# struct ImGuiWindowParams    /* original C++ signature */
 class ImGuiWindowParams:
     """`ImGuiWindowParams` is a struct that defines the ImGui inner windows params
     These settings affect the imgui inner windows inside the application window.
@@ -1471,8 +1433,8 @@ class ImGuiWindowParams:
     # Show Menu bar on top of imgui main window.
     # In order to fully customize the menu, set showMenuBar to True, and set showMenu_App
     # and showMenu_View params to False. Then, implement the callback
-    # `RunnerParams.callbacks.ShowMenus`
-    # which can optionally call `HelloImGui::ShowViewMenu` and `HelloImGui::ShowAppMenu`.
+    # `RunnerParams.callbacks.show_menus`
+    # which can optionally call `hello_imgui.show_view_menu` and `hello_imgui.show_app_menu`.
     show_menu_bar: bool = False
 
     # bool showMenu_App = true;    /* original C++ signature */
@@ -1495,7 +1457,7 @@ class ImGuiWindowParams:
     # Show theme selection in view menu
     show_menu_view_themes: bool = True
     # bool rememberTheme = true;    /* original C++ signature */
-    # `rememberTheme`: _bool, default=true_. Remember selected theme
+    # `remember_theme`: _bool, default=true_. Remember selected theme
     remember_theme: bool = True
 
     # bool showStatusBar = false;    /* original C++ signature */
@@ -1559,7 +1521,6 @@ class ImGuiWindowParams:
     # control over what is drawn behind the Gui.
     background_color: ImVec4 = ImVec4(0.0, 0.0, 0.0, 0.0)
 
-    # ImGuiWindowParams(DefaultImGuiWindowType defaultImGuiWindowType = DefaultImGuiWindowType::ProvideFullScreenWindow, bool enableViewports = false, bool configWindowsMoveFromTitleBarOnly = true, std::string menuAppTitle = "", bool showMenuBar = false, bool showMenu_App = true, bool showMenu_App_Quit = true, bool showMenu_View = true, bool showMenu_View_Themes = true, bool rememberTheme = true, bool showStatusBar = false, bool showStatus_Fps = true, bool rememberStatusBarSettings = true, ImVec2 fullScreenWindow_MarginTopLeft = ImVec2(0.f, 0.f), ImVec2 fullScreenWindow_MarginBottomRight = ImVec2(0.f, 0.f), ImGuiTheme::ImGuiTweakedTheme tweakedTheme = ImGuiTheme::ImGuiTweakedTheme(), ImVec4 backgroundColor = ImVec4(0.f, 0.f, 0.f, 0.f));    /* original C++ signature */
     def __init__(
         self,
         default_imgui_window_type: DefaultImGuiWindowType = DefaultImGuiWindowType.provide_full_screen_window,
@@ -1582,7 +1543,6 @@ class ImGuiWindowParams:
     ) -> None:
         """Auto-generated default constructor with named params
 
-
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
                 * fullScreenWindow_MarginTopLeft: ImVec2(0., 0.)
@@ -1591,8 +1551,6 @@ class ImGuiWindowParams:
                 * backgroundColor: ImVec4(0., 0., 0., 0.)
         """
         pass
-
-# @@md
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #                       hello_imgui/runner_callbacks.h included by hello_imgui/runner_params.h                 //
@@ -1608,9 +1566,7 @@ class ImGuiWindowParams:
 
 # --------------------------------------------------------------------------------------------------------------------
 
-# @@md#VoidFunction_AnyEventCallback
-
-# inline VoidFunction EmptyVoidFunction() { return {}; }    /* original C++ signature */
+# inline VoidFunction EmptyVoidFunction();    /* original C++ signature */
 def empty_void_function() -> VoidFunction:
     pass
 
@@ -1619,16 +1575,17 @@ def sequence_functions(f1: VoidFunction, f2: VoidFunction) -> VoidFunction:
     """SequenceFunctions: returns a function that will call f1 and f2 in sequence"""
     pass
 
-# inline AnyEventCallback EmptyEventCallback() {return {}; }    /* original C++ signature */
+# inline AnyEventCallback EmptyEventCallback();    /* original C++ signature */
 def empty_event_callback() -> AnyEventCallback:
     pass
 
-# @@md
+# inline ConfirmExitCallback EmptyConfirmExitCallback();    /* original C++ signature */
+def empty_confirm_exit_callback() -> ConfirmExitCallback:
+    pass
 
 # --------------------------------------------------------------------------------------------------------------------
 
-# @@md#MobileCallbacks
-
+# struct MobileCallbacks    /* original C++ signature */
 class MobileCallbacks:
     """MobileCallbacks is a struct that contains callbacks that are called by the application
     when running under "Android, iOS and WinRT".
@@ -1642,24 +1599,23 @@ class MobileCallbacks:
     """
 
     # VoidFunction OnDestroy = EmptyVoidFunction();    /* original C++ signature */
-    # `OnDestroy`: The application is being terminated by the OS.
-    on_destroy: VoidFunction = EmptyVoidFunction()
+    # `on_destroy`: The application is being terminated by the OS.
+    on_destroy: VoidFunction = empty_void_function()
 
     # VoidFunction OnLowMemory = EmptyVoidFunction();    /* original C++ signature */
-    # `OnLowMemory`: _VoidFunction, default=empty_.
+    # `on_low_memory`: _VoidFunction, default=empty_.
     # When the application is low on memory, free memory if possible.
-    on_low_memory: VoidFunction = EmptyVoidFunction()
+    on_low_memory: VoidFunction = empty_void_function()
 
     # VoidFunction OnPause = EmptyVoidFunction();    /* original C++ signature */
-    # `OnPause`: The application is about to enter the background.
-    on_pause: VoidFunction = EmptyVoidFunction()
+    # `on_pause`: The application is about to enter the background.
+    on_pause: VoidFunction = empty_void_function()
 
     # VoidFunction OnResume = EmptyVoidFunction();    /* original C++ signature */
-    # `OnResume`: The application came to foreground and is now interactive.
+    # `on_resume`: The application came to foreground and is now interactive.
     # Note: 'OnPause' and 'OnResume' are called twice consecutively under iOS
     # (before and after entering background or foreground).
-    on_resume: VoidFunction = EmptyVoidFunction()
-    # MobileCallbacks(VoidFunction OnDestroy = EmptyVoidFunction(), VoidFunction OnLowMemory = EmptyVoidFunction(), VoidFunction OnPause = EmptyVoidFunction(), VoidFunction OnResume = EmptyVoidFunction());    /* original C++ signature */
+    on_resume: VoidFunction = empty_void_function()
     def __init__(
         self,
         on_destroy: Optional[VoidFunction] = None,
@@ -1668,7 +1624,6 @@ class MobileCallbacks:
         on_resume: Optional[VoidFunction] = None,
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -1679,12 +1634,9 @@ class MobileCallbacks:
         """
         pass
 
-# @@md
-
 # --------------------------------------------------------------------------------------------------------------------
 
-# @@md#EdgeToolbar
-
+# enum class EdgeToolbarType    /* original C++ signature */
 class EdgeToolbarType(enum.IntEnum):
     """EdgeToolbarType: location of an Edge Toolbar"""
 
@@ -1698,6 +1650,7 @@ class EdgeToolbarType(enum.IntEnum):
     # }
     right = enum.auto()  # (= 3)
 
+# struct EdgeToolbarOptions    /* original C++ signature */
 class EdgeToolbarOptions:
     # float sizeEm = 2.5f;    /* original C++ signature */
     # height or width the top toolbar, in em units
@@ -1711,7 +1664,6 @@ class EdgeToolbarOptions:
     # ImVec4 WindowBg = ImVec4(0.f, 0.f, 0.f, 0.f);    /* original C++ signature */
     # Window background color, only used if WindowBg.w > 0
     window_bg: ImVec4 = ImVec4(0.0, 0.0, 0.0, 0.0)
-    # EdgeToolbarOptions(float sizeEm = 2.5f, ImVec2 WindowPaddingEm = ImVec2(0.3f, 0.3f), ImVec4 WindowBg = ImVec4(0.f, 0.f, 0.f, 0.f));    /* original C++ signature */
     def __init__(
         self,
         size_em: float = 2.5,
@@ -1720,7 +1672,6 @@ class EdgeToolbarOptions:
     ) -> None:
         """Auto-generated default constructor with named params
 
-
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
                 * WindowPaddingEm: ImVec2(0.3, 0.3)
@@ -1728,23 +1679,22 @@ class EdgeToolbarOptions:
         """
         pass
 
+# struct EdgeToolbar    /* original C++ signature */
 class EdgeToolbar:
     """EdgeToolbar :a toolbar that can be placed on the edges of the App window
     It will be placed in a non-dockable window
     """
 
     # VoidFunction ShowToolbar = EmptyVoidFunction();    /* original C++ signature */
-    show_toolbar: VoidFunction = EmptyVoidFunction()
+    show_toolbar: VoidFunction = empty_void_function()
     # EdgeToolbarOptions options;    /* original C++ signature */
     options: EdgeToolbarOptions
-    # EdgeToolbar(VoidFunction ShowToolbar = EmptyVoidFunction(), EdgeToolbarOptions options = EdgeToolbarOptions());    /* original C++ signature */
     def __init__(
         self,
         show_toolbar: Optional[VoidFunction] = None,
         options: Optional[EdgeToolbarOptions] = None,
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -1761,16 +1711,11 @@ def all_edge_toolbar_types() -> List[EdgeToolbarType]:
 def edge_toolbar_type_name(e: EdgeToolbarType) -> str:
     pass
 
-# @@md
-
 # --------------------------------------------------------------------------------------------------------------------
 
-# @@md#DefaultIconFont
-
+# enum class DefaultIconFont    /* original C++ signature */
 class DefaultIconFont(enum.IntEnum):
     """HelloImGui can optionally merge an icon font (FontAwesome 4 or 6) to the default font
-    Breaking change in v1.5.0:
-    - the default icon font is now FontAwesome 6, which includes many more icons.
     - you need to include manually icons_font_awesome_4.h or icons_font_awesome_6.h:
         #include "hello_imgui/icons_font_awesome_6.h" or #include "hello_imgui/icons_font_awesome_4.h"
     """
@@ -1783,49 +1728,105 @@ class DefaultIconFont(enum.IntEnum):
     # }
     font_awesome6 = enum.auto()  # (= 2)
 
-# @@md
-
 # --------------------------------------------------------------------------------------------------------------------
 
-class RunnerCallbacks:
-    """@@md#RunnerCallbacks
-    RunnerCallbacks is a struct that contains the callbacks
-    that are called by the application
+# enum class CallbackSlot    /* original C++ signature */
+class CallbackSlot(enum.IntEnum):
+    """The slots of RunnerCallbacks where add-ons may add their own callbacks (RunnerCallbacks::AddCallback), beside the
+    app's own function (which a plain assignment replaces).
+    """
 
+    # PostInit_AddPlatformBackendCallbacks,    /* original C++ signature */
+    post_init_add_platform_backend_callbacks = enum.auto()  # (= 0)
+    # PostInit,    /* original C++ signature */
+    post_init = enum.auto()  # (= 1)
+    # SetupImGuiConfig,    /* original C++ signature */
+    setup_imgui_config = enum.auto()  # (= 2)
+    # SetupImGuiStyle,    /* original C++ signature */
+    setup_imgui_style = enum.auto()  # (= 3)
+    # RegisterTests,    /* original C++ signature */
+    register_tests = enum.auto()  # (= 4)
+    # PreNewFrame,    /* original C++ signature */
+    pre_new_frame = enum.auto()  # (= 5)
+    # PostNewFrame,    /* original C++ signature */
+    post_new_frame = enum.auto()  # (= 6)
+    # BeforeImGuiRender,    /* original C++ signature */
+    before_imgui_render = enum.auto()  # (= 7)
+    # BeforeSwap,    /* original C++ signature */
+    before_swap = enum.auto()  # (= 8)
+    # AfterSwap,    /* original C++ signature */
+    after_swap = enum.auto()  # (= 9)
+    # PostRenderDockableWindows,    /* original C++ signature */
+    post_render_dockable_windows = enum.auto()  # (= 10)
+    # ThemeChanged,    /* original C++ signature */
+    theme_changed = enum.auto()  # (= 11)
+    # BeforeExit,    /* original C++ signature */
+    before_exit = enum.auto()  # (= 12)
+    # BeforeExit_PostCleanup,    /* original C++ signature */
+    before_exit_post_cleanup = enum.auto()  # (= 13)
+
+    # Synonyms
+    # BeforeGui = PostNewFrame,          /* original C++ signature */
+    before_gui = (
+        enum.auto()
+    )  # (= PostNewFrame)  # the frame has started (ImGui::NewFrame), nothing is drawn yet
+    # AfterGui = BeforeImGuiRender,      /* original C++ signature */
+    after_gui = (
+        enum.auto()
+    )  # (= BeforeImGuiRender)  # after the whole GUI (menus, windows, status bar), before ImGui::Render
+
+# enum class CallbackOrder    /* original C++ signature */
+class CallbackOrder(enum.IntEnum):
+    """Where an added callback runs, relative to the slot's own function (the app's).
+    Default: before it in the setup slots and PreNewFrame, after it elsewhere (in reverse order in the exit slots).
+    """
+
+    # Default,    /* original C++ signature */
+    default = enum.auto()  # (= 0)
+    # Before,    /* original C++ signature */
+    before = enum.auto()  # (= 1)
+    # After,    /* original C++ signature */
+    # }
+    after = enum.auto()  # (= 2)
+
+# struct RunnerCallbacks    /* original C++ signature */
+class RunnerCallbacks:
+    """RunnerCallbacks is a struct that contains the callbacks
+    that are called by the application
     """
 
     # --------------- GUI Callbacks -------------------
 
     # VoidFunction ShowGui = EmptyVoidFunction();    /* original C++ signature */
-    # `ShowGui`: Fill it with a function that will add your widgets.
+    # `show_gui`: Fill it with a function that will add your widgets.
     # (ShowGui will be called at each frame, before rendering the Dockable windows, if any)
-    show_gui: VoidFunction = EmptyVoidFunction()
+    show_gui: VoidFunction = empty_void_function()
 
     # VoidFunction ShowMenus = EmptyVoidFunction();    /* original C++ signature */
-    # `ShowMenus`: Fill it with a function that will add ImGui menus by calling:
+    # `show_menus`: Fill it with a function that will add ImGui menus by calling:
     #       ImGui::BeginMenu(...) / ImGui::MenuItem(...) / ImGui::EndMenu()
     #   Notes:
     #   * you do not need to call ImGui::BeginMenuBar and ImGui::EndMenuBar
     #   * Some default menus can be provided:
     #     see ImGuiWindowParams options:
     #         _showMenuBar, showMenu_App_QuitAbout, showMenu_View_
-    show_menus: VoidFunction = EmptyVoidFunction()
+    show_menus: VoidFunction = empty_void_function()
 
     # VoidFunction ShowAppMenuItems = EmptyVoidFunction();    /* original C++ signature */
-    # `ShowAppMenuItems`: A function that will render items that will be placed
+    # `show_app_menu_items`: A function that will render items that will be placed
     # in the App menu. They will be placed before the "Quit" MenuItem,
     # which is added automatically by HelloImGui.
     #  This will be displayed only if ImGuiWindowParams.showMenu_App is True
-    show_app_menu_items: VoidFunction = EmptyVoidFunction()
+    show_app_menu_items: VoidFunction = empty_void_function()
 
     # VoidFunction ShowStatus = EmptyVoidFunction();    /* original C++ signature */
-    # `ShowStatus`: A function that will add items to the status bar.
+    # `show_status`: A function that will add items to the status bar.
     #  Use small items (ImGui::Text for example), since the height of the status is 30.
     #  Also, remember to call ImGui::SameLine() between items.
-    show_status: VoidFunction = EmptyVoidFunction()
+    show_status: VoidFunction = empty_void_function()
 
     # std::map<EdgeToolbarType, EdgeToolbar> edgesToolbars;    /* original C++ signature */
-    # `EdgesToolbars`:
+    # `edges_toolbars`:
     # A dict that contains toolbars that can be placed on the edges of the App window
     edges_toolbars: Dict[EdgeToolbarType, EdgeToolbar]
 
@@ -1838,8 +1839,7 @@ class RunnerCallbacks:
         gui_function: VoidFunction,
         options: Optional[EdgeToolbarOptions] = None,
     ) -> None:
-        """`AddEdgeToolbar`: Add a toolbar that can be placed on the edges of the App window
-
+        """`add_edge_toolbar`: Add a toolbar that can be placed on the edges of the App window
 
         Python bindings defaults:
             If options is None, then its default value will be: EdgeToolbarOptions()
@@ -1848,29 +1848,31 @@ class RunnerCallbacks:
     # --------------- Startup sequence callbacks -------------------
 
     # VoidFunction PostInit_AddPlatformBackendCallbacks = EmptyVoidFunction();    /* original C++ signature */
-    # `PostInit_AddPlatformBackendCallbacks`:
+    # `post_init_add_platform_backend_callbacks`:
     #  You can here add a function that will be called once after OpenGL and ImGui are inited,
     #  but before the platform backend callbacks are initialized.
     #  If you, want to add your own glfw callbacks, you should use this function to do so
     #  (and then ImGui will call your callbacks followed by its own callbacks)
-    post_init_add_platform_backend_callbacks: VoidFunction = EmptyVoidFunction()
+    post_init_add_platform_backend_callbacks: VoidFunction = empty_void_function()
 
     # VoidFunction PostInit = EmptyVoidFunction();    /* original C++ signature */
-    # `PostInit`: You can here add a function that will be called once after everything
+    # `post_init`: You can here add a function that will be called once after everything
     #  is inited (ImGui, Platform and Renderer Backend)
-    post_init: VoidFunction = EmptyVoidFunction()
+    post_init: VoidFunction = empty_void_function()
 
     # void EnqueuePostInit(const VoidFunction& callback);    /* original C++ signature */
     def enqueue_post_init(self, callback: VoidFunction) -> None:
-        """`EnqueuePostInit`: Add a function that will be called once after OpenGL
+        """`enqueue_post_init`: Add a function that will be called once after OpenGL
         and ImGui are inited, but before the backend callback are initialized.
-        (this will modify the `PostInit` callback by appending the new callback (using `SequenceFunctions`)
+        (this will modify the `post_init` callback by appending the new callback (using `sequence_functions`)
+        Note: the function joins the app's own `post_init`. If the app assigns `post_init` afterwards, it is lost.
+        A library should use `add_callback(CallbackSlot.post_init, ...)` instead, which keeps it.
         """
         pass
     # VoidFunction LoadAdditionalFonts = ImGuiDefaultSettings::LoadDefaultFont_WithFontAwesomeIcons;    /* original C++ signature */
-    # `LoadAdditionalFonts`: default=_LoadDefaultFont_WithFontAwesome*.
+    # `load_additional_fonts`: default=_LoadDefaultFont_WithFontAwesome*.
     #  A function that is called in order to load fonts.
-    # `LoadAdditionalFonts` will be called once, then *set to None*.
+    # `load_additional_fonts` will be called once, then *set to None*.
     # If you want to load additional fonts, during the app execution, you can
     # set LoadAdditionalFonts to a function that will load the additional fonts.
     load_additional_fonts: VoidFunction = (
@@ -1882,102 +1884,195 @@ class RunnerCallbacks:
     default_icon_font: DefaultIconFont = DefaultIconFont.font_awesome4
 
     # VoidFunction SetupImGuiConfig = ImGuiDefaultSettings::SetupDefaultImGuiConfig;    /* original C++ signature */
-    # `SetupImGuiConfig`: default=_ImGuiDefaultSettings::SetupDefaultImGuiConfig*.
+    # `setup_imgui_config`: default=_ImGuiDefaultSettings::SetupDefaultImGuiConfig*.
     #  If needed, change ImGui config via SetupImGuiConfig
     #  (enable docking, gamepad, etc)
     setup_imgui_config: VoidFunction = imgui_default_settings.SetupDefaultImGuiConfig
 
     # VoidFunction SetupImGuiStyle = ImGuiDefaultSettings::SetupDefaultImGuiStyle;    /* original C++ signature */
-    # `SetupImGuiStyle`: default=_ImGuiDefaultSettings::SetupDefaultImGuiConfig*.
+    # `setup_imgui_style`: default=_ImGuiDefaultSettings::SetupDefaultImGuiConfig*.
     #  If needed, set your own style by providing your own SetupImGuiStyle callback
     setup_imgui_style: VoidFunction = imgui_default_settings.SetupDefaultImGuiStyle
 
     # VoidFunction RegisterTests = EmptyVoidFunction();    /* original C++ signature */
-    # `RegisterTests`: A function that is called once ImGuiTestEngine is ready
+    # `register_tests`: A function that is called once ImGuiTestEngine is ready
     # to be filled with tests and automations definitions.
-    register_tests: VoidFunction = EmptyVoidFunction()
+    register_tests: VoidFunction = empty_void_function()
     # bool         registerTestsCalled = false;    /* original C++ signature */
-    # `registerTestsCalled`: will be set to True when RegisterTests was called
+    # `register_tests_called`: will be set to True when RegisterTests was called
     # (you can set this to False if you want to RegisterTests to be called again
     #  during the app execution)
     register_tests_called: bool = False
 
     # --------------- Exit sequence callbacks -------------------
 
+    # ConfirmExitCallback ConfirmExit = EmptyConfirmExitCallback();    /* original C++ signature */
+    # `confirm_exit`: Called when the user requests to close the window
+    #  (window close button, Cmd-Q / Alt-F4, or the default App/Quit menu).
+    #  Return True to proceed with the exit, False to cancel it (the app keeps running).
+    #  Use it to confirm quitting (e.g. unsaved changes, or several open documents/tabs).
+    #
+    #  Two ways to use it:
+    #    - Synchronous: pop a native/OS dialog and return the user's answer directly.
+    #    - Deferred (to show a Dear ImGui modal): return False to cancel now, raise a
+    #      flag, open your popup inside ShowGui, and set RunnerParams.appShallExit = True
+    #      yourself once the user confirms there.
+    #
+    #  IMPORTANT: this is called during event polling, *before* ImGui::NewFrame().
+    #  Do NOT call any ImGui function inside it. It is NOT called for programmatic
+    #  exits (setting RunnerParams.appShallExit = True directly is always honored).
+    #  Default: empty -> the exit proceeds immediately (the historical behavior).
+    confirm_exit: ConfirmExitCallback = empty_confirm_exit_callback()
+
     # VoidFunction BeforeExit = EmptyVoidFunction();    /* original C++ signature */
-    # `BeforeExit`: You can here add a function that will be called once before exiting
+    # `before_exit`: You can here add a function that will be called once before exiting
     #  (when OpenGL and ImGui are still inited)
-    before_exit: VoidFunction = EmptyVoidFunction()
+    before_exit: VoidFunction = empty_void_function()
 
     # void EnqueueBeforeExit(const VoidFunction& callback);    /* original C++ signature */
     def enqueue_before_exit(self, callback: VoidFunction) -> None:
-        """`EnqueueBeforeExit`: Add a function that will be called once before exiting
+        """`enqueue_before_exit`: Add a function that will be called once before exiting
          (when OpenGL and ImGui are still inited)
-        (this will modify the `BeforeExit` callback by appending the new callback (using `SequenceFunctions`)
+        (this will modify the `before_exit` callback by appending the new callback (using `sequence_functions`)
+         Note: the function joins the app's own `before_exit`. If the app assigns `before_exit` afterwards, it is lost.
+         A library should use `add_callback(CallbackSlot.before_exit, ...)` instead, which keeps it.
         """
         pass
     # VoidFunction BeforeExit_PostCleanup = EmptyVoidFunction();    /* original C++ signature */
-    # `BeforeExit_PostCleanup`: You can here add a function that will be called once
+    # `before_exit_post_cleanup`: You can here add a function that will be called once
     # before exiting (after OpenGL and ImGui have been stopped)
-    before_exit_post_cleanup: VoidFunction = EmptyVoidFunction()
+    before_exit_post_cleanup: VoidFunction = empty_void_function()
 
     # --------------- Callbacks in the render loop -------------------
 
     # VoidFunction PreNewFrame = EmptyVoidFunction();    /* original C++ signature */
-    # `PreNewFrame`: You can here add a function that will be called at each frame,
+    # `pre_new_frame`: You can here add a function that will be called at each frame,
     #  and before the call to ImGui::NewFrame().
     #  It is a good place to add new dockable windows.
-    pre_new_frame: VoidFunction = EmptyVoidFunction()
+    pre_new_frame: VoidFunction = empty_void_function()
 
     # VoidFunction PostNewFrame = EmptyVoidFunction();    /* original C++ signature */
-    # `PostNewFrame`: You can here add a function that will be called at each frame,
+    # `post_new_frame`: You can here add a function that will be called at each frame,
     #  just after the call to ImGui::NewFrame(), and before any Gui code.
-    post_new_frame: VoidFunction = EmptyVoidFunction()
+    post_new_frame: VoidFunction = empty_void_function()
 
     # VoidFunction BeforeImGuiRender = EmptyVoidFunction();    /* original C++ signature */
-    # `BeforeImGuiRender`: You can here add a function that will be called at each frame,
+    # `before_imgui_render`: You can here add a function that will be called at each frame,
     #  after the user Gui code, and just before the call to
     #  ImGui::Render() (which will also call ImGui::EndFrame()).
-    before_imgui_render: VoidFunction = EmptyVoidFunction()
+    before_imgui_render: VoidFunction = empty_void_function()
+
+    # VoidFunction BeforeSwap = EmptyVoidFunction();    /* original C++ signature */
+    # `before_swap`: You can here add a function that will be called at each frame,
+    #  after the Gui was rendered, but before it is swapped to the screen.
+    #  This is a good place for a full-screen post-process pass over the whole frame
+    #  (for example a color management pass): unlike with AfterSwap, what you draw
+    #  here is still part of the presented frame.
+    #  Note: with OpenGL, Metal and DirectX11, the frame is still open at this point,
+    #   so that you can draw into it. With Vulkan and DirectX12, the command buffer
+    #   was already submitted by then: you would need to submit and synchronize
+    #   your own work.
+    #  Note: this concerns the main window only: the secondary viewport windows
+    #   are rendered after this callback.
+    before_swap: VoidFunction = empty_void_function()
 
     # VoidFunction AfterSwap = EmptyVoidFunction();    /* original C++ signature */
-    # `AfterSwap`: You can here add a function that will be called at each frame,
+    # `after_swap`: You can here add a function that will be called at each frame,
     #  after the Gui was rendered and swapped to the screen.
-    after_swap: VoidFunction = EmptyVoidFunction()
+    after_swap: VoidFunction = empty_void_function()
 
     # VoidFunction CustomBackground = EmptyVoidFunction();    /* original C++ signature */
-    # `CustomBackground`:
+    # `custom_background`:
     #  By default, the background is cleared using ImGuiWindowParams.backgroundColor.
     #  If set, this function gives you full control over the background that is drawn
     #  behind the Gui. An example use case is if you have a 3D application
     #  like a mesh editor, or game, and just want the Gui to be drawn
     #  on top of that content.
-    custom_background: VoidFunction = EmptyVoidFunction()
+    #  (Not supported with the Vulkan rendering backend)
+    custom_background: VoidFunction = empty_void_function()
 
     # VoidFunction PostRenderDockableWindows = EmptyVoidFunction();    /* original C++ signature */
-    # `PostRenderDockableWindows`: Fill it with a function that will be called
+    # `post_render_dockable_windows`: Fill it with a function that will be called
     # after the dockable windows are rendered.
-    post_render_dockable_windows: VoidFunction = EmptyVoidFunction()
+    post_render_dockable_windows: VoidFunction = empty_void_function()
 
     # VoidFunction ThemeChanged = EmptyVoidFunction();    /* original C++ signature */
-    # `ThemeChanged`: You can here add a function that will be called
-    #  immediately after `ImGuiTheme::ApplyTheme` has been executed. This is
+    # `theme_changed`: You can here add a function that will be called
+    #  immediately after `hello_imgui.apply_theme` has been executed. This is
     #  typically triggered when the user clicks a theme menu item in the menubar,
     #  allowing custom drawings or UI elements to update their colors right after
     #  the theme change.
-    theme_changed: VoidFunction = EmptyVoidFunction()
+    theme_changed: VoidFunction = empty_void_function()
 
     # AnyEventCallback AnyBackendEventCallback = EmptyEventCallback();    /* original C++ signature */
-    # `AnyBackendEventCallback`:
+    # `any_backend_event_callback`:
     #  Callbacks for events from a specific backend. _Only implemented for SDL.
     #  where the event will be of type 'SDL_Event *'_
     #  This callback should return True if the event was handled
     #  and shall not be processed further.
-    #  Note: in the case of GLFW, you should use register them in `PostInit`
-    any_backend_event_callback: AnyEventCallback = EmptyEventCallback()
+    #  Note: in the case of GLFW, you should use register them in `post_init`
+    any_backend_event_callback: AnyEventCallback = empty_event_callback()
 
     # --------------- Mobile callbacks -------------------
-    # RunnerCallbacks(VoidFunction ShowGui = EmptyVoidFunction(), VoidFunction ShowMenus = EmptyVoidFunction(), VoidFunction ShowAppMenuItems = EmptyVoidFunction(), VoidFunction ShowStatus = EmptyVoidFunction(), VoidFunction PostInit_AddPlatformBackendCallbacks = EmptyVoidFunction(), VoidFunction PostInit = EmptyVoidFunction(), VoidFunction LoadAdditionalFonts = ImGuiDefaultSettings::LoadDefaultFont_WithFontAwesomeIcons, DefaultIconFont defaultIconFont = DefaultIconFont::FontAwesome4, VoidFunction SetupImGuiConfig = ImGuiDefaultSettings::SetupDefaultImGuiConfig, VoidFunction SetupImGuiStyle = ImGuiDefaultSettings::SetupDefaultImGuiStyle, VoidFunction RegisterTests = EmptyVoidFunction(), bool registerTestsCalled = false, VoidFunction BeforeExit = EmptyVoidFunction(), VoidFunction BeforeExit_PostCleanup = EmptyVoidFunction(), VoidFunction PreNewFrame = EmptyVoidFunction(), VoidFunction PostNewFrame = EmptyVoidFunction(), VoidFunction BeforeImGuiRender = EmptyVoidFunction(), VoidFunction AfterSwap = EmptyVoidFunction(), VoidFunction CustomBackground = EmptyVoidFunction(), VoidFunction PostRenderDockableWindows = EmptyVoidFunction(), VoidFunction ThemeChanged = EmptyVoidFunction(), AnyEventCallback AnyBackendEventCallback = EmptyEventCallback());    /* original C++ signature */
+
+    # --------------- Add-on callbacks -------------------
+    # Each slot above (`post_init`, `before_exit`...) holds one function: the app's.
+    # A library or an add-on adds its own functions to a slot with `add_callback`.
+    # They are kept apart: assigning the slot (`callbacks.post_init = f`) replaces only the app's function.
+    #
+    # When they run, relative to the app's function (CallbackOrder::Default):
+    #   - in the setup slots and PreNewFrame: before it (the app can use what they set up);
+    #   - in the exit slots: after it, in reverse order of addition (the app first releases what depends on them);
+    #   - in the other slots: after it.
+
+    # CallbackId AddCallback(CallbackSlot slot, const VoidFunction& callback, const std::string& owner = "",    /* original C++ signature */
+    #                            CallbackOrder order = CallbackOrder::Default);
+    def add_callback(
+        self,
+        slot: CallbackSlot,
+        callback: VoidFunction,
+        owner: str = "",
+        order: CallbackOrder = CallbackOrder.default,
+    ) -> CallbackId:
+        """`add_callback`: adds a callback to a slot. `owner` names who added it (e.g. "immapp"), for RemoveCallbacks."""
+        pass
+    # CallbackId CallSoon(const VoidFunction& callback, int afterFrames = 1,    /* original C++ signature */
+    #                         CallbackSlot slot = CallbackSlot::BeforeGui, const std::string& owner = "");
+    def call_soon(
+        self,
+        callback: VoidFunction,
+        after_frames: int = 1,
+        slot: CallbackSlot = CallbackSlot.before_gui,
+        owner: str = "",
+    ) -> CallbackId:
+        """`call_soon`: calls `callback` once, at the first call of `slot` in a frame at least `after_frames` frames after
+        this call (0: as soon as possible, this frame if the slot is still to come; 1: the next frame). The slots called
+        once (PostInit, BeforeExit...) ignore the count. While it waits, the app does not idle.
+        A font or DPI change goes to CallbackSlot::PreNewFrame (before the frame starts).
+        """
+        pass
+    # CallbackId CallLater(const VoidFunction& callback, double seconds,    /* original C++ signature */
+    #                          CallbackSlot slot = CallbackSlot::BeforeGui, const std::string& owner = "");
+    def call_later(
+        self,
+        callback: VoidFunction,
+        seconds: float,
+        slot: CallbackSlot = CallbackSlot.before_gui,
+        owner: str = "",
+    ) -> CallbackId:
+        """`call_later`: calls `callback` once, at the first call of `slot` once `seconds` have passed (an idling app wakes
+        up for it).
+        """
+        pass
+    # void RemoveCallback(CallbackId id);    /* original C++ signature */
+    def remove_callback(self, id: CallbackId) -> None:
+        """`remove_callback`: removes an added callback (a CallSoon or CallLater that has not run yet is canceled)"""
+        pass
+    # void RemoveCallbacks(const std::string& owner);    /* original C++ signature */
+    def remove_callbacks(self, owner: str) -> None:
+        """`remove_callbacks`: removes all the callbacks added by `owner`"""
+        pass
+
     def __init__(
         self,
         show_gui: Optional[VoidFunction] = None,
@@ -1992,11 +2087,13 @@ class RunnerCallbacks:
         setup_imgui_style: Optional[VoidFunction] = None,
         register_tests: Optional[VoidFunction] = None,
         register_tests_called: bool = False,
+        confirm_exit: Optional[ConfirmExitCallback] = None,
         before_exit: Optional[VoidFunction] = None,
         before_exit_post_cleanup: Optional[VoidFunction] = None,
         pre_new_frame: Optional[VoidFunction] = None,
         post_new_frame: Optional[VoidFunction] = None,
         before_imgui_render: Optional[VoidFunction] = None,
+        before_swap: Optional[VoidFunction] = None,
         after_swap: Optional[VoidFunction] = None,
         custom_background: Optional[VoidFunction] = None,
         post_render_dockable_windows: Optional[VoidFunction] = None,
@@ -2004,7 +2101,6 @@ class RunnerCallbacks:
         any_backend_event_callback: Optional[AnyEventCallback] = None,
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -2018,11 +2114,13 @@ class RunnerCallbacks:
                 * SetupImGuiConfig: imgui_default_settings.SetupDefaultImGuiConfig
                 * SetupImGuiStyle: imgui_default_settings.SetupDefaultImGuiStyle
                 * RegisterTests: EmptyVoidFunction()
+                * ConfirmExit: EmptyConfirmExitCallback()
                 * BeforeExit: EmptyVoidFunction()
                 * BeforeExit_PostCleanup: EmptyVoidFunction()
                 * PreNewFrame: EmptyVoidFunction()
                 * PostNewFrame: EmptyVoidFunction()
                 * BeforeImGuiRender: EmptyVoidFunction()
+                * BeforeSwap: EmptyVoidFunction()
                 * AfterSwap: EmptyVoidFunction()
                 * CustomBackground: EmptyVoidFunction()
                 * PostRenderDockableWindows: EmptyVoidFunction()
@@ -2030,8 +2128,6 @@ class RunnerCallbacks:
                 * AnyBackendEventCallback: EmptyEventCallback()
         """
         pass
-
-# @@md
 
 # VoidFunction AppendCallback(const VoidFunction& previousCallback, const VoidFunction& newCallback);    /* original C++ signature */
 def append_callback(
@@ -2044,9 +2140,6 @@ def append_callback(
 #                       hello_imgui/docking_params.h included by hello_imgui/runner_params.h                   //
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-# *
-# @@md#DockingIntro
-#
 # HelloImGui makes it easy to use dockable windows
 # (based on ImGui [docking branch](https://github.com/ocornut/imgui/tree/docking)).
 #
@@ -2056,7 +2149,7 @@ def append_callback(
 # HelloImGui will then provide a "View" menu with options to show/hide the dockable windows,
 # restore the default layout, switch between layouts, etc.
 #
-#![demo docking](https://traineq.org/ImGuiBundle/HelloImGuiLayout.gif)
+#![demo docking](https://imgui-bundle.pages.dev/resources/HelloImGuiLayout.gif)
 #
 # * Source for this example: https://github.com/pthom/hello_imgui/tree/master/src/hello_imgui_demos/hello_imgui_demodocking
 # * [Video explanation on YouTube](https://www.youtube.com/watch?v=XKxmz__F4ow) (5 minutes)
@@ -2097,14 +2190,9 @@ def append_callback(
 # };
 # ```
 #
-# Inside DockingParams, the member `dockingSplits` specifies the layout, and the member `dockableWindows`
+# Inside DockingParams, the member `docking_splits` specifies the layout, and the member `dockable_windows`
 # specifies the list of dockable windows, along with their default location, and their code (given by lambdas).
-#
-# @@md
-#
-#
-# @@md#DockingExample
-#
+
 # Below is an example that shows how to instantiate a layout:
 #
 # 1. First, define the docking splits:
@@ -2183,14 +2271,10 @@ def append_callback(
 #
 # HelloImGui::Run(runnerParams);
 # ```
-#
-# @@md
-#
 
 # ***************************************************************************
 
-# @@md#DockingSplit
-
+# struct DockingSplit    /* original C++ signature */
 class DockingSplit:
     """DockingSplit is a struct that defines the way the docking splits should
     be applied on the screen in order to create new Dock Spaces.
@@ -2200,14 +2284,14 @@ class DockingSplit:
     """
 
     # DockSpaceName initialDock;    /* original C++ signature */
-    # `initialDock`: _DockSpaceName (aka string)_
+    # `initial_dock`: _DockSpaceName (aka string)_
     #  id of the space that should be split.
     #  At the start, there is only one Dock Space named "MainDockSpace".
     #  You should start by partitioning this space, in order to create a new dock space.
     initial_dock: DockSpaceName
 
     # DockSpaceName newDock;    /* original C++ signature */
-    # `newDock`: _DockSpaceName (aka string)_.
+    # `new_dock`: _DockSpaceName (aka string)_.
     #  id of the new dock space that will be created.
     new_dock: DockSpaceName
 
@@ -2218,12 +2302,12 @@ class DockingSplit:
     direction: ImGuiDir
 
     # float ratio = 0.25f;    /* original C++ signature */
-    # `ratio`: _float, default=0.25_.
+    # `ratio`: _float, default=0.25f_.
     #  Ratio of the initialDock size that should be used by the new dock space.
     ratio: float = 0.25
 
     # ImGuiDockNodeFlags nodeFlags = ImGuiDockNodeFlags_None;    /* original C++ signature */
-    # `nodeFlags`: *ImGuiDockNodeFlags_ (enum)*.
+    # `node_flags`: *ImGuiDockNodeFlags_ (enum)*.
     #  Flags to apply to the new dock space
     #  (enable/disable resizing, splitting, tab bar, etc.)
     node_flags: ImGuiDockNodeFlags = DockNodeFlags_.none
@@ -2231,7 +2315,7 @@ class DockingSplit:
     # DockingSplit(const DockSpaceName& initialDock_ = "", const DockSpaceName& newDock_ = "",    /* original C++ signature */
     #                  ImGuiDir direction_ = ImGuiDir_Down, float ratio_ = 0.25f,
     #                  ImGuiDockNodeFlags nodeFlags_ = ImGuiDockNodeFlags_None)
-    #         : initialDock(initialDock_), newDock(newDock_), direction(direction_), ratio(ratio_), nodeFlags(nodeFlags_) {}
+    #         : initialDock(initialDock_), newDock(newDock_), direction(direction_), ratio(ratio_), nodeFlags(nodeFlags_);
     def __init__(
         self,
         initial_dock_: DockSpaceName = "",
@@ -2242,7 +2326,6 @@ class DockingSplit:
     ) -> None:
         """Constructor
 
-
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
                 * direction_: Dir.down
@@ -2250,10 +2333,7 @@ class DockingSplit:
         """
         pass
 
-# @@md
-
-# @@md#DockableWindow
-
+# struct DockableWindow    /* original C++ signature */
 class DockableWindow:
     """DockableWindow is a struct that represents a window that can be docked."""
 
@@ -2264,53 +2344,53 @@ class DockableWindow:
     label: str
 
     # DockSpaceName dockSpaceName;    /* original C++ signature */
-    # `dockSpaceName`: _DockSpaceName (aka string)_.
+    # `dock_space_name`: _DockSpaceName (aka string)_.
     #  Id of the dock space where this window should initially be placed
     dock_space_name: DockSpaceName
 
     # VoidFunction GuiFunction = EmptyVoidFunction();    /* original C++ signature */
-    # `GuiFunction`: _VoidFunction_.
+    # `gui_function`: _VoidFunction_.
     # Any function that will render this window's Gui
-    gui_function: VoidFunction = EmptyVoidFunction()
+    gui_function: VoidFunction = empty_void_function()
 
     # --------------- Options --------------------------
 
     # bool isVisible = true;    /* original C++ signature */
-    # `isVisible`: _bool, default=true_.
+    # `is_visible`: _bool, default=true_.
     #  Flag that indicates whether this window is visible or not.
     is_visible: bool = True
 
     # bool rememberIsVisible = true;    /* original C++ signature */
-    # `rememberIsVisible`: _bool, default=true_.
+    # `remember_is_visible`: _bool, default=true_.
     #  Flag that indicates whether the window visibility should be saved in settings.
     remember_is_visible: bool = True
 
     # bool canBeClosed = true;    /* original C++ signature */
-    # `canBeClosed`: _bool, default=true_.
+    # `can_be_closed`: _bool, default=true_.
     #  Flag that indicates whether the user can close this window.
     can_be_closed: bool = True
 
     # bool callBeginEnd = true;    /* original C++ signature */
-    # `callBeginEnd`: _bool, default=true_.
+    # `call_begin_end`: _bool, default=true_.
     #  Flag that indicates whether ImGui::Begin and ImGui::End
     #  calls should be added automatically (with the given "label").
     #  Set to False if you want to call ImGui::Begin/End yourself
     call_begin_end: bool = True
 
     # bool includeInViewMenu = true;    /* original C++ signature */
-    # `includeInViewMenu`: _bool, default=true_.
+    # `include_in_view_menu`: _bool, default=true_.
     #  Flag that indicates whether this window should be mentioned in the view menu.
     include_in_view_menu: bool = True
 
     # ImGuiWindowFlags imGuiWindowFlags = 0;    /* original C++ signature */
-    # `imGuiWindowFlags`: _ImGuiWindowFlags, default=0_.
+    # `imgui_window_flags`: _ImGuiWindowFlags, default=0_.
     #  Window flags, see enum ImGuiWindowFlags_
     imgui_window_flags: ImGuiWindowFlags = 0
 
     # --------------- Focus window -----------------------------
 
     # bool focusWindowAtNextFrame = false;    /* original C++ signature */
-    # `focusWindowAtNextFrame`: _bool, default = false_.
+    # `focus_window_at_next_frame`: _bool, default = false_.
     #  If set to True this window will be focused at the next frame.
     focus_window_at_next_frame: bool = False
 
@@ -2318,12 +2398,12 @@ class DockableWindow:
     #              (only if not docked)
 
     # ImVec2 windowSize = ImVec2(0.f, 0.f);    /* original C++ signature */
-    # `windowSize`: _ImVec2, default=(0., 0.) (i.e let the app decide)_.
+    # `window_size`: _ImVec2, default=(0., 0.) (i.e let the app decide)_.
     #  Window size (unused if docked)
     window_size: ImVec2 = ImVec2(0.0, 0.0)
 
     # ImGuiCond  windowSizeCondition = ImGuiCond_FirstUseEver;    /* original C++ signature */
-    # `windowSizeCondition`: _ImGuiCond, default=ImGuiCond_FirstUseEver_.
+    # `window_size_condition`: _ImGuiCond, default=ImGuiCond_FirstUseEver_.
     #  When to apply the window size.
     window_size_condition: ImGuiCond = Cond_.first_use_ever
 
@@ -2346,7 +2426,7 @@ class DockableWindow:
     #         : label(label_), dockSpaceName(dockSpaceName_),
     #           GuiFunction(guiFunction_),
     #           isVisible(isVisible_),
-    #           canBeClosed(canBeClosed_) {}
+    #           canBeClosed(canBeClosed_);
     def __init__(
         self,
         label_: str = "",
@@ -2358,14 +2438,12 @@ class DockableWindow:
         """--------------- Constructor ------------------------------
          Constructor
 
-
         Python bindings defaults:
             If guiFunction_ is None, then its default value will be: EmptyVoidFunction()
         """
         pass
 
-# @@md
-
+# enum class DockingLayoutCondition    /* original C++ signature */
 class DockingLayoutCondition(enum.IntEnum):
     # FirstUseEver,    /* original C++ signature */
     first_use_ever = enum.auto()  # (= 0)
@@ -2375,8 +2453,7 @@ class DockingLayoutCondition(enum.IntEnum):
     # }
     never = enum.auto()  # (= 2)
 
-# @@md#DockingParams
-
+# struct DockingParams    /* original C++ signature */
 class DockingParams:
     """DockingParams contains all the settings concerning the docking:
     - list of splits
@@ -2386,18 +2463,18 @@ class DockingParams:
     # --------------- Main params -----------------------------
 
     # std::vector<DockingSplit>   dockingSplits;    /* original C++ signature */
-    # `dockingSplits`: _vector[DockingSplit]_.
+    # `docking_splits`: _vector[DockingSplit]_.
     #  Defines the way docking splits should be applied on the screen
     #  in order to create new Dock Spaces
     docking_splits: List[DockingSplit]
 
     # std::vector<DockableWindow> dockableWindows;    /* original C++ signature */
-    # `dockableWindows`: _vector[DockableWindow]_.
+    # `dockable_windows`: _vector[DockableWindow]_.
     #  List of the dockable windows, together with their Gui code
     dockable_windows: List[DockableWindow]
 
     # std::string layoutName = "Default";    /* original C++ signature */
-    # `layoutName`: _string, default="default"_.
+    # `layout_name`: _string, default="default"_.
     #  Displayed name of the layout.
     #  Only used in advanced cases, when several layouts are available.
     layout_name: str = "Default"
@@ -2405,12 +2482,12 @@ class DockingParams:
     # --------------- Options -----------------------------
 
     # ImGuiDockNodeFlags mainDockSpaceNodeFlags = ImGuiDockNodeFlags_PassthruCentralNode;    /* original C++ signature */
-    # `mainDockSpaceNodeFlags`: _ImGuiDockNodeFlags (enum),
+    # `main_dock_space_node_flags`: _ImGuiDockNodeFlags (enum),
     #      default=ImGuiDockNodeFlags_PassthruCentralNode_
     #  Flags to apply to the main dock space
     #  (enable/disable resizing, splitting, tab bar, etc.).
     #  Most flags are inherited by children dock spaces.
-    #  You can also set flags for specific dock spaces via `DockingSplit.nodeFlags`
+    #  You can also set flags for specific dock spaces via `DockingSplit.node_flags`
     main_dock_space_node_flags: ImGuiDockNodeFlags = (
         DockNodeFlags_.passthru_central_node
     )
@@ -2418,7 +2495,7 @@ class DockingParams:
     # --------------- Layout handling -----------------------------
 
     # DockingLayoutCondition layoutCondition = DockingLayoutCondition::FirstUseEver;    /* original C++ signature */
-    # `layoutCondition`: _enum DockingLayoutCondition, default=FirstUseEver_.
+    # `layout_condition`: _enum DockingLayoutCondition, default=FirstUseEver_.
     #  When to apply the docking layout. Choose between
     #      FirstUseEver (apply once, then keep user preference),
     #      ApplicationStart (always reapply at application start)
@@ -2426,7 +2503,7 @@ class DockingParams:
     layout_condition: DockingLayoutCondition = DockingLayoutCondition.first_use_ever
 
     # bool layoutReset = false;    /* original C++ signature */
-    # `layoutReset`: _bool, default=false_.
+    # `layout_reset`: _bool, default=false_.
     #  Reset layout on next frame, i.e. drop the layout customizations which were
     #  applied manually by the user. layoutReset will be reset to False after this.
     layout_reset: bool = False
@@ -2451,7 +2528,7 @@ class DockingParams:
         returns the ImGuiID corresponding to the dockspace with this name
         """
         pass
-    # DockingParams(std::vector<DockingSplit> dockingSplits = std::vector<DockingSplit>(), std::vector<DockableWindow> dockableWindows = std::vector<DockableWindow>(), std::string layoutName = "Default", ImGuiDockNodeFlags mainDockSpaceNodeFlags = ImGuiDockNodeFlags_PassthruCentralNode, DockingLayoutCondition layoutCondition = DockingLayoutCondition::FirstUseEver, bool layoutReset = false);    /* original C++ signature */
+
     def __init__(
         self,
         docking_splits: Optional[List[DockingSplit]] = None,
@@ -2463,7 +2540,6 @@ class DockingParams:
     ) -> None:
         """Auto-generated default constructor with named params
 
-
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
                 * dockingSplits: List[DockingSplit]()
@@ -2472,16 +2548,13 @@ class DockingParams:
         """
         pass
 
-# @@md
-
 # ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #                       hello_imgui/backend_pointers.h included by hello_imgui/runner_params.h                 //
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+# struct BackendPointers    /* original C++ signature */
 class BackendPointers:
-    """@@md#BackendPointers
-
-    BackendPointers is a struct that contains optional pointers to the
+    """BackendPointers is a struct that contains optional pointers to the
     backend implementations (for SDL and GLFW).
 
     These pointers will be filled when the application starts, and you can use them
@@ -2495,29 +2568,25 @@ class BackendPointers:
         `src/hello_imgui/internal/backend_impls/rendering_dx12.h`
     """
 
-    # * `glfwWindow`: Pointer to the main GLFW window (of type `GLFWwindow*`).
+    # * `glfw_window`: Pointer to the main GLFW window (of type `GLFWwindow*`).
     #  Only filled if the backend is GLFW.
     # void* glfwWindow     = nullptr;    /* original C++ signature */
-    glfw_window: Any = None  # GLFWwindow*
+    glfw_window: Optional[Any] = None  # GLFWwindow*
 
-    # * `sdlWindow`: Pointer to the main SDL window (of type `SDL_Window*`).
+    # * `sdl_window`: Pointer to the main SDL window (of type `SDL_Window*`).
     #  Only filled if the backend is SDL (or emscripten + sdl)
     # void* sdlWindow      = nullptr;    /* original C++ signature */
-    sdl_window: Any = None  # SDL_Window*
+    sdl_window: Optional[Any] = None  # SDL_Window*
 
-    # * `sdlGlContext`: Pointer to SDL's GlContext (of type `SDL_GLContext`).
+    # * `sdl_gl_context`: Pointer to SDL's GlContext (of type `SDL_GLContext`).
     #  Only filled if the backend is SDL (or emscripten + sdl)
     # void* sdlGlContext   = nullptr;    /* original C++ signature */
-    sdl_gl_context: Any = None  # SDL_GLContext
-    # BackendPointers();    /* original C++ signature */
+    sdl_gl_context: Optional[Any] = None  # SDL_GLContext
     def __init__(self) -> None:
         """Auto-generated default constructor"""
         pass
 
-# @@md
-
-# @@md#RemoteParams
-
+# struct RemoteParams    /* original C++ signature */
 class RemoteParams:
     """RemoteParams is a struct that contains the settings for displaying the application on a remote device.
     using https://github.com/sammyfreg/netImgui
@@ -2559,7 +2628,6 @@ class RemoteParams:
     # bool transmitWindowSize = false;    /* original C++ signature */
     # If True, transmit the window size to the server
     transmit_window_size: bool = False
-    # RemoteParams(bool enableRemoting = false, int wsPort = 5003, std::string wsHttpRootFolder = "", bool wsProvideIndexHtml = true, bool exitWhenServerDisconnected = false, double durationMaxDisconnected = 30.0, std::string serverHost = "localhost", uint32_t serverPort = 8888, bool transmitWindowSize = false);    /* original C++ signature */
     def __init__(
         self,
         enable_remoting: bool = False,
@@ -2575,16 +2643,13 @@ class RemoteParams:
         """Auto-generated default constructor with named params"""
         pass
 
-# @@md
-
 # ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #                       hello_imgui/renderer_backend_options.h included by hello_imgui/runner_params.h         //
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 # --------------------------------------------------------------------------------------------------------------------
 
-# @@md#OpenGlOptions
-
+# struct OpenGlOptions    /* original C++ signature */
 class OpenGlOptions:
     """OpenGlOptions contains advanced options used at the startup of OpenGL.
     These parameters are reserved for advanced users.
@@ -2600,7 +2665,7 @@ class OpenGlOptions:
     ---------------------------------
     you may set them manually:
        (1) Either by setting them programmatically in your application
-           (set their values in `runnerParams.rendererBackendOptions.openGlOptions`)
+           (set their values in `runner_params.renderer_backend_options.open_gl_options`)
        (2) Either by setting them in a `hello_imgui.ini` file in the current folder, or any of its parent folders.
           (this is useful when you want to set them for a specific app or set of apps, without modifying the app code)
           See hello_imgui/hello_imgui_example.ini for an example of such a file.
@@ -2629,7 +2694,7 @@ class OpenGlOptions:
     use_forward_compat: Optional[bool] = None
 
     # std::optional<int> AntiAliasingSamples =  std::nullopt;    /* original C++ signature */
-    # `AntiAliasingSamples`
+    # `anti_aliasing_samples`
     # If > 0, this value will be used to set the number of samples used for anti-aliasing.
     # This is used only when running with Glfw  + OpenGL (which is the default)
     # Notes:
@@ -2643,7 +2708,6 @@ class OpenGlOptions:
     #     - 8: optimal
     #     - 16: optimal if using imgui-node-editor and you want to render very small text when unzooming
     anti_aliasing_samples: Optional[int] = None
-    # OpenGlOptions(std::optional<std::string> GlslVersion = std::nullopt, std::optional<int> MajorVersion = std::nullopt, std::optional<int> MinorVersion = std::nullopt, std::optional<bool> UseCoreProfile = std::nullopt, std::optional<bool> UseForwardCompat = std::nullopt, std::optional<int> AntiAliasingSamples = std::nullopt);    /* original C++ signature */
     def __init__(
         self,
         glsl_version: Optional[str] = None,
@@ -2656,41 +2720,46 @@ class OpenGlOptions:
         """Auto-generated default constructor with named params"""
         pass
 
-# @@md
-
-# @@md#RendererBackendOptions
-
 # bool hasEdrSupport();    /* original C++ signature */
 def has_edr_support() -> bool:
     """`bool hasEdrSupport()`:
     Check whether extended dynamic range (EDR), i.e. the ability to reproduce
     intensities exceeding the standard dynamic range from 0.0-1.0, is supported.
 
-    To leverage EDR support, you need to set `floatBuffer=True` in `RendererBackendOptions`.
-    Only the macOS Metal backend currently supports this.
+    To leverage EDR support, you need to set `request_float_buffer=True` in `RendererBackendOptions`.
 
     This currently returns False on all backends except Metal, where it checks whether
     this is supported on the current displays.
+    On the other backends, a display's capabilities can only be queried once a window exists,
+    which is too late here: set `request_float_buffer=True` and read it back instead (see below).
     """
     pass
 
+# struct RendererBackendOptions    /* original C++ signature */
 class RendererBackendOptions:
     """RendererBackendOptions is a struct that contains options for the renderer backend
     (Metal, Vulkan, DirectX, OpenGL)
     """
 
     # bool requestFloatBuffer = false;    /* original C++ signature */
-    # `requestFloatBuffer`:
-    # Set to True to request a floating-point framebuffer.
-    # Only available on Metal, if your display supports it.
-    # Before setting this to True, first check `hasEdrSupport()`
+    # `request_float_buffer`:
+    # Set to True to request a floating-point framebuffer (required for HDR/EDR output).
+    # Only available on Metal, and on OpenGL3 + Glfw if your version of Glfw defines
+    # GLFW_FLOATBUFFER (it is ignored otherwise). Ignored by the other rendering backends.
+    # Before setting this to True, first check `has_edr_support()`
+    # Note: HelloImGui sets this back to False if the request could not be satisfied, so you
+    # can read it back once Run() has created the window, to know what you actually got.
+    # Note: on macOS, EDR output requires the Metal backend: even with a floating point
+    # framebuffer, OpenGL surfaces are composited clamped to standard range.
+    #
+    # This is an advanced and experimental option: HDR display support is still evolving in the
+    # operating systems, in Glfw and in Wayland, so its behavior may have to change in the future.
     request_float_buffer: bool = False
 
     # OpenGlOptions openGlOptions;    /* original C++ signature */
-    # `openGlOptions`:
+    # `open_gl_options`:
     # Advanced options for OpenGL. Use at your own risk.
     open_gl_options: OpenGlOptions
-    # RendererBackendOptions(bool requestFloatBuffer = false, OpenGlOptions openGlOptions = OpenGlOptions());    /* original C++ signature */
     def __init__(
         self,
         request_float_buffer: bool = False,
@@ -2698,21 +2767,18 @@ class RendererBackendOptions:
     ) -> None:
         """Auto-generated default constructor with named params
 
-
         Python bindings defaults:
             If openGlOptions is None, then its default value will be: OpenGlOptions()
         """
         pass
 
-# Note:
-# If using Metal, Vulkan or DirectX, you can find interesting pointers inside:
+# Metal, Vulkan and DirectX: the pointers to their objects are in the internal headers
 #     src/hello_imgui/internal/backend_impls/rendering_metal.h
 #     src/hello_imgui/internal/backend_impls/rendering_vulkan.h
 #     src/hello_imgui/internal/backend_impls/rendering_dx11.h
 #     src/hello_imgui/internal/backend_impls/rendering_dx12.h
 
-# @@md
-
+# struct OpenGlOptionsFilled_    /* original C++ signature */
 class OpenGlOptionsFilled_:
     """(Private structure, not part of the public API)
     OpenGlOptions after selecting the default platform-dependent values + after applying the user settings
@@ -2730,7 +2796,6 @@ class OpenGlOptionsFilled_:
     use_forward_compat: bool = True
     # int          AntiAliasingSamples = 8;    /* original C++ signature */
     anti_aliasing_samples: int = 8
-    # OpenGlOptionsFilled_(std::string GlslVersion = "150", int MajorVersion = 3, int MinorVersion = 3, bool UseCoreProfile = true, bool UseForwardCompat = true, int AntiAliasingSamples = 8);    /* original C++ signature */
     def __init__(
         self,
         glsl_version: str = "150",
@@ -2749,11 +2814,10 @@ class OpenGlOptionsFilled_:
 
 # --------------------------------------------------------------------------------------------------------------------
 
-# @@md#PlatformBackendType
-
 # You can select the platform backend type (SDL, GLFW) and the rendering backend type
 # via RunnerParams.platformBackendType and RunnerParams.renderingBackendType.
 
+# enum class PlatformBackendType    /* original C++ signature */
 class PlatformBackendType(enum.IntEnum):
     """Platform backend type (SDL, GLFW)
     They are listed in the order of preference when FirstAvailable is selected.
@@ -2769,6 +2833,7 @@ class PlatformBackendType(enum.IntEnum):
     # }
     null = enum.auto()  # (= 3)
 
+# enum class RendererBackendType    /* original C++ signature */
 class RendererBackendType(enum.IntEnum):
     """Rendering backend type (OpenGL3, Metal, Vulkan, DirectX11, DirectX12)
     They are listed in the order of preference when FirstAvailable is selected.
@@ -2790,8 +2855,6 @@ class RendererBackendType(enum.IntEnum):
     # }
     null = enum.auto()  # (= 6)
 
-# @@md
-
 # std::string PlatformBackendTypeToString(PlatformBackendType platformBackendType);    /* original C++ signature */
 def platform_backend_type_to_string(platform_backend_type: PlatformBackendType) -> str:
     pass
@@ -2802,8 +2865,7 @@ def renderer_backend_type_to_string(renderer_backend_type: RendererBackendType) 
 
 # --------------------------------------------------------------------------------------------------------------------
 
-# @@md#IniFolderType
-
+# enum class IniFolderType    /* original C++ signature */
 class IniFolderType(enum.IntEnum):
     """IniFolderType is an enum which describes where is the base path to store
     the ini file for the application settings.
@@ -2866,12 +2928,9 @@ def ini_folder_location(ini_folder_type: IniFolderType) -> str:
     """Returns the path corresponding to the given IniFolderType"""
     pass
 
-# @@md
-
 # --------------------------------------------------------------------------------------------------------------------
 
-# @@md#FpsIdling
-
+# enum class FpsIdlingMode    /* original C++ signature */
 class FpsIdlingMode(enum.IntEnum):
     """FpsIdlingMode is an enum that describes the different modes of idling
     when rendering the GUI.
@@ -2903,6 +2962,7 @@ class FpsIdlingMode(enum.IntEnum):
     # }
     auto = enum.auto()  # (= 2)
 
+# struct FpsIdling    /* original C++ signature */
 class FpsIdling:
     """FpsIdling is a struct that contains parameters controlling the application's
     frame pacing, idling behavior, and performance.
@@ -2915,26 +2975,30 @@ class FpsIdling:
     """
 
     # float fpsIdle = 9.f;    /* original C++ signature */
-    # `fpsIdle`: _float, default = 9_.
+    # `fps_idle`: _float, default = 9_.
     #
     # When the application is idling (no user interaction detected), its FPS
     # will be reduced to this value in order to save CPU and GPU resources.
     #
-    # For animated or real-time widgets (e.g., live video), you may need a
-    # higher idle refresh rate, or even disable idling entirely.
+    # Content that changes on its own (an animation, a live image, a plot of
+    # varying data) keeps the full speed while it changes: call
+    # HelloImGui::SetItemIsLive() after its widget, or HelloImGui::RequestRefresh().
+    #
+    # In a browser, frames come at the display's rate: the idle frame rate is the
+    # nearest one it allows (on a 60 Hz display: 30, 20, 15...).
     #
     # Set fpsIdle = 0. for maximum refresh speed during idling.
     fps_idle: float = 9.0
 
     # float timeActiveAfterLastEvent = 3.f;    /* original C++ signature */
-    # `timeActiveAfterLastEvent`: _float, default = 3._.
+    # `time_active_after_last_event`: _float, default = 3.f_.
     #
     # The duration (in seconds) after the last user event before the
     # application switches to idling mode.
     time_active_after_last_event: float = 3.0
 
     # bool enableIdling = true;    /* original C++ signature */
-    # `enableIdling`: _bool, default = true_.
+    # `enable_idling`: _bool, default = true_.
     #
     # Enables or disables idling. When disabled, the application renders at
     # full speed regardless of user activity.
@@ -2943,21 +3007,21 @@ class FpsIdling:
     enable_idling: bool = True
 
     # bool isIdling = false;    /* original C++ signature */
-    # `isIdling`: _bool (updated dynamically)_.
+    # `is_idling`: _bool (updated dynamically)_.
     #
     # This boolean is updated internally at runtime, and becomes True when
     # the application is considered idle.
     is_idling: bool = False
 
     # bool rememberEnableIdling = false;    /* original C++ signature */
-    # `rememberEnableIdling`: _bool, default = False.
+    # `remember_enable_idling`: _bool, default = False.
     #
     # If True, the value of enableIdling will be restored from previous
     # saved settings on startup.
     remember_enable_idling: bool = False
 
     # FpsIdlingMode fpsIdlingMode = FpsIdlingMode::Auto;    /* original C++ signature */
-    # `fpsIdlingMode`: _FpsIdlingMode, default = FpsIdlingMode::Auto_.
+    # `fps_idling_mode`: _FpsIdlingMode, default = FpsIdlingMode::Auto_.
     #
     # Controls how idling is implemented internally:
     #   - Sleep: sleep while idling (minimizes CPU usage)
@@ -2966,21 +3030,21 @@ class FpsIdling:
     fps_idling_mode: FpsIdlingMode = FpsIdlingMode.auto
 
     # bool vsyncToMonitor = true;    /* original C++ signature */
-    # `vsyncToMonitor`: _bool, default = true_.
+    # `vsync_to_monitor`: _bool, default = true_.
     #
     # If True, rendering is synchronized with the monitor refresh rate (commonly
     # known as *VSync*). This limits the frame rate to the display frequency
     # (e.g., 60 Hz, 120 Hz) and prevents unnecessary CPU/GPU load.
-    # *Only implemented with OpenGL*
+    # *Only implemented with OpenGL and Vulkan*
     #
-    # If False, rendering runs as fast as possible, or is limited by `fpsMax`.
+    # If False, rendering runs as fast as possible, or is limited by `fps_max`.
     # This is useful for benchmarking, offscreen rendering, or Jupyter/async workflows.
     #
     # Internally, this maps to the backend swap interval (e.g. glfwSwapInterval).
     vsync_to_monitor: bool = True
 
     # float fpsMax = 0.f;    /* original C++ signature */
-    # `fpsMax`: _float, default = 0._ (unlimited).
+    # `fps_max`: _float, default = 0.f_ (unlimited).
     #
     # Sets an explicit upper limit on the frame rate when not idling.
     #
@@ -2996,7 +3060,6 @@ class FpsIdling:
     # When both vsyncToMonitor and fpsMax are enabled:
     #   - The lower (stricter) limit dominates.
     fps_max: float = 0.0
-    # FpsIdling(float fpsIdle = 9.f, float timeActiveAfterLastEvent = 3.f, bool enableIdling = true, bool isIdling = false, bool rememberEnableIdling = false, FpsIdlingMode fpsIdlingMode = FpsIdlingMode::Auto, bool vsyncToMonitor = true, float fpsMax = 0.f);    /* original C++ signature */
     def __init__(
         self,
         fps_idle: float = 9.0,
@@ -3011,12 +3074,9 @@ class FpsIdling:
         """Auto-generated default constructor with named params"""
         pass
 
-# @@md
-
 # --------------------------------------------------------------------------------------------------------------------
 
-# @@md#RunnerParams
-
+# struct RunnerParams    /* original C++ signature */
 class RunnerParams:
     """RunnerParams contains the settings and callbacks needed to run an application."""
 
@@ -3028,30 +3088,30 @@ class RunnerParams:
     callbacks: RunnerCallbacks
 
     # AppWindowParams appWindowParams;    /* original C++ signature */
-    # `appWindowParams`: _see app_window_params.h_
+    # `app_window_params`: _see app_window_params.h_
     # application Window Params (position, size, title)
     app_window_params: AppWindowParams
 
     # ImGuiWindowParams imGuiWindowParams;    /* original C++ signature */
-    # `imGuiWindowParams`: _see imgui_window_params.h_
+    # `imgui_window_params`: _see imgui_window_params.h_
     # imgui window params (use docking, showMenuBar, ProvideFullScreenWindow, etc.)
     imgui_window_params: ImGuiWindowParams
 
     # --------------- Docking -------------------
 
     # DockingParams dockingParams;    /* original C++ signature */
-    # `dockingParams`: _see docking_params.h_
+    # `docking_params`: _see docking_params.h_
     # dockable windows content and layout
     docking_params: DockingParams
 
     # std::vector<DockingParams> alternativeDockingLayouts;    /* original C++ signature */
-    # `alternativeDockingLayouts`: _vector<DockingParams>, default=empty_
+    # `alternative_docking_layouts`: _vector<DockingParams>, default=empty_
     # List of possible additional layout for the applications. Only used in advanced
     # cases when several layouts are available.
     alternative_docking_layouts: List[DockingParams]
 
     # bool rememberSelectedAlternativeLayout = true;    /* original C++ signature */
-    # `rememberSelectedAlternativeLayout`: _bool, default=true_
+    # `remember_selected_alternative_layout`: _bool, default=true_
     # Shall the application remember the last selected layout. Only used in advanced
     # cases when several layouts are available.
     remember_selected_alternative_layout: bool = True
@@ -3059,34 +3119,34 @@ class RunnerParams:
     # --------------- Backends -------------------
 
     # BackendPointers backendPointers;    /* original C++ signature */
-    # `backendPointers`: _see backend_pointers.h_
+    # `backend_pointers`: _see backend_pointers.h_
     # A struct that contains optional pointers to the backend implementations.
     # These pointers will be filled when the application starts
     backend_pointers: BackendPointers
 
     # RendererBackendOptions rendererBackendOptions;    /* original C++ signature */
-    # `rendererBackendOptions`: _see renderer_backend_options.h_
+    # `renderer_backend_options`: _see renderer_backend_options.h_
     # Options for the renderer backend
     renderer_backend_options: RendererBackendOptions
 
     # PlatformBackendType platformBackendType = PlatformBackendType::FirstAvailable;    /* original C++ signature */
-    # `platformBackendType`: _enum PlatformBackendType, default=PlatformBackendType::FirstAvailable_
-    # Select the wanted platform backend type between `Sdl`, `Glfw`.
-    # if `FirstAvailable`, Glfw will be preferred over Sdl when both are available.
+    # `platform_backend_type`: _enum PlatformBackendType, default=PlatformBackendType::FirstAvailable_
+    # Select the wanted platform backend type between `sdl`, `glfw`.
+    # if `first_available`, Glfw will be preferred over Sdl when both are available.
     # Only useful when multiple backend are compiled and available.
     platform_backend_type: PlatformBackendType = PlatformBackendType.first_available
 
     # RendererBackendType rendererBackendType = RendererBackendType::FirstAvailable;    /* original C++ signature */
     # `renderingBackendType`: _enum RenderingBackendType, default=RenderingBackendType::FirstAvailable_
-    # Select the wanted rendering backend type between `OpenGL3`, `Metal`, `Vulkan`, `DirectX11`, `DirectX12`.
-    # if `FirstAvailable`, it will be selected in the order of preference mentioned above.
+    # Select the wanted rendering backend type between `open_gl3`, `metal`, `vulkan`, `direct_x11`, `direct_x12`.
+    # if `first_available`, it will be selected in the order of preference mentioned above.
     # Only useful when multiple rendering backend are compiled and available.
     renderer_backend_type: RendererBackendType = RendererBackendType.first_available
 
     # --------------- Settings -------------------
 
     # IniFolderType iniFolderType = IniFolderType::CurrentFolder;    /* original C++ signature */
-    # `iniFolderType`: _IniFolderType, default = IniFolderType::CurrentFolder_
+    # `ini_folder_type`: _IniFolderType, default = IniFolderType::CurrentFolder_
     # Sets the folder where imgui will save its params.
     # (possible values are:
     #     CurrentFolder, AppUserConfigFolder, DocumentsFolder,
@@ -3096,7 +3156,7 @@ class RunnerParams:
     #     ~/.config under Linux,
     #     ~/Library/Application Support under macOS
     ini_folder_type: IniFolderType = IniFolderType.current_folder
-    # `iniFilename`: _string, default = ""_
+    # `ini_filename`: _string, default = ""_
     # Sets the ini filename under which imgui will save its params.
     # Its path is relative to the path given by iniFolderType, and can include
     # a subfolder (which will be created if needed).
@@ -3106,22 +3166,22 @@ class RunnerParams:
     # std::string iniFilename = "";    /* original C++ signature */
     ini_filename: str = ""  # relative to iniFolderType
     # bool iniFilename_useAppWindowTitle = true;    /* original C++ signature */
-    # `iniFilename_useAppWindowTitle`: _bool, default = true_.
+    # `ini_filename_use_app_window_title`: _bool, default = true_.
     # Shall the iniFilename be derived from appWindowParams.windowTitle (if not empty)
     ini_filename_use_app_window_title: bool = True
     # bool iniDisable = false;    /* original C++ signature */
-    # `iniDisable`: _bool, default = false_.
+    # `ini_disable`: _bool, default = false_.
     # If True, do not save or load any settings to or from an ini file.
     ini_disable: bool = False
     # bool iniClearPreviousSettings = false;    /* original C++ signature */
-    # `iniClearPreviousSettings`: _bool, default = false_.
+    # `ini_clear_previous_settings`: _bool, default = false_.
     # If True, delete any previous settings ini file at application startup.
     ini_clear_previous_settings: bool = False
 
     # --------------- Exit -------------------
 
     # bool appShallExit = false;    /* original C++ signature */
-    # * `appShallExit`: _bool, default=false_.
+    # * `app_shall_exit`: _bool, default=false_.
     # During execution, set this to True to exit the app.
     # _Note: 'appShallExit' has no effect on Mobile Devices (iOS, Android)
     # and under emscripten, since these apps shall not exit._
@@ -3130,7 +3190,7 @@ class RunnerParams:
     # --------------- Idling -------------------
 
     # FpsIdling fpsIdling;    /* original C++ signature */
-    # `fpsIdling`: _FpsIdling_. Idling parameters
+    # `fps_idling`: _FpsIdling_. Idling parameters
     # (set fpsIdling.enableIdling to False to disable Idling)
     fps_idling: FpsIdling
 
@@ -3143,7 +3203,7 @@ class RunnerParams:
     # --------------- Misc -------------------
 
     # bool useImGuiTestEngine = false;    /* original C++ signature */
-    # `useImGuiTestEngine`: _bool, default=false_.
+    # `use_imgui_test_engine`: _bool, default=false_.
     # Set this to True if you intend to use Dear ImGui Test & Automation Engine
     #     ( https://github.com/ocornut/imgui_test_engine )
     # HelloImGui must be compiled with the option -DHELLOIMGUI_WITH_TEST_ENGINE=ON
@@ -3161,7 +3221,26 @@ class RunnerParams:
     # (only used on emscripten: 0 stands for "let the app or the browser decide")
     emscripten_fps: int = 0
 
-    # RunnerParams(RunnerCallbacks callbacks = RunnerCallbacks(), AppWindowParams appWindowParams = AppWindowParams(), ImGuiWindowParams imGuiWindowParams = ImGuiWindowParams(), DockingParams dockingParams = DockingParams(), std::vector<DockingParams> alternativeDockingLayouts = std::vector<DockingParams>(), bool rememberSelectedAlternativeLayout = true, BackendPointers backendPointers = BackendPointers(), RendererBackendOptions rendererBackendOptions = RendererBackendOptions(), PlatformBackendType platformBackendType = PlatformBackendType::FirstAvailable, RendererBackendType rendererBackendType = RendererBackendType::FirstAvailable, IniFolderType iniFolderType = IniFolderType::CurrentFolder, std::string iniFilename = "", bool iniFilename_useAppWindowTitle = true, bool iniDisable = false, bool iniClearPreviousSettings = false, bool appShallExit = false, FpsIdling fpsIdling = FpsIdling(), DpiAwareParams dpiAwareParams = DpiAwareParams(), bool useImGuiTestEngine = false, int emscripten_fps = 0);    /* original C++ signature */
+    # ImGuiTouchConfig touchConfig;    /* original C++ signature */
+    # `touch_config`: _ImGuiTouchConfig (from imgui_touch)_.
+    # The touch layer, as on a phone: the swipe (a finger drags the content, with inertia and a bounce), the long
+    # press as a right click, thin scroll bars, the pinch (the font scales). See ImGuiTouchConfig in imgui_touch.h.
+    # To try the swipe with a mouse, set its scroll mode to Always (C++: `ImGuiTouchScrollMode_Always`,
+    # Python: `imgui_touch.ScrollMode_.always`).
+    # Applied when it changes (a change through ImGuiTouch::GetConfig() then stays).
+    touch_config: ImGuiTouchConfig
+
+    # bool wheelSession = true;    /* original C++ signature */
+    # `wheel_session`: _bool, default = true_.
+    # The mouse wheel stays with the window it scrolls, as in a browser: a page scrolled with the wheel keeps
+    # scrolling when a plot or an image passes under the mouse, and the plot does not zoom; a wheel that starts on
+    # the plot zooms it. The page lets go of the wheel when the mouse moves, or 0.7 s after its last wheel event.
+    # A widget that reads io.MouseWheel itself claims the wheel while hovered, as ImPlot and ImmVision do:
+    #     if (ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY)) zoom *= powf(1.1, ImGui::GetIO().MouseWheel);
+    # Without the claim, in a page that scrolls, the widget never sees the wheel.
+    # False: Dear ImGui's own behavior (a plot that arrives under the mouse takes the wheel).
+    wheel_session: bool = True
+
     def __init__(
         self,
         callbacks: Optional[RunnerCallbacks] = None,
@@ -3184,9 +3263,10 @@ class RunnerParams:
         dpi_aware_params: Optional[DpiAwareParams] = None,
         use_imgui_test_engine: bool = False,
         emscripten_fps: int = 0,
+        touch_config: Optional[ImGuiTouchConfig] = None,
+        wheel_session: bool = True,
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -3199,12 +3279,9 @@ class RunnerParams:
                 * rendererBackendOptions: RendererBackendOptions()
                 * fpsIdling: FpsIdling()
                 * dpiAwareParams: DpiAwareParams()
+                * touchConfig: ImGuiTouchConfig()
         """
         pass
-
-# @@md
-
-# @@md#IniIniSettingsLocation
 
 # std::optional<std::string> IniSettingsLocation(const RunnerParams& runnerParams);    /* original C++ signature */
 def ini_settings_location(runner_params: RunnerParams) -> Optional[str]:
@@ -3221,12 +3298,9 @@ def delete_ini_settings(runner_params: RunnerParams) -> None:
     """DeleteIniSettings deletes the ini file for the application settings."""
     pass
 
-# @@md
-
 # --------------------------------------------------------------------------------------------------------------------
 
-# @@md#SimpleRunnerParams
-
+# struct SimpleRunnerParams    /* original C++ signature */
 class SimpleRunnerParams:
     """SimpleRunnerParams is a struct that contains simpler params adapted for simple use cases.
     For example, this is sufficient to run an application:
@@ -3247,58 +3321,58 @@ class SimpleRunnerParams:
     """
 
     # VoidFunction guiFunction = EmptyVoidFunction();    /* original C++ signature */
-    # `guiFunction`: _VoidFunction_.
+    # `gui_function`: _VoidFunction_.
     #  Function that renders the Gui.
-    gui_function: VoidFunction = EmptyVoidFunction()
+    gui_function: VoidFunction = empty_void_function()
     # std::string windowTitle = "";    /* original C++ signature */
-    # `windowTitle`: _string, default=""_.
+    # `window_title`: _string, default=""_.
     #  Title of the application window
     window_title: str = ""
 
     # bool windowSizeAuto = false;    /* original C++ signature */
-    # `windowSizeAuto`: _bool, default=false_.
+    # `window_size_auto`: _bool, default=false_.
     #  If True, the size of the window will be computed from its widgets.
     window_size_auto: bool = False
 
     # bool windowRestorePreviousGeometry = false;    /* original C++ signature */
-    # `windowRestorePreviousGeometry`: _bool, default=true_.
+    # `window_restore_previous_geometry`: _bool, default=true_.
     #  If True, restore the size and position of the window between runs.
     window_restore_previous_geometry: bool = False
 
     # ScreenSize windowSize = DefaultWindowSize;    /* original C++ signature */
-    # `windowSize`: _ScreenSize, default={800, 600}_.
+    # `window_size`: _ScreenSize, default={800, 600}_.
     #  Size of the window
     # The size will be handled as if it was specified for a 96PPI screen
     # (i.e. a given size will correspond to the same physical size on different screens, whatever their DPI)
     window_size: ScreenSize = DefaultWindowSize
 
     # float fpsIdle = 9.f;    /* original C++ signature */
-    # `fpsIdle`: _float, default=9_.
+    # `fps_idle`: _float, default=9_.
     #  FPS of the application when idle (set to 0 for full speed).
     fps_idle: float = 9.0
 
     # bool  enableIdling = true;    /* original C++ signature */
-    # `enableIdling`: _bool, default=true_.
+    # `enable_idling`: _bool, default=true_.
     #  Disable idling at startup by setting this to False
     #  When running, use:
     #      HelloImGui::GetRunnerParams()->fpsIdling.enableIdling = False;
     enable_idling: bool = True
 
     # bool topMost = false;    /* original C++ signature */
-    # `topMost`: _bool, default=false_.
+    # `top_most`: _bool, default=false_.
     #  If True, the window will stay on top of other windows (desktop platforms only).
     #  Useful especially when running from notebooks to keep the app visible above the browser.
     top_most: bool = False
 
     # bool iniDisable = false;    /* original C++ signature */
-    # `iniDisable`: _bool, default=false_.
+    # `ini_disable`: _bool, default=false_.
     #  If True, do not save or load any settings to or from an ini file.
     ini_disable: bool = False
 
     # RunnerParams ToRunnerParams() const;    /* original C++ signature */
     def to_runner_params(self) -> RunnerParams:
         pass
-    # SimpleRunnerParams(VoidFunction guiFunction = EmptyVoidFunction(), std::string windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, ScreenSize windowSize = DefaultWindowSize, float fpsIdle = 9.f, bool enableIdling = true, bool topMost = false, bool iniDisable = false);    /* original C++ signature */
+
     def __init__(
         self,
         gui_function: Optional[VoidFunction] = None,
@@ -3313,15 +3387,12 @@ class SimpleRunnerParams:
     ) -> None:
         """Auto-generated default constructor with named params
 
-
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
                 * guiFunction: EmptyVoidFunction()
                 * windowSize: DefaultWindowSize
         """
         pass
-
-# @@md
 
 # void BeginGroupColumn();     /* original C++ signature */
 def begin_group_column() -> None:
@@ -3332,8 +3403,6 @@ def begin_group_column() -> None:
 def end_group_column() -> None:
     """calls ImGui::EndGroup() + ImGui::SameLine()"""
     pass
-
-# @@md#WidgetWithResizeHandle
 
 # ImVec2 WidgetWithResizeHandle(    /* original C++ signature */
 #         const char* id,
@@ -3366,16 +3435,13 @@ def widget_with_resize_handle(
     """
     pass
 
-# @@md
-
 # --------------------------------------------------------------------------------------------
 
-# @@md#InputTextResizable
-
+# struct InputTextData    /* original C++ signature */
 class InputTextData:
-    """`InputTextResizable`: displays a resizable text input widget
+    """`input_text_resizable`: displays a resizable text input widget
 
-    The `InputTextResizable` widget allows you to create a text input field that can be resized by the user.
+    The `input_text_resizable` widget allows you to create a text input field that can be resized by the user.
     It supports both single-line and multi-line text input.
     Note: the size of the widget is expressed in em units.
     **Usage example:**
@@ -3416,7 +3482,7 @@ class InputTextData:
     # The size of the input field in em units
     size_em: ImVec2 = ImVec2(0, 0)
 
-    # InputTextData(const std::string& text = "", bool multiline = false, ImVec2 size_em = ImVec2(0, 0)) : Text(text), Multiline(multiline), SizeEm(size_em) {}    /* original C++ signature */
+    # InputTextData(const std::string& text = "", bool multiline = false, ImVec2 size_em = ImVec2(0, 0)) : Text(text), Multiline(multiline), SizeEm(size_em);    /* original C++ signature */
     def __init__(
         self,
         text: str = "",
@@ -3449,16 +3515,11 @@ def input_text_data_to_string(data: InputTextData) -> str:
 def input_text_data_from_string(str: str) -> InputTextData:
     pass
 
-# @@md
-
 # ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #                       hello_imgui.h continued                                                                //
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 # =========================== HelloImGui::Run ==================================
-# *
-# @@md#HelloImGui::Run
-#
 # __HelloImGui::Run()__ will run an application with a single call.
 #
 # Three signatures are provided:
@@ -3476,9 +3537,6 @@ def input_text_data_from_string(str: str) -> InputTextData:
 # the elements in the `RunnerParams` struct, or in the simpler  `SimpleRunnerParams`.
 #
 # __HelloImGui::GetRunnerParams()__  will return the runnerParams of the current application.
-#
-# @@md
-#
 
 # void Run(RunnerParams &runnerParams);    /* original C++ signature */
 @overload
@@ -3517,36 +3575,99 @@ def run(
 ) -> None:
     """Runs an application, by providing the Gui function, the window title, etc.
 
-
     Python bindings defaults:
         If windowSize is None, then its default value will be: DefaultWindowSize
     """
     pass
 
 # =========================== HelloImGui::ManualRender ==================================
-# @@md#HelloImGui::ManualRender
-
-# @@md
 
 # ============================== Utility functions ===============================
 
-# @@md#UtilityFunctions
-
 # RunnerParams* GetRunnerParams();    /* original C++ signature */
 def get_runner_params() -> RunnerParams:
-    """`GetRunnerParams()`:  a convenience function that will return the runnerParams
+    """`get_runner_params()`:  a convenience function that will return the runnerParams
     of the current application
     """
     pass
 
 # bool IsUsingHelloImGui();    /* original C++ signature */
 def is_using_hello_imgui() -> bool:
-    """`IsUsingHelloImGui()`: returns True if the application is using HelloImGui"""
+    """`is_using_hello_imgui()`: returns True if the application is using HelloImGui"""
+    pass
+
+# bool InitGlLoader();    /* original C++ signature */
+def init_gl_loader() -> bool:
+    """`init_gl_loader()`: initializes HelloImGui's OpenGL function loader (GLAD).
+    Required ONLY when using HelloImGui's image / texture helpers
+    (`image_and_size_from_asset`, `create_texture_gpu_from_rgba_data`, anything that
+    uploads to a `TextureGpuOpenGl`) OUTSIDE a `hello_imgui.run()` context.
+    Inside `run()`, the loader is initialized automatically.
+
+    Typical use case: hosting `imgui_md` in a pure GLFW + PyOpenGL Python
+    backend, or in a vanilla Dear ImGui glfw+opengl3 C++ app.
+
+    Preconditions:
+     - A GL context must be current (created by your own GLFW/SDL2/etc).
+     - HelloImGui must be compiled with HELLOIMGUI_USE_GLFW3 or HELLOIMGUI_USE_SDL2.
+
+    Returns True on success, False if no supported platform backend was
+    compiled in. Idempotent: safe to call repeatedly.
+
+    Note: only the OpenGL3 standalone path is supported. Metal, Vulkan and
+    DirectX11/12 require device handles that HelloImGui's runner would
+    normally create — they are not usable outside `run()`.
+    """
+    pass
+
+# bool SetTapOpensUrl(ImVec2 rectMin, ImVec2 rectMax, const std::string& url);    /* original C++ signature */
+def set_tap_opens_url(rect_min: ImVec2Like, rect_max: ImVec2Like, url: str) -> bool:
+    """`set_tap_opens_url(rect_min, rect_max, url)`: in the browser, a tap or a click on this rectangle (screen coordinates)
+    opens the url in a new tab, whatever the browser and the pointer. Call it each frame while the button or the link
+    is shown (several rectangles per frame: the links of a text). Returns True when the page takes the link: the
+    caller then does nothing on the click. False outside the browser: the caller opens the url itself on the click.
+    (imgui_touch's ImGuiTouch::SetRectOpensUrl: the page opens the tab from inside the tap's own handler, the only place
+    every browser allows one; ImGui sees the click two frames later, too late for WebKit.)
+    """
+    pass
+
+# void SetItemTakesTouchDrags(bool longPressIsRightClick = true);    /* original C++ signature */
+def set_item_takes_touch_drags(long_press_is_right_click: bool = True) -> None:
+    """`set_item_takes_touch_drags(long_press_is_right_click = True)`: call it right after a widget that is dragged (a plot, a node
+    editor, a canvas). On a touch screen, a press on it goes to the widget at once, without the hold, even in a window
+    that scrolls: its drags move the widget's content, in any direction (a swipe that starts on it does not scroll the
+    window). A finger still on it for half a second, then lifted, is a right click (its context menu), unless
+    longPressIsRightClick is False (a piano key, a fire button: a finger held still then lifted is no right click).
+    """
+    pass
+
+# void SetItemIsLive(bool live = true);    /* original C++ signature */
+def set_item_is_live(live: bool = True) -> None:
+    """`set_item_is_live(live = True)`: call it right after a widget whose content changes on its own (an animation, a live
+    image, a plot of varying data), at each frame: while it is live and visible, the app does not idle (see
+    RunnerParams.fpsIdling).
+    """
+    pass
+
+# void RequestRefresh();    /* original C++ signature */
+def request_refresh() -> None:
+    """`request_refresh()`: the next frame comes at full speed, even without user input: the app does not idle. Callable
+    from any thread: call it when new data arrives (a camera, a socket), or at each frame while something that is no
+    widget moves (a background, a drawing).
+    """
+    pass
+
+# bool PrefersReducedMotion();    /* original C++ signature */
+def prefers_reduced_motion() -> bool:
+    """`prefers_reduced_motion()`: True when the system asks for less motion: "Reduce motion" on macOS and iOS, "Show
+    animations in Windows" turned off, a browser's prefers-reduced-motion. An application can then skip its animations
+    (a scroll, a transition). False where the system has no such setting (Linux, Android).
+    """
     pass
 
 # float FrameRate(float durationForMean = 0.5f);    /* original C++ signature */
 def frame_rate(duration_for_mean: float = 0.5) -> float:
-    """`FrameRate(durationForMean = 0.5)`: Returns the current FrameRate.
+    """`frame_rate(duration_for_mean = 0.5)`: Returns the current FrameRate.
     May differ from ImGui::GetIO().FrameRate, since one can choose the duration
     for the calculation of the mean value of the fps
     Returns the current FrameRate. May differ from ImGui::GetIO().FrameRate,
@@ -3565,7 +3686,7 @@ def get_imgui_test_engine() -> ImGuiTestEngine:
 
 # std::string GetBackendDescription();    /* original C++ signature */
 def get_backend_description() -> str:
-    """`GetBackendDescription()`: returns a string with the backend info
+    """`get_backend_description()`: returns a string with the backend info
     Could be for example:
         "Glfw - OpenGL3"
         "Glfw - Metal"
@@ -3582,16 +3703,12 @@ def change_window_size(window_size: ScreenSize) -> None:
 
 # void UseWindowFullMonitorWorkArea();    /* original C++ signature */
 def use_window_full_monitor_work_area() -> None:
-    """`UseWindowFullMonitorWorkArea()`: sets the window size to the monitor work area
+    """`use_window_full_monitor_work_area()`: sets the window size to the monitor work area
     (useful if you want to change the window size during execution)
     """
     pass
 
-# @@md
-
 # ============================== Layout Utils =============================
-
-# @@md#HelloImGui::Layouts
 
 # In advanced cases when several layouts are available, you can switch between layouts.
 # See demo inside
@@ -3599,7 +3716,7 @@ def use_window_full_monitor_work_area() -> None:
 
 # void           SwitchLayout(const std::string& layoutName);    /* original C++ signature */
 def switch_layout(layout_name: str) -> None:
-    """`SwitchLayout(layoutName)`
+    """`switch_layout(layout_name)`
     Changes the application current layout. Only used in advanced cases
     when several layouts are available, i.e. if you filled
         runnerParams.alternativeDockingLayouts.
@@ -3608,14 +3725,14 @@ def switch_layout(layout_name: str) -> None:
 
 # std::string    CurrentLayoutName();    /* original C++ signature */
 def current_layout_name() -> str:
-    """`CurrentLayoutName()`: returns the name of the current layout"""
+    """`current_layout_name()`: returns the name of the current layout"""
     pass
 
 # void AddDockableWindow(const DockableWindow& dockableWindow, bool forceDockspace = false);    /* original C++ signature */
 def add_dockable_window(
     dockable_window: DockableWindow, force_dockspace: bool = False
 ) -> None:
-    """`AddDockableWindow()`: will add a dockable window to the current layout.
+    """`add_dockable_window()`: will add a dockable window to the current layout.
     Will dock the window to the dockspace it belongs to if forceDockspace is True,
     otherwise will dock it to the last space it was docked to (using saved settings)
     """
@@ -3623,16 +3740,12 @@ def add_dockable_window(
 
 # void RemoveDockableWindow(const std::string& dockableWindowName);    /* original C++ signature */
 def remove_dockable_window(dockable_window_name: str) -> None:
-    """`RemoveDockableWindow()`: will remove a dockable window from the current layout.
+    """`remove_dockable_window()`: will remove a dockable window from the current layout.
     (dockableWindowName is the label of the window, as provided in the DockableWindow struct)
     """
     pass
 
-# @@md
-
 # ============================== User prefs Utils =============================
-
-# @@md#HelloImGui::UserPref
 
 # You may store additional user settings in the application settings.
 # This is provided as a convenience only, and it is not intended to store large
@@ -3642,6 +3755,8 @@ def remove_dockable_window(dockable_window_name: str) -> None:
 def save_user_pref(user_pref_name: str, user_pref_content: str) -> None:
     """`SaveUserPref(string userPrefName, string userPrefContent)`:
     Shall be called in the callback runnerParams.callbacks.BeforeExit
+    On the web, the user prefs live in memory, like the ini file: a reload loses them. For a value that the user
+    should find again at the next visit, use SaveLastingPref (below).
     """
     pass
 
@@ -3652,24 +3767,38 @@ def load_user_pref(user_pref_name: str) -> str:
     """
     pass
 
-# @@md
+# Lasting prefs: small values that survive a reset of the settings (iniClearPreviousSettings, DeleteIniSettings).
+# They are stored apart from the ini file:
+#   - on the desktop, in "<ini name>_lasting.ini", next to the ini file (e.g. "My_App_lasting.ini");
+#   - on the web, in the browser's localStorage, with the key "<ini name>/<prefName>"
+#     (the ini file lives in memory there, and a reload loses it).
+# Nothing is stored when iniDisable is set.
+# Use them for choices that the user sees and can change back (a language, a zoom), never for the layout.
+
+# void        SaveLastingPref(const std::string& prefName, const std::string& prefContent);    /* original C++ signature */
+def save_lasting_pref(pref_name: str, pref_content: str) -> None:
+    """`SaveLastingPref(string prefName, string prefContent)`:
+    Call it when the value changes: on the web, BeforeExit does not run when a tab closes.
+    """
+    pass
+
+# std::string LoadLastingPref(const std::string& prefName);    /* original C++ signature */
+def load_lasting_pref(pref_name: str) -> str:
+    """`string LoadLastingPref(string prefName)`:
+    Returns "" if the pref was never saved. Call it in PostInit, or later: after its first read, it is cheap
+    enough to call at each frame (so that several views of an app can share a pref).
+    """
+    pass
 
 # ============================== Menus defaults =============================
 
-# *
-# @@md#MenuIntro
-#
 # Hello ImGui provides a default menu and status bar, which you can customize by using the params:
-#        `RunnerParams.imGuiWindowParams.` `showMenuBar` / `showMenu_App` / `showMenu_View`
+#        `RunnerParams.imgui_window_params.` `show_menu_bar` / `show_menu_app` / `show_menu_view`
 #
 # If you want to fully customize the menu:
-# * set `showMenuBar` to True, then set `showMenu_App` and `showMenu_View` params to False
-# * implement the callback `RunnerParams.callbacks.ShowMenus`:
-#  it can optionally call `ShowViewMenu` and `ShowAppMenu` (see below).
-#
-# @@md
-#
-# @@md#MenuFunctions
+# * set `show_menu_bar` to True, then set `show_menu_app` and `show_menu_view` params to False
+# * implement the callback `RunnerParams.callbacks.show_menus`:
+#  it can optionally call `show_view_menu` and `show_app_menu` (see below).
 
 # void ShowViewMenu(RunnerParams & runnerParams);    /* original C++ signature */
 def show_view_menu(runner_params: RunnerParams) -> None:
@@ -3684,8 +3813,6 @@ def show_app_menu(runner_params: RunnerParams) -> None:
     shows the default App menu (including the Quit item)
     """
     pass
-
-# @@md
 
 # <submodule imgui_default_settings>
 class imgui_default_settings:  # Proxy class that introduces typings for the *submodule* imgui_default_settings
@@ -3714,8 +3841,8 @@ class manual_render:  # Proxy class that introduces typings for the *submodule* 
     """ namespace ManualRender"""
     # HelloImGui::ManualRender is a namespace that groups functions, allowing fine-grained control over the rendering process:
     # - It is customizable like HelloImGui::Run: initialize it with `RunnerParams` or `SimpleRunnerParams`
-    # - `ManualRender::Render()` will render the application for one frame:
-    # - Ensure that `ManualRender::Render()` is triggered regularly (e.g., through a loop or other mechanism)
+    # - `manual_render.render()` will render the application for one frame:
+    # - Ensure that `manual_render.render()` is triggered regularly (e.g., through a loop or other mechanism)
     #   to maintain responsiveness. This method must be called on the main thread.
     #
     # A typical use case is:
@@ -3742,14 +3869,14 @@ class manual_render:  # Proxy class that introduces typings for the *submodule* 
     #        ```
     #
     # **Notes:**
-    #  1. Depending on the configuration (`runnerParams.fpsIdling.fpsIdlingMode`), `HelloImGui` may enter
+    #  1. Depending on the configuration (`runner_params.fps_idling.fps_idling_mode`), `HelloImGui` may enter
     #     an idle state to reduce CPU usage, if no events are received (e.g., no input or interaction).
-    #     In this case, `Render()` will either sleep or return immediately.
+    #     In this case, `render()` will either sleep or return immediately.
     #     By default,
-    #       - On Emscripten, `ManualRender::Render()` will return immediately to avoid blocking the main thread.
+    #       - On Emscripten, `manual_render.render()` will return immediately to avoid blocking the main thread.
     #       - On other platforms, it will sleep
     #  2. If initialized with `RunnerParams`, a reference to the user's `RunnerParams` is kept
-    #     (which can be accessed with `HelloImGui::GetRunnerParams()`).
+    #     (which can be accessed with `hello_imgui.get_runner_params()`).
 
     # void SetupFromRunnerParams(RunnerParams& runnerParams);    /* original C++ signature */
     @staticmethod
@@ -3788,7 +3915,6 @@ class manual_render:  # Proxy class that introduces typings for the *submodule* 
         """Initializes the renderer with a simple GUI function and additional parameters.
          This will initialize the platform backend (SDL, Glfw, etc.) and the rendering backend (OpenGL, Vulkan, etc.).
 
-
         Python bindings defaults:
             If windowSize is None, then its default value will be: DefaultWindowSize
         """
@@ -3804,12 +3930,13 @@ class manual_render:  # Proxy class that introduces typings for the *submodule* 
     def tear_down() -> None:
         """Tears down the renderer and releases all associated resources.
         This will release the platform backend (SDL, Glfw, etc.) and the rendering backend (OpenGL, Vulkan, etc.).
-        After calling `TearDown()`, the InitFromXXX can be called with new parameters.
+        After calling `tear_down()`, the InitFromXXX can be called with new parameters.
         """
         pass
 
 # </submodule manual_render>
 
+# <custom_bindings>
 def image_and_size_from_encoded_data(data: bytes, cache_key: str = "") -> ImageAndSize:
     """Create a texture from encoded image data (PNG, JPEG, BMP, GIF, etc.).
     - data: bytes containing the encoded image
@@ -3817,6 +3944,40 @@ def image_and_size_from_encoded_data(data: bytes, cache_key: str = "") -> ImageA
     Returns an ImageAndSize with texture_id and size."""
     pass
 
+class TextureGpu:
+    """Opaque RAII handle owning a GPU texture.
+
+    The GPU resource is freed when the last reference to this object
+    is dropped (no separate `delete_texture` call). Hold the handle
+    in Python for as long as you want to display the texture.
+
+    Threading: must be created from the GUI thread, while a live
+    rendering backend (OpenGL/Metal/Vulkan/DirectX11) is initialized.
+    """
+
+    width: int
+    height: int
+    def texture_id(self) -> int:
+        """Returns the underlying ImTextureID as a Python int.
+        Pass it to imgui.image() etc."""
+        pass
+
+def create_texture_gpu_from_rgba_data(rgba: np.ndarray) -> TextureGpu:
+    """Upload an HxWx4 uint8 RGBA numpy array to a new GPU texture.
+
+    - `rgba` must be a contiguous numpy array of dtype uint8 with
+      shape (height, width, 4). The pixel data is read once during
+      the upload; the numpy array does not need to outlive the call.
+    - Returns an owning `TextureGpu` handle. Drop the last reference
+      to free the GPU resource.
+
+    Threading: must be called from the GUI thread, while a live
+    rendering backend is initialized (i.e. inside the gui callback,
+    or after `hello_imgui.run` has set up the backend).
+    """
+    pass
+
+# </custom_bindings>
 ####################    </generated_from:hello_imgui_amalgamation.h>    ####################
 
 # </litgen_stub>
@@ -3894,4 +4055,16 @@ def final_app_window_screenshot() -> np.ndarray:
 
 def final_app_window_screenshot_framebuffer_scale() -> float:
     """Returns the scale of the framebuffer used to take the screenshot"""
+    pass
+
+# ============================== Image decoding =============================
+
+def load_image_data_from_encoded_data(
+    file_bytes: bytes, desired_channels: int = 4
+) -> np.ndarray:
+    """Decodes an image file's bytes (PNG, JPEG, BMP, GIF, TGA...; the format is detected) with stb_image.
+    desired_channels: 0 = as in the file, 1 = gray, 3 = RGB, 4 = RGBA.
+    Returns a numpy array of uint8: (height, width, channels), or (height, width) for one channel.
+    Raises ValueError when the bytes are not an image that stb_image decodes.
+    See also immapp.decode_image(), next to immapp's download functions."""
     pass

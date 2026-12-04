@@ -1,18 +1,26 @@
 # Part of ImGui Bundle - MIT License - Copyright (c) 2022-2026 Pascal Thomet - https://github.com/pthom/imgui_bundle
 import os
+import sys
 
-# Workaround for PyOpenGL 3.1.6+ on Wayland: GLFW uses X11/XWayland, but PyOpenGL
-# assumes Wayland EGL and fails to find the GL context. Force X11 backend.
-# Must be set before any `import OpenGL` happens.
-# See https://github.com/pthom/imgui_bundle/issues/321
-if os.getenv("XDG_SESSION_TYPE") == "wayland" and not os.getenv("PYOPENGL_PLATFORM"):
-    os.environ["PYOPENGL_PLATFORM"] = "x11"
 from imgui_bundle._imgui_bundle import __bundle_submodules_available__, __bundle_submodules_disabled__, __bundle_pyodide__ # type: ignore
 from imgui_bundle._imgui_bundle import __version__, __build_number__, compilation_time
+from types import ModuleType
 from typing import Union, Tuple, List, overload
 
-def has_submodule(submodule_name):
+
+def has_submodule(submodule_name: str) -> bool:
     return submodule_name in __bundle_submodules_available__
+
+
+def _publish(name: str, module: ModuleType) -> None:
+    """Expose a native submodule under `imgui_bundle.<name>` in sys.modules.
+
+    Enables `from imgui_bundle.<name> import ...` in addition to the
+    existing `from imgui_bundle import <name>`. Without this, the native
+    module's fully-qualified name stays `imgui_bundle._imgui_bundle.<name>`,
+    which is what `sys.modules` keys on — the public path isn't registered.
+    """
+    sys.modules[f"imgui_bundle.{name}"] = module
 
 
 def info() -> str:
@@ -71,6 +79,19 @@ __all__ = [
 #
 if has_submodule("imgui"):
     from imgui_bundle._imgui_bundle import imgui as imgui
+    _publish("imgui", imgui)
+    # Let Python resolve `imgui_bundle.imgui.<submodule>` against the source
+    # dir (e.g. test_engine_checks.py), since the C++ submodule shadows it.
+    imgui.__path__ = [os.path.join(os.path.dirname(__file__), "imgui")]
+    _publish("imgui.internal", imgui.internal)
+    _publish("imgui.backends", imgui.backends)
+    if has_submodule("imgui.test_engine"):
+        _publish("imgui.test_engine", imgui.test_engine)
+        # Catch Python exceptions in test_func/gui_func/teardown_func so they
+        # become logged test failures instead of nanobind::python_error ->
+        # std::terminate (which would crash the whole process).
+        from imgui_bundle import _imgui_test_engine_python_safety  # noqa: F401
+        _imgui_test_engine_python_safety.install(imgui.test_engine)
     from imgui_bundle._imgui_bundle.imgui import ImVec2, ImVec4, ImColor, FLT_MIN, FLT_MAX  # noqa: F401
     from imgui_bundle.im_col32 import IM_COL32  # noqa: F401, E402
     from imgui_bundle import imgui_ctx as imgui_ctx  # noqa: E402
@@ -141,9 +162,11 @@ if has_submodule("imgui"):
 
 if has_submodule("hello_imgui"):
     from imgui_bundle._imgui_bundle import hello_imgui as hello_imgui
+    _publish("hello_imgui", hello_imgui)
     __all__.extend(["hello_imgui"])
 if has_submodule("implot"):
     from imgui_bundle._imgui_bundle import implot as implot
+    _publish("implot", implot)
     __all__.extend(["implot"])
     # Flag types for ImPlot
     implot.LineFlags = int  # see implot.LineFlags_
@@ -153,66 +176,128 @@ if has_submodule("implot"):
     implot.BarsFlags = int  # see implot.BarsFlags_
     implot.PieChartFlags = int  # see implot.PieChartFlags_
     implot.HistogramFlags = int  # see implot.HistogramFlags_
+
+    from imgui_bundle import implot_ctx as implot_ctx  # noqa: E402
+    __all__.extend(["implot_ctx"])
+
 if has_submodule("implot3d"):
     from imgui_bundle._imgui_bundle import implot3d as implot3d
+    _publish("implot3d", implot3d)
     __all__.extend(["implot3d"])
 if has_submodule("imgui_color_text_edit"):
     from imgui_bundle._imgui_bundle import imgui_color_text_edit as imgui_color_text_edit
+    _publish("imgui_color_text_edit", imgui_color_text_edit)
     __all__.extend(["imgui_color_text_edit"])
 if has_submodule("imgui_node_editor"):
     from imgui_bundle._imgui_bundle import imgui_node_editor as imgui_node_editor
+    _publish("imgui_node_editor", imgui_node_editor)
     from imgui_bundle import imgui_node_editor_ctx as imgui_node_editor_ctx  # noqa: E402
     __all__.extend(["imgui_node_editor", "imgui_node_editor_ctx"])
 if has_submodule("imgui_knobs"):
     from imgui_bundle._imgui_bundle import imgui_knobs as imgui_knobs
+    _publish("imgui_knobs", imgui_knobs)
     __all__.extend(["imgui_knobs"])
+
+if has_submodule("imgui_kit"):
+    from imgui_bundle._imgui_bundle import imgui_kit as imgui_kit
+    from imgui_bundle._imgui_kit_ctx import install_context_managers as _install_imgui_kit_context_managers
+    _install_imgui_kit_context_managers(imgui_kit)
+    _publish("imgui_kit", imgui_kit)
+    __all__.extend(["imgui_kit"])
+if has_submodule("imgui_touch"):
+    from imgui_bundle._imgui_bundle import imgui_touch as imgui_touch
+    _publish("imgui_touch", imgui_touch)
+    __all__.extend(["imgui_touch"])
 if has_submodule("im_file_dialog"):
     from imgui_bundle._imgui_bundle import im_file_dialog as im_file_dialog
+    _publish("im_file_dialog", im_file_dialog)
     __all__.extend(["im_file_dialog"])
 if has_submodule("imspinner"):
     from imgui_bundle._imgui_bundle import imspinner as imspinner
+    _publish("imspinner", imspinner)
     __all__.extend(["imspinner"])
-if has_submodule("imgui_md"):
-    from imgui_bundle._imgui_bundle import imgui_md as imgui_md
-    __all__.extend(["imgui_md"])
+if has_submodule("rich_md"):
+    from imgui_bundle._imgui_bundle import rich_md as rich_md
+    _publish("rich_md", rich_md)
+    imgui_md = rich_md  # the module's former name
+    _publish("imgui_md", rich_md)
+    __all__.extend(["rich_md", "imgui_md"])
 
-    # Register a hook so that initialize_markdown() automatically sets up URL image download support
-    def _on_initialize_markdown(options):
-        if options.callbacks.on_download_data is None:
-            from imgui_bundle._imgui_md_image_loader import _get_download_function
-            options.callbacks.on_download_data = _get_download_function()
+    # URL images are downloaded by Python: urllib in a thread on desktop, JS fetch in Pyodide
+    from imgui_bundle._rich_md_image_loader import _get_download_function
 
-    imgui_md._set_on_initialize_markdown_callback(_on_initialize_markdown)
+    rich_md.set_download_function(_get_download_function())
+
+    def _render_this_file(target: str = "") -> None:
+        """Renders ![[this_file#target]] (see rich_md.resolve_transclusions): a program can be its own
+        narrative. target: a section ("Intro"), its code ("Escape#code"), a code region, or empty."""
+        import sys
+
+        rich_md.render_file(sys._getframe(1).f_code.co_filename, target)
+
+    rich_md.render_this_file = _render_this_file
+
+    import contextlib
+
+    @contextlib.contextmanager
+    def _document(id: str, size=None, options=None):  # type: ignore
+        """A document, as a context manager: `with rich_md.document("doc"):` calls begin_document() on entry and
+        end_document() on exit (also when the block raises)."""
+        rich_md.begin_document(id, size, options)
+        try:
+            yield
+        finally:
+            rich_md.end_document()
+
+    rich_md.document = _document
 if has_submodule("immvision"):
     from imgui_bundle._imgui_bundle import immvision as immvision
+    _publish("immvision", immvision)
     __all__.extend(["immvision"])
 if has_submodule("imguizmo"):
     from imgui_bundle._imgui_bundle import imguizmo as imguizmo
+    _publish("imguizmo", imguizmo)
     __all__.extend(["imguizmo"])
 if has_submodule("imgui_tex_inspect"):
     from imgui_bundle._imgui_bundle import imgui_tex_inspect as imgui_tex_inspect
+    _publish("imgui_tex_inspect", imgui_tex_inspect)
     __all__.extend(["imgui_tex_inspect"])
 if has_submodule("imgui_toggle"):
     from imgui_bundle._imgui_bundle import imgui_toggle as imgui_toggle
+    _publish("imgui_toggle", imgui_toggle)
     __all__.extend(["imgui_toggle"])
 if has_submodule("portable_file_dialogs"):
     from imgui_bundle._imgui_bundle import portable_file_dialogs as portable_file_dialogs
+    _publish("portable_file_dialogs", portable_file_dialogs)
     __all__.extend(["portable_file_dialogs"])
 if has_submodule("imgui_command_palette"):
     from imgui_bundle._imgui_bundle import imgui_command_palette as imgui_command_palette
+    _publish("imgui_command_palette", imgui_command_palette)
     __all__.extend(["imgui_command_palette"])
 if has_submodule("imcoolbar"):
     from imgui_bundle._imgui_bundle import im_cool_bar as im_cool_bar
+    _publish("im_cool_bar", im_cool_bar)
     __all__.extend(["im_cool_bar"])
 if has_submodule("nanovg"):
     from imgui_bundle._imgui_bundle import nanovg as nanovg
+    _publish("nanovg", nanovg)
     __all__.extend(["nanovg"])
 if has_submodule("im_anim"):
     from imgui_bundle._imgui_bundle import im_anim as im_anim
+    _publish("im_anim", im_anim)
     __all__.extend(["im_anim"])
 if has_submodule("imgui_explorer"):
     from imgui_bundle._imgui_bundle import imgui_explorer as imgui_explorer
+    _publish("imgui_explorer", imgui_explorer)
     __all__.extend(["imgui_explorer"])
+if has_submodule("imgui_microtex"):
+    from imgui_bundle._imgui_bundle import imgui_microtex as imgui_microtex
+    _publish("imgui_microtex", imgui_microtex)
+    __all__.extend(["imgui_microtex"])
+if has_submodule("webgl"):
+    from imgui_bundle._imgui_bundle import webgl as webgl
+    _publish("webgl", webgl)
+    __all__.extend(["webgl"])
 
 if has_submodule("immapp_cpp"):  # immapp is a Python wrapper around immapp_cpp
     from imgui_bundle import immapp as immapp
@@ -272,7 +357,7 @@ if has_submodule("hello_imgui"):
     hello_imgui.override_assets_folder(THIS_DIR + "/assets")
 
 
-def register_demos_assets_folder():
+def register_demos_assets_folder() -> None:
     """Add demos_assets/ to hello_imgui assets search path.
     Call this from demos that need additional images (house.jpg, bear_transparent.png, etc.)
     beyond the default assets (world.png, fonts)."""
@@ -282,11 +367,12 @@ def register_demos_assets_folder():
     _log = _logging.getLogger("imgui_bundle")
 
     if __bundle_pyodide__:
-        _log.warning("register_demos_assets_folder will not work in Pyodide")
-        return
-
-    _demos_assets = _os.path.join(_os.path.dirname(__file__), "demos_assets")
-    _demos_assets = _os.path.normpath(_demos_assets)
+        # The Pyodide wheel leaves demos_assets out: the playground downloads it for the examples that need it
+        # (their "bundle_folders" in examples.json)
+        _demos_assets = "/home/pyodide/demos_assets"
+    else:
+        _demos_assets = _os.path.join(_os.path.dirname(__file__), "demos_assets")
+        _demos_assets = _os.path.normpath(_demos_assets)
     if _os.path.isdir(_demos_assets):
         from imgui_bundle import hello_imgui as _hello_imgui
         _hello_imgui.add_assets_search_path(_demos_assets)

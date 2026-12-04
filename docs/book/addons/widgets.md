@@ -5,14 +5,14 @@ Dear ImGui Bundle includes a variety of additional widgets beyond the standard I
 ## Full Demo
 
 ::::{card}
-:link: https://traineq.org/ImGuiBundle/emscripten/bin/demo_widgets.html
+:link: https://imgui-bundle.pages.dev/explorer/demo_widgets.html
 ```{figure} ../images/demo_widgets.webp
 :width: 350
 Widgets demo showcasing knobs, toggles, spinners, coolbar, and more.
 ```
 ::::
 
-[Try online](https://traineq.org/ImGuiBundle/emscripten/bin/demo_widgets.html) | [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demo_widgets.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demo_widgets.cpp)
+[Try online](https://imgui-bundle.pages.dev/explorer/demo_widgets.html) | [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demo_widgets.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demo_widgets.cpp)
 
 
 ## imgui-knobs - Rotary Knobs
@@ -83,7 +83,7 @@ int main() {
 
 ::::{card}
 :link: https://github.com/cmdwtf/imgui_toggle
-```{figure} https://github.com/cmdwtf/imgui_toggle/raw/main/.meta/imgui_toggle_example.gif
+```{figure} https://raw.githubusercontent.com/cmdwtf/imgui_toggle/main/.meta/imgui_toggle_example.gif
 :width: 350
 imgui_toggle: iOS-style toggle switches with animations.
 ```
@@ -205,7 +205,7 @@ int main() {
 
 ::::{card}
 :link: https://github.com/aiekick/ImCoolBar
-```{figure} https://github.com/aiekick/ImCoolBar/raw/DemoApp/doc/DemoApp.gif
+```{figure} ../images/demo_widgets_coolbar.jpg
 :width: 350
 ImCoolBar: macOS-style dock bar with magnification effect.
 ```
@@ -233,7 +233,7 @@ imgui-command-palette: VSCode-style command palette.
 
 ### Full Demo
 
-[Try online](https://traineq.org/ImGuiBundle/emscripten/bin/demo_command_palette.html) | [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_immapp/demo_command_palette.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_immapp/demo_command_palette.cpp)
+[Try online](https://imgui-bundle.pages.dev/explorer/demo_command_palette.html) | [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_immapp/demo_command_palette.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_immapp/demo_command_palette.cpp)
 
 ### Documented APIs
 

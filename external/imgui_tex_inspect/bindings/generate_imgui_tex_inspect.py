@@ -11,17 +11,24 @@ STUB_DIR = THIS_DIR + "/../../../bindings/imgui_bundle/"
 CPP_HEADERS_DIR = THIS_DIR + "/../imgui_tex_inspect"
 
 
-def main():
+def main() -> None:
     print("autogenerate_imgui_tex_inspect")
     output_cpp_pydef_file = PYDEF_DIR + "/pybind_imgui_tex_inspect.cpp"
     output_stub_pyi_file = STUB_DIR + "/imgui_tex_inspect.pyi"
 
     # Configure options
     options = litgen.LitgenOptions()
+    options.original_signature_flag_show = True
     options.use_nanobind()
     options.fn_params_type_replacements.add_replacements([(r"\bImVec2\b", "ImVec2Like"), (r"\bImVec4\b", "ImVec4Like")])
 
     options.namespaces_root = ["ImGuiTexInspect"]
+    # In the comments' backticks, C++ names become Python names: `ImGui::Text()` -> `imgui.text()`
+    options.comments_python_names_in_backticks = True
+    options.comments_python_modules = {"ImGuiTexInspect": "imgui_tex_inspect", "ImGui": "imgui"}
+    options.comments_python_names_of_other_modules = {
+        "imgui": litgen.python_names_in_stub(STUB_DIR + "/imgui/__init__.pyi")
+    }
     options.namespace_names_replacements.add_last_replacement("ImGui", "Imgui")
     options.srcmlcpp_options.ignored_warning_parts = ["CurrentInspector_SetColorMatrix"]
     options.fn_exclude_by_name__regex = join_string_by_pipe_char(

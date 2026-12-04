@@ -7,23 +7,32 @@
 # It is automatically generated (using https://pthom.github.io/litgen/),
 # and is generally very close to the C++ version. Comments, docs are identical.
 ###############################################################################
+#
+# Note on plotting numpy arrays:
+#   ImPlot3D's plot functions are templated on a single numeric type, so every numpy array
+#   passed to one plot call must share the same dtype (e.g. do not mix an integer array
+#   with a float array). Convert to a common dtype first, e.g. xs = xs.astype(ys.dtype).
+#   Passing mismatched dtypes raises an explicit error.
+#   See https://github.com/pthom/imgui_bundle/issues/467
+#
 # ruff: noqa: B008, F821, F811
+"""ImPlot3D: 3D plots for Dear ImGui: lines, scatter, surfaces, meshes, rotated, panned and zoomed with the mouse.
+
+Its API follows ImPlot's: `begin_plot()`, the `setup_*` functions, the `plot_*` functions, `end_plot()`. Run the app
+with `immapp.run(..., with_implot3d=True)`, which creates ImPlot3D's context.
+
+In Python, the data are numpy arrays, and the arrays of one call must share their dtype (as in ImPlot).
+"""
+
 from typing import Any, Optional, List, overload
 import numpy as np
 import enum
 from . import internal as internal
 
 from imgui_bundle import imgui
-from imgui_bundle.imgui import (
-    ImVec2,
-    ImVec2Like,
-    ImVec4,
-    ImVec4Like,
-    ImU32,
-    ImDrawList,
-    ImTextureRef,
-)
+from imgui_bundle.imgui import ImVec2, ImVec2Like, ImVec4, ImVec4Like, ImU32, ImDrawList, ImTextureRef, WindowFlags
 
+# typedef int ImPlot3DImageFlags;    /* original C++ signature */
 ImageFlags = int  # enum ImageFlags_
 
 ImGui_Context = imgui.internal.Context
@@ -40,52 +49,69 @@ VERSION: str
 
 UInt = int
 Context = Any
+# typedef int ImAxis3D;    /* original C++ signature */
 ImAxis3D = int  # enum ImAxis3D_
 
 # // Flags
 # typedef int ImPlot3DFlags;         // -> ImPlot3DFlags_         // Flags: for BeginPlot()
+# typedef int ImPlot3DFlags;    /* original C++ signature */
 Flags = int  # enum Flags_ (ImPlot3DFlags)
 #     typedef int ImPlot3DItemFlags;     // -> ImPlot3DItemFlags_     // Flags: Item flags
+# typedef int ImPlot3DItemFlags;    /* original C++ signature */
 ItemFlags = int  # enum ItemFlags_
 # typedef int ImPlot3DScatterFlags;  // -> ImPlot3DScatterFlags_  // Flags: Scatter plot flags
+# typedef int ImPlot3DScatterFlags;    /* original C++ signature */
 ScatterFlags = int  # enum ScatterFlags_
 # typedef int ImPlot3DLineFlags;     // -> ImPlot3DLineFlags_     // Flags: Line plot flags
+# typedef int ImPlot3DLineFlags;    /* original C++ signature */
 LineFlags = int  # enum LineFlags_
 # typedef int ImPlot3DTriangleFlags; // -> ImPlot3DTriangleFlags_ // Flags: Triangle plot flags
+# typedef int ImPlot3DTriangleFlags;    /* original C++ signature */
 TriangleFlags = int  # enum TriangleFlags_
 # typedef int ImPlot3DQuadFlags;     // -> ImPlot3DQuadFlags_     // Flags: QuadFplot flags
+# typedef int ImPlot3DQuadFlags;    /* original C++ signature */
 QuadFlags = int  # enum QuadFlags_
 # typedef int ImPlot3DSurfaceFlags;  // -> ImPlot3DSurfaceFlags_  // Flags: Surface plot flags
+# typedef int ImPlot3DSurfaceFlags;    /* original C++ signature */
 SurfaceFlags = int  # enum SurfaceFlags_
 # typedef int ImPlot3DMeshFlags;     // -> ImPlot3DMeshFlags_     // Flags: Mesh plot flags
+# typedef int ImPlot3DMeshFlags;    /* original C++ signature */
 MeshFlags = int  # enum MeshFlags_
 # typedef int ImPlot3DLegendFlags;   // -> ImPlot3DLegendFlags_   // Flags: Legend flags
+# typedef int ImPlot3DLegendFlags;    /* original C++ signature */
 LegendFlags = int  # enum LegendFlags_
 # typedef int ImPlot3DAxisFlags;     // -> ImPlot3DAxisFlags_     // Flags: Axis flags
 
+# typedef int ImPlot3DAxisFlags;    /* original C++ signature */
 AxisFlags = int  # enum AxisFlags_
 
 # typedef int ImPlot3DColormap; // -> ImPlot3DColormap_          // Enum: Colormaps
+# typedef int ImPlot3DColormap;    /* original C++ signature */
 Colormap = int  # enum Colormap_
 
 # // Enums
 # typedef int ImPlot3DCond;     // -> ImPlot3DCond_              // Enum: Condition for flags
+# typedef int ImPlot3DCond;    /* original C++ signature */
 Cond = int  # enum Cond_
 # typedef int ImPlot3DCol;      // -> ImPlot3DCol_               // Enum: Styling colors
+# typedef int ImPlot3DCol;    /* original C++ signature */
 Col = int  # enum Col_
 # typedef int ImPlot3DStyleVar; // -> ImPlot3DStyleVar_          // Enum: Style variables
+# typedef int ImPlot3DStyleVar;    /* original C++ signature */
 StyleVar = int  # enum StyleVar_
 # typedef int ImPlot3DMarker;   // -> ImPlot3DMarker_            // Enum: Marker styles
+# typedef int ImPlot3DMarker;    /* original C++ signature */
 Marker = int  # enum Marker_
 # typedef int ImPlot3DLocation; // -> ImPlot3DLocation_          // Enum: Locations
+# typedef int ImPlot3DLocation;    /* original C++ signature */
 Location = int  # enum Location_
 # typedef int ImAxis3D;         // -> ImAxis3D_                  // Enum: Axis indices
 # typedef int ImPlane3D;        // -> ImPlane3D_                  // Enum: Plane indices
+# typedef int ImPlane3D;    /* original C++ signature */
 ImPlane3D = int  # enum ImPlane3D_
 # typedef int ImPlot3DColormap; // -> ImPlot3DColormap_          // Enum: Colormaps
-#
-ImAxis3D = int  # enum ImAxis3D_
 
+# typedef int ImPlot3DScale;    /* original C++ signature */
 Scale = int  # enum Scale_
 
 Marker_Auto = Marker_.auto
@@ -100,7 +126,7 @@ ItemFlags_None = ItemFlags_.none
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2024-2026 Breno Cunha Queiroz
 
-# ImPlot3D v0.4 WIP
+# ImPlot3D v0.6 WIP
 
 # Acknowledgments:
 #  ImPlot3D is heavily inspired by ImPlot
@@ -158,43 +184,65 @@ ItemFlags_None = ItemFlags_.none
 
 # Fallback for ImGui versions before v1.92: define ImTextureRef as ImTextureID
 # You can `#define IMPLOT3D_NO_IMTEXTUREREF` to avoid this fallback
+# #if !defined(IMGUI_HAS_TEXTURES) && !defined(IMPLOT3D_NO_IMTEXTUREREF)
+#
+# #endif
+#
 
 # -----------------------------------------------------------------------------
 # [SECTION] Flags & Enumerations
 # -----------------------------------------------------------------------------
 
+# enum ImPlot3DProp_    /* original C++ signature */
 class Prop_(enum.IntFlag):
     """Plotting properties. These provide syntactic sugar for creating ImPlot3DSpec from (ImPlot3DProp,value) pairs"""
 
-    # ImPlot3DProp_LineColor,           /* original C++ signature */
+    # ImPlot3DProp_LineColor,            /* original C++ signature */
     line_color = enum.auto()  # (= 0)  # Line color; IMPLOT3D_AUTO_COL will use next Colormap color
-    # ImPlot3DProp_LineWeight,          /* original C++ signature */
-    line_weight = enum.auto()  # (= 1)  # Line weight in pixels
-    # ImPlot3DProp_FillColor,           /* original C++ signature */
+    # ImPlot3DProp_LineColors,           /* original C++ signature */
+    line_colors = enum.auto()  # (= 1)  # Array of line colors (ImU32*); if None, use LineColor for all
+    # ImPlot3DProp_LineWeight,           /* original C++ signature */
+    line_weight = enum.auto()  # (= 2)  # Line weight in pixels
+    # ImPlot3DProp_FillColor,            /* original C++ signature */
     fill_color = (
         enum.auto()
-    )  # (= 2)  # Fill color (applies to shaded regions); IMPLOT3D_AUTO_COL will use next Colormap color
-    # ImPlot3DProp_FillAlpha,           /* original C++ signature */
-    fill_alpha = enum.auto()  # (= 3)  # Alpha multiplier (applies to FillColor and MarkerFillColor)
-    # ImPlot3DProp_Marker,              /* original C++ signature */
-    marker = enum.auto()  # (= 4)  # Marker type
-    # ImPlot3DProp_MarkerSize,          /* original C++ signature */
-    marker_size = enum.auto()  # (= 5)  # Size of markers (radius) *in pixels*
-    # ImPlot3DProp_MarkerLineColor,     /* original C++ signature */
-    marker_line_color = enum.auto()  # (= 6)  # Marker outline color; IMPLOT3D_AUTO_COL will use next LineColor
-    # ImPlot3DProp_MarkerFillColor,     /* original C++ signature */
-    marker_fill_color = enum.auto()  # (= 7)  # Marker fill color; IMPLOT3D_AUTO_COL will use LineColor
-    # ImPlot3DProp_Offset,              /* original C++ signature */
-    offset = enum.auto()  # (= 8)  # Data index offset
-    # ImPlot3DProp_Stride,              /* original C++ signature */
+    )  # (= 3)  # Fill color (applies to shaded regions); IMPLOT3D_AUTO_COL will use next Colormap color
+    # ImPlot3DProp_FillColors,           /* original C++ signature */
+    fill_colors = enum.auto()  # (= 4)  # Array of fill colors (ImU32*); if None, use FillColor for all
+    # ImPlot3DProp_FillAlpha,            /* original C++ signature */
+    fill_alpha = (
+        enum.auto()
+    )  # (= 5)  # Alpha multiplier (applies to FillColor, FillColors, MarkerFillColor, and MarkerFillColors)
+    # ImPlot3DProp_Marker,               /* original C++ signature */
+    marker = enum.auto()  # (= 6)  # Marker type
+    # ImPlot3DProp_MarkerSize,           /* original C++ signature */
+    marker_size = enum.auto()  # (= 7)  # Size of markers (radius) *in pixels*
+    # ImPlot3DProp_MarkerSizes,          /* original C++ signature */
+    marker_sizes = enum.auto()  # (= 8)  # Array of marker sizes (float*); if None, use MarkerSize for all
+    # ImPlot3DProp_MarkerLineColor,      /* original C++ signature */
+    marker_line_color = enum.auto()  # (= 9)  # Marker outline color; IMPLOT3D_AUTO_COL will use next LineColor
+    # ImPlot3DProp_MarkerLineColors,     /* original C++ signature */
+    marker_line_colors = (
+        enum.auto()
+    )  # (= 10)  # Array of marker outline colors (ImU32*); if None, use MarkerLineColor for all
+    # ImPlot3DProp_MarkerFillColor,      /* original C++ signature */
+    marker_fill_color = enum.auto()  # (= 11)  # Marker fill color; IMPLOT3D_AUTO_COL will use LineColor
+    # ImPlot3DProp_MarkerFillColors,     /* original C++ signature */
+    marker_fill_colors = (
+        enum.auto()
+    )  # (= 12)  # Array of marker fill colors (ImU32*); if None, use MarkerFillColor for all
+    # ImPlot3DProp_Offset,               /* original C++ signature */
+    offset = enum.auto()  # (= 13)  # Data index offset
+    # ImPlot3DProp_Stride,               /* original C++ signature */
     stride = (
         enum.auto()
-    )  # (= 9)  # Data stride in bytes; IMPLOT3D_AUTO will result in sizeof(T) where T is the type passed to PlotX
-    # ImPlot3DProp_Flags                /* original C++ signature */
+    )  # (= 14)  # Data stride in bytes; IMPLOT3D_AUTO will result in sizeof(T) where T is the type passed to PlotX
+    # ImPlot3DProp_Flags                 /* original C++ signature */
     flags = (
         enum.auto()
-    )  # (= 10)  # Optional item flags; can be composed from common ImPlot3DItemFlags and/or specialized ImPlot3DXFlags
+    )  # (= 15)  # Optional item flags; can be composed from common ImPlot3DItemFlags and/or specialized ImPlot3DXFlags
 
+# enum ImPlot3DFlags_    /* original C++ signature */
 class Flags_(enum.IntFlag):
     """Flags for ImPlot3D::BeginPlot()"""
 
@@ -224,6 +272,7 @@ class Flags_(enum.IntFlag):
     # }
     canvas_only = enum.auto()  # (= Flags_NoTitle | Flags_NoLegend | Flags_NoMouseText)
 
+# enum ImPlot3DCond_    /* original C++ signature */
 class Cond_(enum.IntFlag):
     """Represents a condition for SetupAxisLimits etc. (same as ImGuiCond, but we only support a subset of those enums)"""
 
@@ -234,6 +283,7 @@ class Cond_(enum.IntFlag):
     # ImPlot3DCond_Once = ImGuiCond_Once,         /* original C++ signature */
     once = enum.auto()  # (= Cond_Once)  # Set the variable once per runtime session (only the first call will succeed)
 
+# enum ImPlot3DCol_    /* original C++ signature */
 class Col_(enum.IntFlag):
     # Plot colors
     # ImPlot3DCol_TitleText,      /* original C++ signature */
@@ -254,16 +304,23 @@ class Col_(enum.IntFlag):
     # ImPlot3DCol_LegendText,       /* original C++ signature */
     legend_text = enum.auto()  # (= 7)  # Legend text color
     # Axis colors
-    # ImPlot3DCol_AxisText,     /* original C++ signature */
+    # ImPlot3DCol_AxisText,          /* original C++ signature */
     axis_text = enum.auto()  # (= 8)  # Axis label and tick lables color
-    # ImPlot3DCol_AxisGrid,     /* original C++ signature */
+    # ImPlot3DCol_AxisGrid,          /* original C++ signature */
     axis_grid = enum.auto()  # (= 9)  # Axis grid color
-    # ImPlot3DCol_AxisTick,     /* original C++ signature */
+    # ImPlot3DCol_AxisTick,          /* original C++ signature */
     axis_tick = enum.auto()  # (= 10)  # Axis tick color (defaults to AxisGrid)
+    # ImPlot3DCol_AxisBg,            /* original C++ signature */
+    axis_bg = enum.auto()  # (= 11)  # Background color of axis hover region (defaults to transparent)
+    # ImPlot3DCol_AxisBgHovered,     /* original C++ signature */
+    axis_bg_hovered = enum.auto()  # (= 12)  # Axis hover color (defaults to ImGuiCol_ButtonHovered)
+    # ImPlot3DCol_AxisBgActive,      /* original C++ signature */
+    axis_bg_active = enum.auto()  # (= 13)  # Axis active color (defaults to ImGuiCol_ButtonActive)
     # ImPlot3DCol_COUNT,    /* original C++ signature */
     # }
-    count = enum.auto()  # (= 11)
+    count = enum.auto()  # (= 14)
 
+# enum ImPlot3DStyleVar_    /* original C++ signature */
 class StyleVar_(enum.IntFlag):
     """Plot styling variables"""
 
@@ -302,6 +359,7 @@ class StyleVar_(enum.IntFlag):
     # }
     count = enum.auto()  # (= 12)
 
+# enum ImPlot3DMarker_    /* original C++ signature */
 class Marker_(enum.IntFlag):
     # ImPlot3DMarker_None = -2,     /* original C++ signature */
     none = enum.auto()  # (= -2)  # No marker
@@ -331,6 +389,7 @@ class Marker_(enum.IntFlag):
     # }
     count = enum.auto()  # (= 10)
 
+# enum ImPlot3DItemFlags_    /* original C++ signature */
 class ItemFlags_(enum.IntFlag):
     """Flags for items"""
 
@@ -341,6 +400,7 @@ class ItemFlags_(enum.IntFlag):
     # ImPlot3DItemFlags_NoFit = 1 << 1,        /* original C++ signature */
     no_fit = enum.auto()  # (= 1 << 1)  # The item won't be considered for plot fits
 
+# enum ImPlot3DScatterFlags_    /* original C++ signature */
 class ScatterFlags_(enum.IntFlag):
     """Flags for PlotScatter"""
 
@@ -352,6 +412,7 @@ class ScatterFlags_(enum.IntFlag):
     # }
     no_fit = enum.auto()  # (= ItemFlags_NoFit)
 
+# enum ImPlot3DLineFlags_    /* original C++ signature */
 class LineFlags_(enum.IntFlag):
     """Flags for PlotLine"""
 
@@ -368,6 +429,7 @@ class LineFlags_(enum.IntFlag):
     # ImPlot3DLineFlags_SkipNaN = 1 << 12,      /* original C++ signature */
     skip_nan = enum.auto()  # (= 1 << 12)  # NaNs values will be skipped instead of rendered as missing data
 
+# enum ImPlot3DTriangleFlags_    /* original C++ signature */
 class TriangleFlags_(enum.IntFlag):
     """Flags for PlotTriangle"""
 
@@ -384,6 +446,7 @@ class TriangleFlags_(enum.IntFlag):
     # ImPlot3DTriangleFlags_NoMarkers = 1 << 12,     /* original C++ signature */
     no_markers = enum.auto()  # (= 1 << 12)  # No markers will be rendered
 
+# enum ImPlot3DQuadFlags_    /* original C++ signature */
 class QuadFlags_(enum.IntFlag):
     """Flags for PlotQuad"""
 
@@ -400,6 +463,7 @@ class QuadFlags_(enum.IntFlag):
     # ImPlot3DQuadFlags_NoMarkers = 1 << 12,     /* original C++ signature */
     no_markers = enum.auto()  # (= 1 << 12)  # No markers will be rendered
 
+# enum ImPlot3DSurfaceFlags_    /* original C++ signature */
 class SurfaceFlags_(enum.IntFlag):
     """Flags for PlotSurface"""
 
@@ -416,6 +480,7 @@ class SurfaceFlags_(enum.IntFlag):
     # ImPlot3DSurfaceFlags_NoMarkers = 1 << 12,     /* original C++ signature */
     no_markers = enum.auto()  # (= 1 << 12)  # No markers will be rendered
 
+# enum ImPlot3DMeshFlags_    /* original C++ signature */
 class MeshFlags_(enum.IntFlag):
     """Flags for PlotMesh"""
 
@@ -432,6 +497,7 @@ class MeshFlags_(enum.IntFlag):
     # ImPlot3DMeshFlags_NoMarkers = 1 << 12,     /* original C++ signature */
     no_markers = enum.auto()  # (= 1 << 12)  # No markers will be rendered
 
+# enum ImPlot3DImageFlags_    /* original C++ signature */
 class ImageFlags_(enum.IntFlag):
     """Flags for PlotImage"""
 
@@ -443,12 +509,14 @@ class ImageFlags_(enum.IntFlag):
     # }
     no_fit = enum.auto()  # (= ItemFlags_NoFit)
 
+# enum ImPlot3DDummyFlags_    /* original C++ signature */
 class DummyFlags_(enum.IntFlag):
     """Flags for PlotDummy"""
 
     # ImPlot3DDummyFlags_None = 0     /* original C++ signature */
     none = enum.auto()  # (= 0)  # Default
 
+# enum ImPlot3DLegendFlags_    /* original C++ signature */
 class LegendFlags_(enum.IntFlag):
     """Flags for legends"""
 
@@ -463,6 +531,7 @@ class LegendFlags_(enum.IntFlag):
     # ImPlot3DLegendFlags_Horizontal = 1 << 2,          /* original C++ signature */
     horizontal = enum.auto()  # (= 1 << 2)  # Legend entries will be displayed horizontally
 
+# enum ImPlot3DLocation_    /* original C++ signature */
 class Location_(enum.IntFlag):
     """Used to position legend on a plot"""
 
@@ -485,6 +554,7 @@ class Location_(enum.IntFlag):
     # ImPlot3DLocation_SouthEast = ImPlot3DLocation_South | ImPlot3DLocation_East      /* original C++ signature */
     south_east = enum.auto()  # (= Location_South | Location_East)  # Bottom-right
 
+# enum ImPlot3DAxisFlags_    /* original C++ signature */
 class AxisFlags_(enum.IntFlag):
     """Flags for axis"""
 
@@ -516,6 +586,7 @@ class AxisFlags_(enum.IntFlag):
     # }
     no_decorations = enum.auto()  # (= AxisFlags_NoLabel | AxisFlags_NoGridLines | AxisFlags_NoTickLabels)
 
+# enum ImAxis3D_    /* original C++ signature */
 class ImAxis3D_(enum.IntFlag):
     """Axis indices"""
 
@@ -529,6 +600,7 @@ class ImAxis3D_(enum.IntFlag):
     # }
     count = enum.auto()  # (= 3)
 
+# enum ImPlane3D_    /* original C++ signature */
 class ImPlane3D_(enum.IntFlag):
     """Plane indices"""
 
@@ -542,6 +614,7 @@ class ImPlane3D_(enum.IntFlag):
     # }
     count = enum.auto()  # (= 3)
 
+# enum ImPlot3DScale_    /* original C++ signature */
 class Scale_(enum.IntFlag):
     """Axis scale"""
 
@@ -552,6 +625,7 @@ class Scale_(enum.IntFlag):
     # ImPlot3DScale_SymLog,         /* original C++ signature */
     sym_log = enum.auto()  # (= 2)  # Symmetric base 10 log scale
 
+# enum ImPlot3DColormap_    /* original C++ signature */
 class Colormap_(enum.IntFlag):
     """Colormaps"""
 
@@ -592,6 +666,7 @@ class Colormap_(enum.IntFlag):
 # [SECTION] Specs API
 # -----------------------------------------------------------------------------
 
+# struct ImPlot3DSpec    /* original C++ signature */
 class Spec:
     """Plot item styling specification. Provide these to PlotX functions to override styling, specify
     offsetting or stride, or set optional flags. This struct can be used in the following ways:
@@ -602,7 +677,7 @@ class Spec:
        spec.LineColor = ImVec4(1,0,0,1);
        spec.LineWeight = 2.0;
        spec.Marker = ImPlot3DMarker_Circle;
-       spec.Flags = ImPlot3DItemFlags_NoLegend | ImPlot3DLineFlags_Segments;
+       spec.Flags = (ImPlot3DItemFlags)ImPlot3DItemFlags_NoLegend | ImPlot3DLineFlags_Segments;
        ImPlot3D::PlotLine("MyLine", xs, ys, zs, 100, spec);
 
     2. Inline using ImPlot3DProp,value pairs (order does NOT matter):
@@ -611,7 +686,7 @@ class Spec:
          ImPlot3DProp_LineColor, ImVec4(1,0,0,1),
          ImPlot3DProp_LineWeight, 2.0,
          ImPlot3DProp_Marker, ImPlot3DMarker_Circle,
-         ImPlot3DProp_Flags, ImPlot3DItemFlags_NoLegend | ImPlot3DLineFlags_Segments
+         ImPlot3DProp_Flags, (ImPlot3DItemFlags)ImPlot3DItemFlags_NoLegend | ImPlot3DLineFlags_Segments
        });
     """
 
@@ -624,7 +699,9 @@ class Spec:
         IMPLOT3D_AUTO_COL  # Fill color (applies to shaded regions); IMPLOT3D_AUTO_COL will use next Colormap color
     )
     # float FillAlpha = IMPLOT3D_AUTO;    /* original C++ signature */
-    fill_alpha: float = IMPLOT3D_AUTO  # Alpha multiplier (applies to FillColor and MarkerFillColor)
+    fill_alpha: float = (
+        IMPLOT3D_AUTO  # Alpha multiplier (applies to FillColor, FillColors, MarkerFillColor, and MarkerFillColors)
+    )
     # ImPlot3DMarker Marker = ImPlot3DMarker_Auto;    /* original C++ signature */
     marker: Marker = Marker_Auto  # Marker type
     # float MarkerSize = IMPLOT3D_AUTO;    /* original C++ signature */
@@ -645,7 +722,6 @@ class Spec:
         ItemFlags_None  # Optional item flags; can be composed from common ImPlot3DItemFlags and/or specialized ImPlot3DXFlags
     )
 
-    # ImPlot3DSpec(ImVec4 LineColor = IMPLOT3D_AUTO_COL, float LineWeight = 1.0f, ImVec4 FillColor = IMPLOT3D_AUTO_COL, float FillAlpha = IMPLOT3D_AUTO, ImPlot3DMarker Marker = ImPlot3DMarker_Auto, float MarkerSize = IMPLOT3D_AUTO, ImVec4 MarkerLineColor = IMPLOT3D_AUTO_COL, ImVec4 MarkerFillColor = IMPLOT3D_AUTO_COL, int Offset = 0, int Stride = IMPLOT3D_AUTO, ImPlot3DItemFlags Flags = ImPlot3DItemFlags_None);    /* original C++ signature */
     def __init__(
         self,
         line_color: Optional[ImVec4Like] = None,
@@ -662,7 +738,6 @@ class Spec:
     ) -> None:
         """Auto-generated default constructor with named params
 
-
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
                 * LineColor: IMPLOT3D_AUTO_COL
@@ -672,6 +747,21 @@ class Spec:
                 * MarkerFillColor: IMPLOT3D_AUTO_COL
         """
         pass
+    line_colors: Optional[np.ndarray] = (
+        None  # array of colors (np.uint32) for each line. Must have the same length as the data arrays. If None, use LineColor for all lines.
+    )
+    fill_colors: Optional[np.ndarray] = (
+        None  # array of colors (np.uint32) for each fill. Must have the same length as the data arrays. If None, use FillColor for all fills.
+    )
+    marker_line_colors: Optional[np.ndarray] = (
+        None  # array of colors (np.uint32) for each marker edge. Must have the same length as the data arrays. If None, use MarkerLineColor for all markers.
+    )
+    marker_fill_colors: Optional[np.ndarray] = (
+        None  # array of colors (np.uint32) for each marker face. Must have the same length as the data arrays. If None, use MarkerFillColor for all markers.
+    )
+    marker_sizes: Optional[np.ndarray] = (
+        None  # array of sizes (np.float32) for each marker. Must have the same length as the data arrays. If None, use MarkerSize for all markers.
+    )
 
 # -----------------------------------------------------------------------------
 # [SECTION] Callbacks
@@ -692,12 +782,12 @@ def destroy_context(ctx: Optional[Context] = None) -> None:
     pass
 
 # IMPLOT3D_API ImPlot3DContext* GetCurrentContext();    /* original C++ signature */
-def get_current_context() -> Context:
+def get_current_context() -> Optional[Context]:
     """Returns the current ImPlot3D context. None if no context has been set"""
     pass
 
 # IMPLOT3D_API void SetCurrentContext(ImPlot3DContext* ctx);    /* original C++ signature */
-def set_current_context(ctx: Context) -> None:
+def set_current_context(ctx: Optional[Context]) -> None:
     """Sets the current ImPlot3D context"""
     pass
 
@@ -770,7 +860,6 @@ def setup_axis_limits(axis: ImAxis3D, v_min: float, v_max: float, cond: Optional
     """Sets an axis range limits. If ImPlot3DCond_Always is used, the axis limits will be locked.
      Note: To invert an axis, use ImPlot3DAxisFlags_Invert with SetupAxis instead of swapping min/max
 
-
     Python bindings defaults:
         If cond is None, then its default value will be: Cond_Once
     """
@@ -806,7 +895,6 @@ def setup_axes_limits(
 ) -> None:
     """Sets the X/Y/Z axes range limits. If ImPlot3DCond_Always is used, the axes limits will be locked (shorthand for three calls to SetupAxisLimits)
 
-
     Python bindings defaults:
         If cond is None, then its default value will be: Cond_Once
     """
@@ -817,7 +905,6 @@ def setup_axes_limits(
 def setup_box_rotation(elevation: float, azimuth: float, animate: bool = False, cond: Optional[Cond] = None) -> None:
     """Sets the plot box rotation given the elevation and azimuth angles in degrees. If ImPlot3DCond_Always is used, the rotation will be locked
 
-
     Python bindings defaults:
         If cond is None, then its default value will be: Cond_Once
     """
@@ -827,7 +914,6 @@ def setup_box_rotation(elevation: float, azimuth: float, animate: bool = False, 
 @overload
 def setup_box_rotation(rotation: Quat, animate: bool = False, cond: Optional[Cond] = None) -> None:
     """Sets the plot box rotation given a quaternion. If ImPlot3DCond_Always is used, the rotation will be locked
-
 
     Python bindings defaults:
         If cond is None, then its default value will be: Cond_Once
@@ -867,7 +953,7 @@ def setup_legend(location: Location, flags: LegendFlags = 0) -> None:
 # The plotting API is provided below. Call these functions between
 # BeginPlot/EndPlot and after any Setup API calls.
 #
-# The templated functions are explicitly instantiated in implot3_items.cpp.
+# The templated functions are explicitly instantiated in implot3d_items.cpp.
 # They are not intended to be used generically with custom types. You will get
 # a linker error if you try! All functions support the following scalar types:
 #
@@ -875,13 +961,13 @@ def setup_legend(location: Location, flags: LegendFlags = 0) -> None:
 #
 # If you need to plot custom or non-homogenous data you have a few options:
 #
-# 1. If your data is a simple struct/class (e.g. Vector3), you can use striding.
+# 1. If your data is a simple struct/class (e.g. Vector3f), you can use striding.
 #    This is the most performant option if applicable.
 #
-#    struct Vector3 { float X, Y, Z; };
+#    struct Vector3f { float X, Y, Z; };
 #    ...
-#    Vector3 data[42];
-#    ImPlot3D::PlotLine("line", &data[0].X, &data[0].Y, &data[0].Z, 42, {ImPlot3DProp_Stride, sizeof(Vector2)});
+#    Vector3f data[42];
+#    ImPlot3D::PlotLine("line", &data[0].X, &data[0].Y, &data[0].Z, 42, {ImPlot3DProp_Stride, sizeof(Vector2f)});
 #
 # 2. If your data is in separate arrays or requires computation, you can copy/transform
 #    it into temporary float or double arrays before plotting.
@@ -893,6 +979,7 @@ def setup_legend(location: Location, flags: LegendFlags = 0) -> None:
 def plot_scatter(label_id: str, xs: np.ndarray, ys: np.ndarray, zs: np.ndarray, spec: Optional[Spec] = None) -> None:
     """Plots a scatter plot in 3D. Points are rendered as markers at the specified coordinates
 
+    Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
 
     Python bindings defaults:
         If spec is None, then its default value will be: Spec()
@@ -903,6 +990,7 @@ def plot_scatter(label_id: str, xs: np.ndarray, ys: np.ndarray, zs: np.ndarray, 
 def plot_line(label_id: str, xs: np.ndarray, ys: np.ndarray, zs: np.ndarray, spec: Optional[Spec] = None) -> None:
     """Plots a line in 3D. Consecutive points are connected with line segments
 
+    Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
 
     Python bindings defaults:
         If spec is None, then its default value will be: Spec()
@@ -913,6 +1001,7 @@ def plot_line(label_id: str, xs: np.ndarray, ys: np.ndarray, zs: np.ndarray, spe
 def plot_triangle(label_id: str, xs: np.ndarray, ys: np.ndarray, zs: np.ndarray, spec: Optional[Spec] = None) -> None:
     """Plots triangles in 3D. Every 3 consecutive points define a triangle
 
+    Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
 
     Python bindings defaults:
         If spec is None, then its default value will be: Spec()
@@ -923,6 +1012,7 @@ def plot_triangle(label_id: str, xs: np.ndarray, ys: np.ndarray, zs: np.ndarray,
 def plot_quad(label_id: str, xs: np.ndarray, ys: np.ndarray, zs: np.ndarray, spec: Optional[Spec] = None) -> None:
     """Plots quads in 3D. Every 4 consecutive points define a quadrilateral
 
+    Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
 
     Python bindings defaults:
         If spec is None, then its default value will be: Spec()
@@ -960,6 +1050,7 @@ def plot_surface(
      A total of x_count * y_count vertices are expected for each array.
      Leave #scale_min and #scale_max both at 0 for automatic color scaling, or set them to a predefined range.
 
+    Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
 
     Python bindings defaults:
         If spec is None, then its default value will be: Spec()
@@ -973,15 +1064,14 @@ def plot_surface(
 # [ADAPT_IMGUI_BUNDLE]
 # #ifdef IMGUI_BUNDLE_PYTHON_API
 #
+# struct Mesh    /* original C++ signature */
 class Mesh:
     # std::vector<ImPlot3DPoint> Points;    /* original C++ signature */
     points: List[Point]
     # std::vector<UInt> Idx;    /* original C++ signature */
     idx: List[UInt]  # Triangles are defined by the index buffer (every 3 indices form a triangle)
-    # Mesh(std::vector<ImPlot3DPoint> Points = std::vector<ImPlot3DPoint>(), std::vector<UInt> Idx = std::vector<UInt>());    /* original C++ signature */
     def __init__(self, points: Optional[List[Point]] = None, idx: Optional[List[UInt]] = None) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -1023,7 +1113,6 @@ def plot_image(
      #uv0 and #uv1 define the texture mapping.
      #tint_col can be used to tint the image.
 
-
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
             * uv0: ImVec2(0, 0)
@@ -1058,7 +1147,6 @@ def plot_image(
      Note: The quad is internally split into two triangles, so non-rectangular quads may produce rendering artifacts
      since distortion is interpolated per triangle rather than over the full quad.
 
-
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
             * uv0: ImVec2(0, 0)
@@ -1076,7 +1164,6 @@ def plot_text(
 ) -> None:
     """Plots a centered text label at point x,y,z with optional rotation angle (in radians) and pixel offset
 
-
     Python bindings defaults:
         If pix_offset is None, then its default value will be: ImVec2(0, 0)
     """
@@ -1085,7 +1172,6 @@ def plot_text(
 # IMPLOT3D_API void PlotDummy(const char* label_id, const ImPlot3DSpec& spec = ImPlot3DSpec());    /* original C++ signature */
 def plot_dummy(label_id: str, spec: Optional[Spec] = None) -> None:
     """Plots a dummy item (can be used to modify legend entry appearance when called after plotting an item, or add a dummy legend entry)
-
 
     Python bindings defaults:
         If spec is None, then its default value will be: Spec()
@@ -1200,16 +1286,16 @@ def pop_style_color(count: int = 1) -> None:
     """Undo temporary style color modification(s). Undo multiple pushes at once by increasing count"""
     pass
 
-# IMPLOT3D_API void PushStyleVar(ImPlot3DStyleVar idx, float val);    /* original C++ signature */
-@overload
-def push_style_var(idx: StyleVar, val: float) -> None:
-    """Temporarily modify a style variable of float type. Don't forget to call PopStyleVar!"""
-    pass
-
 # IMPLOT3D_API void PushStyleVar(ImPlot3DStyleVar idx, int val);    /* original C++ signature */
 @overload
 def push_style_var(idx: StyleVar, val: int) -> None:
     """Temporarily modify a style variable of int type. Don't forget to call PopStyleVar!"""
+    pass
+
+# IMPLOT3D_API void PushStyleVar(ImPlot3DStyleVar idx, float val);    /* original C++ signature */
+@overload
+def push_style_var(idx: StyleVar, val: float) -> None:
+    """Temporarily modify a style variable of float type. Don't forget to call PopStyleVar!"""
     pass
 
 # IMPLOT3D_API void PushStyleVar(ImPlot3DStyleVar idx, const ImVec2& val);    /* original C++ signature */
@@ -1312,7 +1398,6 @@ def next_colormap_color() -> ImVec4:
 def get_colormap_size(cmap: Optional[Colormap] = None) -> int:
     """Returns the size of a colormap
 
-
     Python bindings defaults:
         If cmap is None, then its default value will be: IMPLOT3D_AUTO
     """
@@ -1321,7 +1406,6 @@ def get_colormap_size(cmap: Optional[Colormap] = None) -> int:
 # IMPLOT3D_API ImVec4 GetColormapColor(int idx, ImPlot3DColormap cmap = IMPLOT3D_AUTO);    /* original C++ signature */
 def get_colormap_color(idx: int, cmap: Optional[Colormap] = None) -> ImVec4:
     """Returns a color from a colormap given an index >= 0 (modulo will be performed)
-
 
     Python bindings defaults:
         If cmap is None, then its default value will be: IMPLOT3D_AUTO
@@ -1332,7 +1416,6 @@ def get_colormap_color(idx: int, cmap: Optional[Colormap] = None) -> ImVec4:
 def sample_colormap(t: float, cmap: Optional[Colormap] = None) -> ImVec4:
     """Sample a color from the current colormap given t between 0 and 1
 
-
     Python bindings defaults:
         If cmap is None, then its default value will be: IMPLOT3D_AUTO
     """
@@ -1341,7 +1424,7 @@ def sample_colormap(t: float, cmap: Optional[Colormap] = None) -> ImVec4:
 # -----------------------------------------------------------------------------
 # [SECTION] Demo
 # -----------------------------------------------------------------------------
-# Add implot3_demo.cpp to your sources to use methods in this section
+# Add implot3d_demo.cpp to your sources to use methods in this section
 
 # IMPLOT3D_API void ShowDemoWindow(bool* p_open = nullptr);    /* original C++ signature */
 def show_demo_window(p_open: Optional[bool] = None) -> Optional[bool]:
@@ -1397,6 +1480,7 @@ def show_about_window(p_open: Optional[bool] = None) -> Optional[bool]:
 # [SECTION] ImPlot3DPoint
 # -----------------------------------------------------------------------------
 
+# struct ImPlot3DPoint    /* original C++ signature */
 class Point:
     """ImPlot3DPoint: 3D vector to store points in 3D space"""
 
@@ -1406,28 +1490,16 @@ class Point:
     y: float  # Coordinates
     # z;    /* original C++ signature */
     z: float  # Coordinates
-    # constexpr ImPlot3DPoint() : x(0.0), y(0.0), z(0.0) {}    /* original C++ signature */
+    # constexpr ImPlot3DPoint() : x(0.0), y(0.0), z(0.0);    /* original C++ signature */
     @overload
     def __init__(self) -> None:
         pass
-    # constexpr ImPlot3DPoint(double _x, double _y, double _z) : x(_x), y(_y), z(_z) {}    /* original C++ signature */
+    # constexpr ImPlot3DPoint(double _x, double _y, double _z) : x(_x), y(_y), z(_z);    /* original C++ signature */
     @overload
     def __init__(self, _x: float, _y: float, _z: float) -> None:
         pass
     # Accessors
-    # double& operator[](size_t idx) {    /* original C++ signature */
-    #         IM_ASSERT(idx == 0 || idx == 1 || idx == 2);
-    #         return ((double*)(void*)(char*)this)[idx];
-    #     }
-    @overload
-    def __getitem__(self, idx: int) -> float:
-        """(private API)"""
-        pass
-    # double operator[](size_t idx) const {    /* original C++ signature */
-    #         IM_ASSERT(idx == 0 || idx == 1 || idx == 2);
-    #         return ((const double*)(const void*)(const char*)this)[idx];
-    #     }
-    @overload
+    # double& operator[](size_t idx);    /* original C++ signature */
     def __getitem__(self, idx: int) -> float:
         """(private API)"""
         pass
@@ -1436,27 +1508,25 @@ class Point:
     @overload
     def __mul__(self, rhs: float) -> Point:
         pass
-    # IMPLOT3D_API ImPlot3DPoint operator/(double rhs) const;    /* original C++ signature */
-    @overload
-    def __truediv__(self, rhs: float) -> Point:
-        pass
-    # IMPLOT3D_API ImPlot3DPoint operator+(const ImPlot3DPoint& rhs) const;    /* original C++ signature */
-    def __add__(self, rhs: Point) -> Point:
-        pass
-    # IMPLOT3D_API ImPlot3DPoint operator-(const ImPlot3DPoint& rhs) const;    /* original C++ signature */
-    @overload
-    def __sub__(self, rhs: Point) -> Point:
-        pass
     # IMPLOT3D_API ImPlot3DPoint operator*(const ImPlot3DPoint& rhs) const;    /* original C++ signature */
     @overload
     def __mul__(self, rhs: Point) -> Point:
+        pass
+    # IMPLOT3D_API ImPlot3DPoint operator/(double rhs) const;    /* original C++ signature */
+    @overload
+    def __truediv__(self, rhs: float) -> Point:
         pass
     # IMPLOT3D_API ImPlot3DPoint operator/(const ImPlot3DPoint& rhs) const;    /* original C++ signature */
     @overload
     def __truediv__(self, rhs: Point) -> Point:
         pass
+    # IMPLOT3D_API ImPlot3DPoint operator+(const ImPlot3DPoint& rhs) const;    /* original C++ signature */
+    def __add__(self, rhs: Point) -> Point:
+        pass
+    # IMPLOT3D_API ImPlot3DPoint operator-(const ImPlot3DPoint& rhs) const;    /* original C++ signature */
+    def __sub__(self, rhs: Point) -> Point:
+        pass
     # IMPLOT3D_API ImPlot3DPoint operator-() const;    /* original C++ signature */
-    @overload
     def __neg__(self) -> Point:
         """Unary operator"""
         pass
@@ -1465,9 +1535,17 @@ class Point:
     @overload
     def __imul__(self, rhs: float) -> Point:
         pass
+    # IMPLOT3D_API ImPlot3DPoint& operator*=(const ImPlot3DPoint& rhs);    /* original C++ signature */
+    @overload
+    def __imul__(self, rhs: Point) -> Point:
+        pass
     # IMPLOT3D_API ImPlot3DPoint& operator/=(double rhs);    /* original C++ signature */
     @overload
     def __itruediv__(self, rhs: float) -> Point:
+        pass
+    # IMPLOT3D_API ImPlot3DPoint& operator/=(const ImPlot3DPoint& rhs);    /* original C++ signature */
+    @overload
+    def __itruediv__(self, rhs: Point) -> Point:
         pass
     # IMPLOT3D_API ImPlot3DPoint& operator+=(const ImPlot3DPoint& rhs);    /* original C++ signature */
     def __iadd__(self, rhs: Point) -> Point:
@@ -1475,20 +1553,12 @@ class Point:
     # IMPLOT3D_API ImPlot3DPoint& operator-=(const ImPlot3DPoint& rhs);    /* original C++ signature */
     def __isub__(self, rhs: Point) -> Point:
         pass
-    # IMPLOT3D_API ImPlot3DPoint& operator*=(const ImPlot3DPoint& rhs);    /* original C++ signature */
-    @overload
-    def __imul__(self, rhs: Point) -> Point:
-        pass
-    # IMPLOT3D_API ImPlot3DPoint& operator/=(const ImPlot3DPoint& rhs);    /* original C++ signature */
-    @overload
-    def __itruediv__(self, rhs: Point) -> Point:
-        pass
     # Comparison operators
     # IMPLOT3D_API bool operator==(const ImPlot3DPoint& rhs) const;    /* original C++ signature */
-    def __eq__(self, rhs: Point) -> bool:
+    def __eq__(self, rhs: object) -> bool:
         pass
     # IMPLOT3D_API bool operator!=(const ImPlot3DPoint& rhs) const;    /* original C++ signature */
-    def __ne__(self, rhs: Point) -> bool:
+    def __ne__(self, rhs: object) -> bool:
         pass
     # IMPLOT3D_API double Dot(const ImPlot3DPoint& rhs) const;    /* original C++ signature */
     def dot(self, rhs: Point) -> float:
@@ -1523,6 +1593,7 @@ class Point:
 # [SECTION] ImPlot3DRay
 # -----------------------------------------------------------------------------
 
+# struct ImPlot3DRay    /* original C++ signature */
 class Ray:
     """ImPlot3DRay: Represents a ray in 3D space with an origin and direction"""
 
@@ -1530,10 +1601,8 @@ class Ray:
     origin: Point  # Ray origin point
     # ImPlot3DPoint Direction;    /* original C++ signature */
     direction: Point  # Ray direction (not necessarily normalized)
-    # ImPlot3DRay(ImPlot3DPoint Origin = ImPlot3DPoint(), ImPlot3DPoint Direction = ImPlot3DPoint());    /* original C++ signature */
     def __init__(self, origin: Optional[Point] = None, direction: Optional[Point] = None) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -1546,6 +1615,7 @@ class Ray:
 # [SECTION] ImPlot3DPlane
 # -----------------------------------------------------------------------------
 
+# struct ImPlot3DPlane    /* original C++ signature */
 class Plane:
     """ImPlot3DPlane: Represents a plane in 3D space defined by a point and normal vector"""
 
@@ -1553,10 +1623,8 @@ class Plane:
     point: Point  # A point on the plane
     # ImPlot3DPoint Normal;    /* original C++ signature */
     normal: Point  # Plane normal vector
-    # ImPlot3DPlane(ImPlot3DPoint Point = ImPlot3DPoint(), ImPlot3DPoint Normal = ImPlot3DPoint());    /* original C++ signature */
     def __init__(self, point: Optional[Point] = None, normal: Optional[Point] = None) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -1569,6 +1637,7 @@ class Plane:
 # [SECTION] ImPlot3DBox
 # -----------------------------------------------------------------------------
 
+# struct ImPlot3DBox    /* original C++ signature */
 class Box:
     """ImPlot3DBox: Axis-aligned bounding box in 3D space"""
 
@@ -1577,12 +1646,12 @@ class Box:
     # ImPlot3DPoint Max;    /* original C++ signature */
     max: Point  # Maximum corner of the box
 
-    # constexpr ImPlot3DBox() : Min(ImPlot3DPoint()), Max(ImPlot3DPoint()) {}    /* original C++ signature */
+    # constexpr ImPlot3DBox() : Min(ImPlot3DPoint()), Max(ImPlot3DPoint());    /* original C++ signature */
     @overload
     def __init__(self) -> None:
         """Default constructor"""
         pass
-    # constexpr ImPlot3DBox(const ImPlot3DPoint& min, const ImPlot3DPoint& max) : Min(min), Max(max) {}    /* original C++ signature */
+    # constexpr ImPlot3DBox(const ImPlot3DPoint& min, const ImPlot3DPoint& max) : Min(min), Max(max);    /* original C++ signature */
     @overload
     def __init__(self, min: Point, max: Point) -> None:
         """Constructor with two points"""
@@ -1604,6 +1673,7 @@ class Box:
 # [SECTION] ImPlot3DRange
 # -----------------------------------------------------------------------------
 
+# struct ImPlot3DRange    /* original C++ signature */
 class Range:
     """ImPlot3DRange: Represents a 1D range with min and max values"""
 
@@ -1612,11 +1682,11 @@ class Range:
     # double Max;    /* original C++ signature */
     max: float  # Maximum value
 
-    # constexpr ImPlot3DRange() : Min(0.0), Max(0.0) {}    /* original C++ signature */
+    # constexpr ImPlot3DRange() : Min(0.0), Max(0.0);    /* original C++ signature */
     @overload
     def __init__(self) -> None:
         pass
-    # constexpr ImPlot3DRange(double min, double max) : Min(min), Max(max) {}    /* original C++ signature */
+    # constexpr ImPlot3DRange(double min, double max) : Min(min), Max(max);    /* original C++ signature */
     @overload
     def __init__(self, min: float, max: float) -> None:
         pass
@@ -1628,7 +1698,7 @@ class Range:
     def contains(self, value: float) -> bool:
         """Check if value is within range"""
         pass
-    # double Size() const { return Max - Min; }           /* original C++ signature */
+    # double Size() const;    /* original C++ signature */
     def size(self) -> float:
         """(private API)
 
@@ -1640,6 +1710,7 @@ class Range:
 # [SECTION] ImPlot3DQuat
 # -----------------------------------------------------------------------------
 
+# struct ImPlot3DQuat    /* original C++ signature */
 class Quat:
     """ImPlot3DQuat: Quaternion for representing 3D rotations"""
 
@@ -1653,11 +1724,11 @@ class Quat:
     w: float  # Quaternion components
 
     # Constructors
-    # constexpr ImPlot3DQuat() : x(0.0), y(0.0), z(0.0), w(1.0) {}    /* original C++ signature */
+    # constexpr ImPlot3DQuat() : x(0.0), y(0.0), z(0.0), w(1.0);    /* original C++ signature */
     @overload
     def __init__(self) -> None:
         pass
-    # constexpr ImPlot3DQuat(double _x, double _y, double _z, double _w) : x(_x), y(_y), z(_z), w(_w) {}    /* original C++ signature */
+    # constexpr ImPlot3DQuat(double _x, double _y, double _z, double _w) : x(_x), y(_y), z(_z), w(_w);    /* original C++ signature */
     @overload
     def __init__(self, _x: float, _y: float, _z: float, _w: float) -> None:
         pass
@@ -1698,21 +1769,21 @@ class Quat:
     def __mul__(self, rhs: Quat) -> Quat:
         """Quaternion multiplication"""
         pass
-    # IMPLOT3D_API ImPlot3DQuat& Normalize();    /* original C++ signature */
-    def normalize(self) -> Quat:
-        """Normalize the quaternion in place"""
-        pass
     # IMPLOT3D_API ImPlot3DPoint operator*(const ImPlot3DPoint& point) const;    /* original C++ signature */
     @overload
     def __mul__(self, point: Point) -> Point:
         """Rotate a 3D point using the quaternion"""
         pass
+    # IMPLOT3D_API ImPlot3DQuat& Normalize();    /* original C++ signature */
+    def normalize(self) -> Quat:
+        """Normalize the quaternion in place"""
+        pass
     # Comparison operators
     # IMPLOT3D_API bool operator==(const ImPlot3DQuat& rhs) const;    /* original C++ signature */
-    def __eq__(self, rhs: Quat) -> bool:
+    def __eq__(self, rhs: object) -> bool:
         pass
     # IMPLOT3D_API bool operator!=(const ImPlot3DQuat& rhs) const;    /* original C++ signature */
-    def __ne__(self, rhs: Quat) -> bool:
+    def __ne__(self, rhs: object) -> bool:
         pass
     # IMPLOT3D_API static ImPlot3DQuat Slerp(const ImPlot3DQuat& q1, const ImPlot3DQuat& q2, double t);    /* original C++ signature */
     @staticmethod
@@ -1728,6 +1799,7 @@ class Quat:
 # [SECTION] ImPlot3DStyle
 # -----------------------------------------------------------------------------
 
+# struct ImPlot3DStyle    /* original C++ signature */
 class Style:
     """
     (has support for copy.copy)
@@ -1761,11 +1833,11 @@ class Style:
     # ImVec2 LegendSpacing;    /* original C++ signature */
     legend_spacing: ImVec2  # Spacing between legend entries
     # Colors
-    # inline ImVec4 GetColor(ImPlot3DCol idx) const { return Colors[idx]; }    /* original C++ signature */
+    # inline ImVec4 GetColor(ImPlot3DCol idx) const;    /* original C++ signature */
     def get_color(self, idx: Col) -> ImVec4:
         """(private API)"""
         pass
-    # inline void SetColor(ImPlot3DCol idx, const ImVec4& col) { Colors[idx] = col; }    /* original C++ signature */
+    # inline void SetColor(ImPlot3DCol idx, const ImVec4& col);    /* original C++ signature */
     def set_color(self, idx: Col, col: ImVec4Like) -> None:
         """(private API)"""
         pass
@@ -1808,7 +1880,7 @@ class Style:
 # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  AUTOGENERATED CODE END !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 ###############################################################################
-# MANUAL BINDINGS BELOW
+# Python helpers (manual bindings)
 ###############################################################################
 
 # Sets an axis' ticks and optionally the labels for the next plot. To keep the default ticks, set #keep_default=true.
@@ -1821,7 +1893,7 @@ def setup_axis_ticks(
     n_ticks: int,
     labels: List[str] | None = None,
     keep_default: bool = False,
-):
+) -> None:
     pass
 
 # Sets an axis' ticks and optionally the labels for the next plot. To keep the default ticks, set #keep_default=true.
@@ -1832,7 +1904,7 @@ def setup_axis_ticks(
     values: List[float],
     labels: List[str] | None = None,
     keep_default: bool = False,
-):
+) -> None:
     pass
 
 # OBSOLETED in v0.4 (from February 2026)

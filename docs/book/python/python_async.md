@@ -4,7 +4,7 @@ _(Since v1.92.6)_
 
 ImGui Bundle provides async/await support that enables **true parallel execution** of Python code alongside GUI rendering. This allows your Python computations to run at full speed while the GUI remains responsive.
 
-_Note: an async execution mode is also available for Jupyter notebooks; see [Notebook Usage](notebook_runners.md) for details._
+_Note: an async execution mode is also available for Jupyter notebooks; see [Notebook Usage](notebook_runners.ipynb) for details._
 
 ## Overview
 
@@ -13,7 +13,7 @@ _Note: an async execution mode is also available for Jupyter notebooks; see [Not
 - You need to perform computations while the GUI is running
 - You're building data visualization dashboards with live updates
 - You want to integrate ImGui into async Python applications
-- You're working in Jupyter notebooks (see [Notebook Usage](notebook_runners.md))
+- You're working in Jupyter notebooks (see [Notebook Usage](notebook_runners.ipynb))
 
 
 ## Quick Example
@@ -23,7 +23,7 @@ Here's a simple example showing parallel execution:
 ```python
 import asyncio
 import time
-from imgui_bundle import immapp, imgui, hello_imgui, imgui_md
+from imgui_bundle import immapp, imgui, hello_imgui
 
 
 GUI_FINISHED = False
@@ -65,7 +65,7 @@ if __name__ == "__main__":
 ```
 
 Also see
-[`demos_immapp/demo_run_async.py`](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_immapp/demo_run_async.py)
+[`demos_python_specifics/demo_run_async.py`](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_python_specifics/demo_run_async.py)
 
 
 ## Automatic FPS Optimization
@@ -141,6 +141,48 @@ async def my_computation():
 ```
 
 Without `await asyncio.sleep(0)`, the GUI will freeze because asyncio can't switch between tasks.
+
+
+## In the browser
+
+The same code runs in the browser, with [Pyodide](https://pyodide.org), whose event loop is the browser's:
+- Start the app with `asyncio.ensure_future(main())`: `asyncio.run()` fails there, an event loop runs already.
+- Yield with a short sleep (e.g. `await asyncio.sleep(0.02)`), after a slice of work: the browser draws the page only while Python sleeps, and `await asyncio.sleep(0)` would freeze it.
+
+The demo `demo_run_async.py` does both (it runs in the [playground](https://imgui-bundle.pages.dev/playground/?demo=demo_run_async.py)).
+
+## Downloads that do not block the GUI
+
+`immapp.start_download()` starts an HTTP request in the background, from a GUI function. It works with `immapp.run` and `immapp.run_async`, on the desktop (in a thread) and in the browser (with a fetch). Look at the result's `done` at each frame:
+
+```python
+from imgui_bundle import imgui, immapp
+
+download: immapp.Download | None = None
+data, error = b"", ""
+
+
+def gui() -> None:
+    global download, data, error
+    if imgui.button("Download"):
+        download = immapp.start_download("https://example.com/data.json")
+    if download is not None and download.done:
+        data, error = download.data, download.error
+        download = None
+    if download is not None:
+        imgui.text("Downloading...")
+    elif error:
+        imgui.text(error)
+
+
+immapp.run(gui)
+```
+
+- `error` is empty on success. Otherwise it gives the HTTP status and the start of the body, where web APIs explain their errors (`HTTP 429 Too Many Requests: ...`), or the network failure.
+- `status` gives the HTTP status, and `data` the body, also with an error status.
+- `method="POST"` with `json_body=...` sends JSON. `timeout_s` (30 s by default) limits the wait for the answer.
+- `headers={...}` adds HTTP headers, e.g. an API key: `{"Authorization": "Bearer <key>"}`.
+- `immapp.download_url_bytes()` waits until the data is there: fine in a script, but it freezes a GUI meanwhile.
 
 
 ## Troubleshooting

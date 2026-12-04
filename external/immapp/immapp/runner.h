@@ -3,7 +3,7 @@
 #ifdef IMGUI_BUNDLE_WITH_IMGUI_NODE_EDITOR
 #include "imgui-node-editor/imgui_node_editor.h"
 #endif
-#include "imgui_md_wrapper/imgui_md_wrapper.h"
+#include "imgui_rich_md/rich_md.h"
 
 #include <optional>
 
@@ -48,20 +48,28 @@ namespace ImmApp
         // If true, then iam_update_begin_frame() and iam_clip_update() will be called automatically at each frame
         bool withImAnim = false;
 
+        // Set withLatex=true to enable native LaTeX math rendering in markdown
+        // (via MicroTeX). Implies withMarkdown=true. The $...$ and $$...$$
+        // syntaxes will be parsed as inline / display math formulas.
+        // Requires building with IMGUI_BUNDLE_WITH_MICROTEX=ON (default when FreeType is available).
+        bool withLatex = false;
+
 #ifdef IMGUI_BUNDLE_WITH_IMGUI_NODE_EDITOR
-        // You can tweak NodeEditorConfig (but this is optional)
+        // You can tweak NodeEditorConfig (but this is optional).
+        // Without it, ImmApp's node editor sets ForceWindowContentWidthToNodeWidth: widgets inside a node use the node's
+        // width (a config of your own keeps the node editor's default, false).
         std::optional<NodeEditorConfig> withNodeEditorConfig = std::nullopt;
 
-        // If true, the node editor colors will be updated from the ImGui colors
+        // If true, the colors of every node editor follow the ImGui colors
         // (i.e. if using a light theme, the node editor will use a light theme, etc.)
-        // This is called after runnerParams.callbacks.SetupImGuiStyle, in which you can set the ImGui style.
+        // They are set at the start of each ed::Begin(): push your own colors (ed::PushStyleColor) after it.
         // If you set this to false, you can set the node editor style manually.
         // (Note: you can also the theme via RunnerParams.imguiParams.tweakedTheme)
         bool updateNodeEditorColorsFromImguiColors = true;
 #endif
 
         // You can tweak MarkdownOptions (but this is optional)
-        std::optional<ImGuiMd::MarkdownOptions> withMarkdownOptions = std::nullopt;
+        std::optional<RichMd::MarkdownOptions> withMarkdownOptions = std::nullopt;
     };
 
 
@@ -93,6 +101,7 @@ namespace ImmApp
     //     - `with_implot`: if True, then a context for implot will be created/destroyed automatically
     //     - `with_markdown` / `with_markdown_options`: if specified, then  the markdown context will be initialized
     //       (i.e. required fonts will be loaded)
+    //     - `with_latex`: if True, enable native LaTeX math rendering in markdown (implies with_markdown)
     //     - `with_node_editor` / `with_node_editor_config`: if specified, then a context for imgui_node_editor
     //       will be created automatically.
     void Run(
@@ -113,10 +122,11 @@ namespace ImmApp
         bool withNodeEditor = false,
         bool withTexInspect = false,
         bool withImAnim = false,
+        bool withLatex = false,
 #ifdef IMGUI_BUNDLE_WITH_IMGUI_NODE_EDITOR
         const std::optional<NodeEditorConfig>& withNodeEditorConfig = std::nullopt,
 #endif
-        const std::optional<ImGuiMd::MarkdownOptions> & withMarkdownOptions = std::nullopt
+        const std::optional<RichMd::MarkdownOptions> & withMarkdownOptions = std::nullopt
     );
 
     // Run an application with markdown
@@ -137,10 +147,11 @@ namespace ImmApp
         bool withNodeEditor = false,
         bool withTexInspect = false,
         bool withImAnim = false,
+        bool withLatex = false,
 #ifdef IMGUI_BUNDLE_WITH_IMGUI_NODE_EDITOR
         const std::optional<NodeEditorConfig>& withNodeEditorConfig = std::nullopt,
 #endif
-        const std::optional<ImGuiMd::MarkdownOptions> & withMarkdownOptions = std::nullopt
+        const std::optional<RichMd::MarkdownOptions> & withMarkdownOptions = std::nullopt
     );
 
 
@@ -191,7 +202,7 @@ namespace ImmApp
 
 
 // =========================== HelloImGui::ManualRender ==================================
-// @@md#HelloImGui::ManualRender
+// ::code ImmApp::ManualRender
 
     namespace ManualRender
     {
@@ -228,10 +239,12 @@ namespace ImmApp
             bool withMarkdown = false,
             bool withNodeEditor = false,
             bool withTexInspect = false,
+            bool withImAnim = false,
+            bool withLatex = false,
 #ifdef IMGUI_BUNDLE_WITH_IMGUI_NODE_EDITOR
             const std::optional<NodeEditorConfig>& withNodeEditorConfig = std::nullopt,
 #endif
-            const std::optional<ImGuiMd::MarkdownOptions> & withMarkdownOptions = std::nullopt
+            const std::optional<RichMd::MarkdownOptions> & withMarkdownOptions = std::nullopt
         );
 
         // Renders the current frame. Should be called regularly to maintain the application's responsiveness.
@@ -243,6 +256,6 @@ namespace ImmApp
         void TearDown();
     } // namespace ManualRender
 
-// @@md
+// ::endcode
 
 } // namespace ImmApp

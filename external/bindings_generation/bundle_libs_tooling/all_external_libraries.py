@@ -9,7 +9,7 @@ def lib_glfw() -> ExternalLibrary:
     return ExternalLibrary(
         name="glfw",
         official_git_url="https://github.com/glfw/glfw.git",
-        official_branch="3.3-stable",
+        pinned_tag="3.5.1",  # the GLFW of the desktop Python wheel (a shared library, for pyGLFW too)
         is_published_in_python=False
     )
 
@@ -78,32 +78,57 @@ def lib_imgui_knobs() -> ExternalLibrary:
     )
 
 
+def lib_imgui_kit() -> ExternalLibrary:
+    return ExternalLibrary(
+        name="imgui_kit",
+        official_git_url="https://github.com/pthom/imgui_kit.git",
+        official_branch="main",
+    )
+
+
+def lib_imgui_touch() -> ExternalLibrary:
+    return ExternalLibrary(
+        name="imgui_touch",
+        official_git_url="https://github.com/pthom/imgui_touch.git",
+        official_branch="main",
+    )
+
+
 def lib_imgui_node_editor() -> ExternalLibrary:
     return ExternalLibrary(
         name="imgui-node-editor",
         official_git_url="https://github.com/thedmd/imgui-node-editor.git",
-        official_branch="develop",
+        official_branch="master",
         fork_git_url="https://github.com/pthom/imgui-node-editor.git",
     )
 
 
 def lib_imgui_md() -> ExternalLibrary:
+    # The markdown stack (imgui_rich_md): the library at external/imgui_rich_md, the bundle's bindings and
+    # host at external/imgui_md (the historical name, which is also the Python module's name)
     return ExternalLibrary(
-        name="imgui_md",
-        official_git_url="https://github.com/mekhontsev/imgui_md",
+        name="imgui_rich_md",
+        official_git_url="https://github.com/pthom/imgui_rich_md.git",
         official_branch="main",
-        fork_git_url="https://github.com/pthom/imgui_md.git",
+        custom_git_folder="imgui_rich_md/imgui_rich_md",
     )
 
 
-def lib_md4c() -> ExternalLibrary:
+
+def lib_microtex() -> ExternalLibrary:
     return ExternalLibrary(
-        name="md4c",
-        official_git_url="https://github.com/mity/md4c",
-        official_branch="master",
-        custom_git_folder="imgui_md/md4c",
+        name="imgui_microtex",
+        official_git_url="https://github.com/NanoMichael/MicroTeX.git",
+        official_branch="openmath",
+        fork_git_url="https://github.com/pthom/MicroTeX.git",
+        # fork_branch defaults to "imgui_bundle"
+        custom_git_folder="imgui_microtex/MicroTeX",
         is_sub_library=True,
-        is_published_in_python=False
+        # We DO publish a thin Python wrapper around MicroTeX (see
+        # external/imgui_microtex/bindings/{generate_imgui_microtex.py,
+        # pybind_imgui_microtex.cpp}). Without this flag, libs_bindings_all
+        # both skips regen for it and removes pybind_imgui_microtex.cpp from
+        # all_pybind_files.cmake.
     )
 
 
@@ -168,6 +193,7 @@ def lib_implot() -> ExternalLibrary:
         fork_branch="imgui_bundle"
     )
 
+
 def lib_implot3d() -> ExternalLibrary:
     return ExternalLibrary(
         name="implot3d",
@@ -179,11 +205,12 @@ def lib_implot3d() -> ExternalLibrary:
 
 
 def lib_imspinner() -> ExternalLibrary:
-    # We use a copy of the library source for the moment, instead of a fork
     return ExternalLibrary(
         name="imspinner",
-        # official_git_url="https://github.com/dalerank/imspinner.git",
-        #official_branch="master"
+        official_git_url="https://github.com/dalerank/imspinner.git",
+        fork_git_url="https://github.com/pthom/imspinner.git",
+        official_branch="master",
+        fork_branch="imgui_bundle"
     )
 
 
@@ -233,9 +260,11 @@ ALL_LIBS = [
     lib_im_file_dialog(),
     lib_imgui_command_palette(),
     lib_imgui_knobs(),
+    lib_imgui_kit(),
+    lib_imgui_touch(),
     lib_imgui_node_editor(),
     lib_imgui_md(),
-    lib_md4c(),
+    lib_microtex(),
     lib_imgui_tex_inspect(),
     lib_imgui_toggle(),
     lib_imgui_color_text_edit(),
@@ -257,7 +286,7 @@ def published_libs() -> List[ExternalLibrary]:
     return r
 
 
-def reattach_all_submodules():
+def reattach_all_submodules() -> None:
     """
     Will remove existing git remotes
     Then add two remotes if it is a fork
@@ -273,20 +302,20 @@ def reattach_all_submodules():
             lib.run_reattach_submodule()
 
 
-def pull_all_submodules():
+def pull_all_submodules() -> None:
     for lib in ALL_LIBS:
         if lib.is_submodule():
             print(lib.name)
             lib.run_pull()
 
 
-def fetch_all_submodules():
+def fetch_all_submodules() -> None:
     for lib in ALL_LIBS:
         if lib.is_submodule():
             print(lib.name)
             lib.cmd_fetch_all().run()
 
-def check_new_changes_in_official():
+def check_new_changes_in_official() -> None:
     unchanged = []
     changed = []
     for lib in ALL_LIBS:
@@ -312,7 +341,7 @@ def find_lib(name: str) -> ExternalLibrary:
     return matches[0]
 
 
-def show_libs_info():
+def show_libs_info() -> None:
     """Print a table of all external libraries with their remotes and paths."""
     print(f"{'NAME':<25s} {'FORK':<53s} {'OFFICIAL':<53s} {'PATH'}")
     print("-" * 170)
@@ -323,7 +352,7 @@ def show_libs_info():
             print(f"{lib.name_snake_case():<25s} {fork:<53s} {official:<53s} {lib.git_folder_relative_path()}")
 
 
-def show_lib_upstream_log(name: str):
+def show_lib_upstream_log(name: str) -> None:
     """Show new commits in official upstream that are not yet in the fork branch."""
     import subprocess
     lib = find_lib(name)
@@ -332,14 +361,14 @@ def show_lib_upstream_log(name: str):
     subprocess.run(cmd_str, shell=True, cwd=lib.git_folder_abs_path())
 
 
-def rebase_lib(name: str):
+def rebase_lib(name: str) -> None:
     """Tag and rebase a fork library on its official upstream."""
     lib = find_lib(name)
     assert lib.fork_git_url, f"'{name}' ({lib.name}) is not a fork"
     lib.cmd_rebase_fork_on_official_changes().run()
 
 
-def tag_lib(name: str):
+def tag_lib(name: str) -> None:
     """Push a date tag to a fork library."""
     import os
     lib = find_lib(name)

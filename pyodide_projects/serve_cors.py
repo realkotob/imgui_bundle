@@ -15,30 +15,51 @@ Example:
 """
 
 from http.server import HTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+from urllib.parse import urlparse
+from typing import Any
 import argparse
 import sys
+
+# The bundle's icon, for a browser that asks for /favicon.ico (a page that declares no icon)
+FAVICON = Path(__file__).resolve().parent.parent / "logo" / "favicons" / "favicon.ico"
 
 
 class CORSRequestHandler(SimpleHTTPRequestHandler):
     """HTTP request handler with CORS headers for Pyodide compatibility."""
 
-    def end_headers(self):
+    def end_headers(self) -> None:
         # Required for SharedArrayBuffer support (used by Pyodide threading)
         # See: https://pyodide.org/en/stable/usage/quickstart.html#serving-pyodide
         self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
         self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
 
-        # Allow cross-origin requests
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', '*')
+        # Cross-origin requests from a page served by this machine (another local port), not from any web site open
+        # in the browser
+        origin = self.headers.get('Origin', '')
+        if urlparse(origin).hostname in ('localhost', '127.0.0.1', '::1'):
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Access-Control-Allow-Methods', 'GET, OPTIONS')
+            self.send_header('Access-Control-Allow-Headers', '*')
 
         # Cache control for development
         self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
 
         SimpleHTTPRequestHandler.end_headers(self)
 
-    def do_OPTIONS(self):
+    def do_GET(self) -> None:
+        """The bundle's icon, when the served folder has none"""
+        if self.path == "/favicon.ico" and not Path(self.translate_path(self.path)).is_file() and FAVICON.is_file():
+            data = FAVICON.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/x-icon")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        else:
+            super().do_GET()
+
+    def do_OPTIONS(self) -> None:
         """Handle CORS preflight requests."""
         self.send_response(200)
         self.send_header('Access-Control-Allow-Origin', '*')
@@ -46,7 +67,7 @@ class CORSRequestHandler(SimpleHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Headers', '*')
         self.end_headers()
 
-    def log_message(self, format, *args):
+    def log_message(self, format: str, *args: Any) -> None:
         """Override to add color and better formatting."""
         # Color codes
         GREEN = '\033[92m'
@@ -65,7 +86,7 @@ class CORSRequestHandler(SimpleHTTPRequestHandler):
         sys.stderr.write(f"{color}[{self.log_date_time_string()}] {format % args}{RESET}\n")
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(
         description='HTTP server with CORS headers for Pyodide testing',
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -88,17 +109,18 @@ Test Pages:
     print("  Pyodide Test Server")
     print("=" * 70)
     print(f"\n  📡 Server: http://localhost:{args.port}/")
-    print(f"\n  Press Ctrl+C to stop")
+    print("\n  Press Ctrl+C to stop")
     print("=" * 70)
     print()
 
-    server = HTTPServer(('', args.port), CORSRequestHandler)
+    server = HTTPServer(('127.0.0.1', args.port), CORSRequestHandler)  # this machine only
 
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\n\n✓ Server stopped.")
         return 0
+    return 0
 
 
 if __name__ == '__main__':

@@ -8,13 +8,144 @@
 # and is generally very close to the C++ version. Comments, docs are identical.
 ###############################################################################
 # ruff: noqa: F403, F405, B008
+# mypy: disable-error-code="overload-cannot-match, overload-overlap, call-arg"
+"""Dear ImGui's internal API (imgui_internal.h): the functions and structures that the widgets are built with.
+
+Use it to write custom widgets, or to reach what the public API does not expose. It may change between versions
+of Dear ImGui, without notice.
+"""
+
 from typing import Any, Tuple, Optional, Callable, overload
 import enum
 import numpy as np
 
-from imgui_bundle.imgui import *
+# from imgui_bundle.imgui import *
+from imgui_bundle.imgui import (
+    ButtonFlags,
+    ChildFlags,
+    Col,
+    ColorEditFlags,
+    ComboFlags,
+    Cond,
+    ConfigFlags,
+    DataType,
+    Dir,
+    DockNodeFlags,
+    DragDropFlags,
+    HoveredFlags,
+    ID,
+    IM_COL32,
+    IO,
+    ImDrawCmd,
+    ImDrawData,
+    ImDrawFlags,
+    ImDrawList,
+    ImDrawListSplitter,
+    ImFont,
+    ImFontAtlas,
+    ImFontAtlasRect,
+    ImFontBaked,
+    ImFontConfig,
+    ImFontFlags,
+    ImFontGlyph,
+    ImS16,
+    ImS32,
+    ImS64,
+    ImS8,
+    ImTextureData,
+    ImTextureFormat,
+    ImTextureID,
+    ImTextureRect,
+    ImTextureRef,
+    ImTextureStatus,
+    ImU16,
+    ImU32,
+    ImU64,
+    ImU8,
+    ImVec2,
+    ImVec2Like,
+    ImVec4,
+    ImVec4Like,
+    ImVector_ColorMod,
+    ImVector_FocusScopeData,
+    ImVector_GroupData,
+    ImVector_ID,
+    ImVector_ImDrawChannel,
+    ImVector_ImDrawList_ptr,
+    ImVector_ImFontAtlas_ptr,
+    ImVector_ImTextureData_ptr,
+    ImVector_ImTextureRect,
+    ImVector_ImU32,
+    ImVector_ImVec2,
+    ImVector_InputEvent,
+    ImVector_ItemFlags,
+    ImVector_KeyRoutingData,
+    ImVector_ListClipperData,
+    ImVector_ListClipperRange,
+    ImVector_MultiSelectTempData,
+    ImVector_OldColumnData,
+    ImVector_OldColumns,
+    ImVector_PopupData,
+    ImVector_PtrOrIndex,
+    ImVector_SettingsHandler,
+    ImVector_ShrinkWidthItem,
+    ImVector_StackLevelInfo,
+    ImVector_StyleMod,
+    ImVector_TabItem,
+    ImVector_TableColumnSortSpecs,
+    ImVector_TableHeaderData,
+    ImVector_TableInstanceData,
+    ImVector_TableTempData,
+    ImVector_TreeNodeStackData,
+    ImVector_ViewportP_ptr,
+    ImVector_WindowStackData,
+    ImVector_Window_ptr,
+    ImVector_char,
+    ImVector_float,
+    ImVector_int,
+    ImVector_uchar,
+    ImWchar,
+    InputTextCallback,
+    InputTextFlags,
+    Key,
+    KeyChord,
+    KeyData,
+    ListClipper,
+    MouseButton,
+    MouseCursor,
+    MouseSource,
+    MultiSelectIO,
+    Payload,
+    PlatformIO,
+    PlatformImeData,
+    PlatformMonitor,
+    PopupFlags,
+    PopupFlags_,
+    SizeCallback,
+    SliderFlags,
+    SortDirection,
+    Storage,
+    StoragePair,
+    Style,
+    StyleVar,
+    TabBarFlags,
+    TabItemFlags,
+    TableColumnFlags,
+    TableColumnSortSpecs,
+    TableFlags,
+    TableSortSpecs,
+    TextBuffer,
+    TreeNodeFlags,
+    Viewport,
+    WindowClass,
+    WindowFlags,
+)
 
+ImVector_Window = ImVector_Window_ptr
+# typedef int ImDrawTextFlags;    /* original C++ signature */
 ImDrawTextFlags = int
+uchar = int
+char = str
 
 ##################################################
 #    Manually inserted code (typedefs, etc.)
@@ -43,45 +174,67 @@ typedef int ImGuiSeparatorFlags;        // -> enum ImGuiSeparatorFlags_     // F
 typedef int ImGuiTextFlags;             // -> enum ImGuiTextFlags_          // Flags: for TextEx()
 typedef int ImGuiTooltipFlags;          // -> enum ImGuiTooltipFlags_       // Flags: for BeginTooltipEx()
 """
+# typedef unsigned int ImGuiDataAuthority;    /* original C++ signature */
 DataAuthority = int  #         // -> enum DataAuthority_      // Enum: for storing the source authority (dock node vs window) of a field
+# typedef int ImGuiLayoutType;    /* original C++ signature */
 LayoutType = int  #            // -> enum LayoutType_         // Enum: Horizontal or vertical
+# typedef int ImGuiActivateFlags;    /* original C++ signature */
 ActivateFlags = int  #         // -> enum ActivateFlags_      // Flags: for navigation/focus function (will be for ActivateItem() later)
+# typedef int ImGuiDebugLogFlags;    /* original C++ signature */
 DebugLogFlags = int  #         // -> enum DebugLogFlags_      // Flags: for ShowDebugLogWindow(), g.DebugLogFlags
 InputFlags = int  #            // -> enum ImGuiInputFlags_         // Flags: for IsKeyPressed(), IsMouseClicked(), SetKeyOwner(), SetItemKeyOwner() etc.
 ItemFlags = int  #             // -> enum ItemFlags_          // Flags: for PushItemFlag()
+# typedef int ImGuiItemStatusFlags;    /* original C++ signature */
 ItemStatusFlags = int  #       // -> enum ItemStatusFlags_    // Flags: for DC.LastItemStatusFlags
+# typedef int ImGuiOldColumnFlags;    /* original C++ signature */
 OldColumnFlags = int  #        // -> enum OldColumnFlags_     // Flags: for BeginColumns()
 NavHighlightFlags = int  #     // -> enum NavHighlightFlags_  // Flags: for RenderNavHighlight()
 NavDirSourceFlags = int  #     // -> enum NavDirSourceFlags_  // Flags: for GetNavInputAmount2d()
+# typedef int ImGuiNavMoveFlags;    /* original C++ signature */
 NavMoveFlags = int  #          // -> enum NavMoveFlags_       // Flags: for navigation requests
+# typedef int ImGuiNextItemDataFlags;    /* original C++ signature */
 NextItemDataFlags = int  #     // -> enum NextItemDataFlags_  // Flags: for SetNextItemXXX() functions
+# typedef int ImGuiNextWindowDataFlags;    /* original C++ signature */
 NextWindowDataFlags = int  #   // -> enum NextWindowDataFlags_// Flags: for SetNextWindowXXX() functions
+# typedef int ImGuiScrollFlags;    /* original C++ signature */
 ScrollFlags = int  #           // -> enum ScrollFlags_        // Flags: for ScrollToItem() and navigation requests
+# typedef int ImGuiSeparatorFlags;    /* original C++ signature */
 SeparatorFlags = int  #        // -> enum SeparatorFlags_     // Flags: for SeparatorEx()
+# typedef int ImGuiTextFlags;    /* original C++ signature */
 TextFlags = int  #             // -> enum TextFlags_          // Flags: for TextEx()
+# typedef int ImGuiTooltipFlags;    /* original C++ signature */
 TooltipFlags = int  #          // -> enum TooltipFlags_       // Flags: for BeginTooltipEx()
+# typedef int ImGuiTypingSelectFlags;    /* original C++ signature */
 TypingSelectFlags = int
+# typedef int ImGuiFocusRequestFlags;    /* original C++ signature */
 FocusRequestFlags = int
+# typedef int ImGuiWindowRefreshFlags;    /* original C++ signature */
 WindowRefreshFlags = int
 MultiSelectFlags = int
+# typedef int ImGuiLogFlags;    /* original C++ signature */
 LogFlags = int
+# typedef int ImGuiNavRenderCursorFlags;    /* original C++ signature */
 NavRenderCursorFlags = int
 ImFontAtlasRectId = int  # An identifier to a rectangle in the atlas. -1 when invalid. The rectangle may move, use GetCustomRect() to retrieve it.
 
 TypingSelectFlags_None = 0
 NavHighlightFlags_None = 0
 NavRenderCursorFlags_None = 0
+# typedef void* ImFileHandle;    /* original C++ signature */
 ImFileHandle = Any
 
 # // Our current column maximum is 64 but we may raise that in the future.
 # typedef ImS8 ImGuiTableColumnIdx;
 # typedef ImU8 ImGuiTableDrawChannelIdx;
+# typedef ImS16 ImGuiTableColumnIdx;    /* original C++ signature */
 TableColumnIdx = int
+# typedef ImU16 ImGuiTableDrawChannelIdx;    /* original C++ signature */
 TableDrawChannelIdx = int
 SelectionUserData = int
 
 PopupFlags_None = PopupFlags_.none
 
+# typedef ImS16 ImGuiKeyRoutingIndex;    /* original C++ signature */
 KeyRoutingIndex = int
 
 # Disable black formatter
@@ -91,7 +244,7 @@ KeyRoutingIndex = int
 ##################################################
 # <litgen_stub> // Autogenerated code below! Do not edit!
 ####################    <generated_from:imgui_internal.h>    ####################
-# dear imgui, v1.92.7
+# dear imgui, v1.93.1
 # (internal structures/api)
 
 # You may use this file to debug, understand or extend Dear ImGui features but we don't provide any guarantee of forward compatibility.
@@ -129,7 +282,7 @@ KeyRoutingIndex = int
 # // [SECTION] ImGuiContext (main imgui context)
 # // [SECTION] ImGuiWindowTempData, ImGuiWindow
 # // [SECTION] Tab bar, Tab item support
-# // [SECTION] Table support
+# // [SECTION] Table support + internal API
 # // [SECTION] ImGui internal API
 # // [SECTION] ImFontLoader
 # // [SECTION] ImFontAtlas internal API
@@ -143,16 +296,6 @@ KeyRoutingIndex = int
 # -----------------------------------------------------------------------------
 # [SECTION] Header mess
 # -----------------------------------------------------------------------------
-
-#
-# Adaptations for ImGui Bundle are noted with [ADAPT_IMGUI_BUNDLE]
-#
-# [ADAPT_IMGUI_BUNDLE]
-# #ifdef IMGUI_BUNDLE_PYTHON_API
-#
-# #endif
-#
-# [/ADAPT_IMGUI_BUNDLE]
 
 # Enable SSE intrinsics if available
 # Emscripten has partial SSE 4.2 support where _mm_crc32_u32 is not available. See https://emscripten.org/docs/porting/simd.html#id11 and #8213
@@ -184,12 +327,6 @@ KeyRoutingIndex = int
 # Use your programming IDE "Go to definition" facility on the names of the center columns to find the actual flags/enum lists.
 
 # Flags
-# [ADAPT_IMGUI_BUNDLE]
-# #ifdef IMGUI_BUNDLE_PYTHON_API
-#
-# #endif
-#
-# [/ADAPT_IMGUI_BUNDLE]
 
 # Table column indexing
 
@@ -213,6 +350,9 @@ KeyRoutingIndex = int
 
 # Debug Logging for ShowDebugLogWindow(). This is designed for relatively rare events so please don't spam.
 
+# Debug options (also see ones on top of imgui.cpp)
+##define IMGUI_DEBUG_BOXSELECT
+
 # "Paranoid" Debug Asserts are meant to only be enabled during specific debugging/work, otherwise would slow down the code too much.
 # We currently don't have many of those so the effect is currently negligible, but onward intent to add more aggressive ones in the code.
 ##define IMGUI_DEBUG_PARANOID
@@ -220,6 +360,12 @@ KeyRoutingIndex = int
 ##define IM_FLOOR IM_TRUNC             // [OBSOLETE] Renamed in 1.90.0 (Sept 2023)
 
 # Hint for branch prediction
+# #if (defined(__cplusplus) && (__cplusplus >= 202002L)) || (defined(_MSVC_LANG) && (_MSVC_LANG >= 202002L))
+#
+# #else
+#
+# #endif
+#
 
 # Enforce cdecl calling convention for functions called by the standard library, in case compilation settings changed the default to e.g. __vectorcall
 
@@ -256,6 +402,7 @@ KeyRoutingIndex = int
 # - Helper: ImPool<>
 # - Helper: ImChunkStream<>
 # - Helper: ImGuiTextIndex
+# - Helper: ImGuiTextFilterItem
 # - Helper: ImGuiStorage
 # -----------------------------------------------------------------------------
 
@@ -280,24 +427,24 @@ def im_alpha_blend_colors(col_a: ImU32, col_b: ImU32) -> ImU32:
     pass
 
 # Helpers: Bit manipulation
-# inline bool             ImIsPowerOfTwo(int v)               { return v != 0 && (v & (v - 1)) == 0; }    /* original C++ signature */
+# inline bool             ImIsPowerOfTwo(int v);    /* original C++ signature */
 @overload
 def im_is_power_of_two(v: int) -> bool:
     """(private API)"""
     pass
 
-# inline bool             ImIsPowerOfTwo(ImU64 v)             { return v != 0 && (v & (v - 1)) == 0; }    /* original C++ signature */
+# inline bool             ImIsPowerOfTwo(ImU64 v);    /* original C++ signature */
 @overload
 def im_is_power_of_two(v: ImU64) -> bool:
     """(private API)"""
     pass
 
-# inline int              ImUpperPowerOfTwo(int v)            { v--; v |= v >> 1; v |= v >> 2; v |= v >> 4; v |= v >> 8; v |= v >> 16; v++; return v; }    /* original C++ signature */
+# inline int              ImUpperPowerOfTwo(int v);    /* original C++ signature */
 def im_upper_power_of_two(v: int) -> int:
     """(private API)"""
     pass
 
-# inline unsigned int     ImCountSetBits(unsigned int v)      { unsigned int count = 0; while (v > 0) { v = v & (v - 1); count++; } return count; }    /* original C++ signature */
+# inline unsigned int     ImCountSetBits(unsigned int v);    /* original C++ signature */
 def im_count_set_bits(v: int) -> int:
     """(private API)"""
     pass
@@ -308,7 +455,7 @@ def im_memdup(src: Any, size: int) -> Any:
     """Duplicate a chunk of memory."""
     pass
 
-# inline bool             ImCharIsBlankW(unsigned int c)  { return c == ' ' || c == '\t' || c == 0x3000; }    /* original C++ signature */
+# inline bool             ImCharIsBlankW(unsigned int c);    /* original C++ signature */
 def im_char_is_blank_w(c: int) -> bool:
     """(private API)"""
     pass
@@ -321,16 +468,12 @@ def im_text_find_previous_utf8_codepoint(in_text_start: str, in_p: str) -> str:
     """return previous UTF-8 code-point."""
     pass
 
-# IMGUI_API const char*   ImTextFindValidUtf8CodepointEnd(const char* in_text_start, const char* in_text_end, const char* in_p);      /* original C++ signature */
-def im_text_find_valid_utf8_codepoint_end(in_text_start: str, in_text_end: str, in_p: str) -> str:
-    """return previous UTF-8 code-point if 'in_p' is not the end of a valid one."""
-    pass
-
 # IMGUI_API int           ImTextCountLines(const char* in_text, const char* in_text_end);                                             /* original C++ signature */
-def im_text_count_lines(in_text: str, in_text_end: str) -> int:
+def im_text_count_lines(in_text: str) -> int:
     """return number of lines taken by text. trailing carriage return doesn't count as an extra line."""
     pass
 
+# enum ImDrawTextFlags_    /* original C++ signature */
 class ImDrawTextFlags_(enum.IntFlag):
     """Helpers: High-level text functions (DO NOT USE!!! THIS IS A MINIMAL SUBSET OF LARGER UPCOMING CHANGES)"""
 
@@ -348,15 +491,11 @@ class ImDrawTextFlags_(enum.IntFlag):
 
 # IMGUI_API const char*   ImFontCalcWordWrapPositionEx(ImFont* font, float size, const char* text, const char* text_end, float wrap_width, ImDrawTextFlags flags = 0);    /* original C++ signature */
 def im_font_calc_word_wrap_position_ex(
-    font: ImFont, size: float, text: str, text_end: str, wrap_width: float, flags: ImDrawTextFlags = 0
+    font: ImFont, size: float, text: str, wrap_width: float, flags: ImDrawTextFlags = 0
 ) -> str:
     pass
 
-# IMGUI_API const char*   ImTextCalcWordWrapNextLineStart(const char* text, const char* text_end, ImDrawTextFlags flags = 0);     /* original C++ signature */
-def im_text_calc_word_wrap_next_line_start(text: str, text_end: str, flags: ImDrawTextFlags = 0) -> str:
-    """trim trailing space and find beginning of next line"""
-    pass
-
+# enum ImWcharClass    /* original C++ signature */
 class ImWcharClass(enum.IntFlag):
     """Character classification for word-wrapping logic"""
 
@@ -372,93 +511,133 @@ class ImWcharClass(enum.IntFlag):
 def im_text_init_classifiers() -> None:
     pass
 
-# IMGUI_API void          ImTextClassifierClear(ImU32* bits, unsigned int codepoint_min, unsigned int codepoint_end, ImWcharClass char_class);    /* original C++ signature */
-def im_text_classifier_clear(bits: ImU32, codepoint_min: int, codepoint_end: int, char_class: ImWcharClass) -> None:
-    pass
-
-# IMGUI_API void          ImTextClassifierSetCharClass(ImU32* bits, unsigned int codepoint_min, unsigned int codepoint_end, ImWcharClass char_class, unsigned int c);    /* original C++ signature */
-def im_text_classifier_set_char_class(
-    bits: ImU32, codepoint_min: int, codepoint_end: int, char_class: ImWcharClass, c: int
-) -> None:
-    pass
-
 # Helpers: File System
 
 # - Wrapper for standard libs functions. (Note that imgui_demo.cpp does _not_ use them to keep the code easy to copy)
+
 # - ImMin/ImMax/ImClamp/ImLerp/ImSwap are used by widgets which support variety of types: signed/unsigned int/long long float/double
-# (Exceptionally using templates here but we could also redefine them for those types)
+# (Specialized version ensure that runtime-check pragmas/macros are applied with caller settings. Template version are less reliable in this regards)
+# inline int             ImMin(int lhs, int rhs);    /* original C++ signature */
+@overload
+def im_min(lhs: int, rhs: int) -> int:
+    """(private API)"""
+    pass
+
+# inline float           ImMin(float lhs, float rhs);    /* original C++ signature */
+@overload
+def im_min(lhs: float, rhs: float) -> float:
+    """(private API)"""
+    pass
+
 # - Misc maths helpers
-# inline ImVec2 ImMin(const ImVec2& lhs, const ImVec2& rhs)               { return ImVec2(lhs.x < rhs.x ? lhs.x : rhs.x, lhs.y < rhs.y ? lhs.y : rhs.y); }    /* original C++ signature */
+# inline ImVec2 ImMin(const ImVec2& lhs, const ImVec2& rhs);    /* original C++ signature */
 @overload
 def im_min(lhs: ImVec2Like, rhs: ImVec2Like) -> ImVec2:
     """(private API)"""
     pass
 
-# inline ImVec2 ImMax(const ImVec2& lhs, const ImVec2& rhs)               { return ImVec2(lhs.x >= rhs.x ? lhs.x : rhs.x, lhs.y >= rhs.y ? lhs.y : rhs.y); }    /* original C++ signature */
+# inline int             ImMax(int lhs, int rhs);    /* original C++ signature */
+@overload
+def im_max(lhs: int, rhs: int) -> int:
+    """(private API)"""
+    pass
+
+# inline float           ImMax(float lhs, float rhs);    /* original C++ signature */
+@overload
+def im_max(lhs: float, rhs: float) -> float:
+    """(private API)"""
+    pass
+
+# inline ImVec2 ImMax(const ImVec2& lhs, const ImVec2& rhs);    /* original C++ signature */
 @overload
 def im_max(lhs: ImVec2Like, rhs: ImVec2Like) -> ImVec2:
     """(private API)"""
     pass
 
-# inline ImVec2 ImClamp(const ImVec2& v, const ImVec2&mn, const ImVec2&mx){ return ImVec2((v.x < mn.x) ? mn.x : (v.x > mx.x) ? mx.x : v.x, (v.y < mn.y) ? mn.y : (v.y > mx.y) ? mx.y : v.y); }    /* original C++ signature */
+# inline int             ImClamp(int v, int mn, int mx);    /* original C++ signature */
+@overload
+def im_clamp(v: int, mn: int, mx: int) -> int:
+    """(private API)"""
+    pass
+
+# inline float           ImClamp(float v, float mn, float mx);    /* original C++ signature */
+@overload
+def im_clamp(v: float, mn: float, mx: float) -> float:
+    """(private API)"""
+    pass
+
+# inline ImVec2 ImClamp(const ImVec2& v, const ImVec2&mn, const ImVec2&mx);    /* original C++ signature */
 @overload
 def im_clamp(v: ImVec2Like, mn: ImVec2Like, mx: ImVec2Like) -> ImVec2:
     """(private API)"""
     pass
 
-# inline ImVec2 ImLerp(const ImVec2& a, const ImVec2& b, float t)         { return ImVec2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); }    /* original C++ signature */
+# inline ImVec2 ImLerp(const ImVec2& a, const ImVec2& b, float t);    /* original C++ signature */
 @overload
 def im_lerp(a: ImVec2Like, b: ImVec2Like, t: float) -> ImVec2:
     """(private API)"""
     pass
 
-# inline ImVec2 ImLerp(const ImVec2& a, const ImVec2& b, const ImVec2& t) { return ImVec2(a.x + (b.x - a.x) * t.x, a.y + (b.y - a.y) * t.y); }    /* original C++ signature */
+# inline ImVec2 ImLerp(const ImVec2& a, const ImVec2& b, const ImVec2& t);    /* original C++ signature */
 @overload
 def im_lerp(a: ImVec2Like, b: ImVec2Like, t: ImVec2Like) -> ImVec2:
     """(private API)"""
     pass
 
-# inline ImVec4 ImLerp(const ImVec4& a, const ImVec4& b, float t)         { return ImVec4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t); }    /* original C++ signature */
+# inline ImVec4 ImLerp(const ImVec4& a, const ImVec4& b, float t);    /* original C++ signature */
 @overload
 def im_lerp(a: ImVec4Like, b: ImVec4Like, t: float) -> ImVec4:
     """(private API)"""
     pass
 
-# inline float  ImSaturate(float f)                                       { return (f < 0.0f) ? 0.0f : (f > 1.0f) ? 1.0f : f; }    /* original C++ signature */
+# inline float           ImMod(float a, float b);    /* original C++ signature */
+def im_mod(a: float, b: float) -> float:
+    """(private API)"""
+    pass
+
+# inline float  ImSaturate(float f);    /* original C++ signature */
 def im_saturate(f: float) -> float:
     """(private API)"""
     pass
 
-# inline float  ImLengthSqr(const ImVec2& lhs)                            { return (lhs.x * lhs.x) + (lhs.y * lhs.y); }    /* original C++ signature */
+# inline float  ImLengthSqr(const ImVec2& lhs);    /* original C++ signature */
 @overload
 def im_length_sqr(lhs: ImVec2Like) -> float:
     """(private API)"""
     pass
 
-# inline float  ImLengthSqr(const ImVec4& lhs)                            { return (lhs.x * lhs.x) + (lhs.y * lhs.y) + (lhs.z * lhs.z) + (lhs.w * lhs.w); }    /* original C++ signature */
+# inline float  ImLengthSqr(const ImVec4& lhs);    /* original C++ signature */
 @overload
 def im_length_sqr(lhs: ImVec4Like) -> float:
     """(private API)"""
     pass
 
-# inline float  ImInvLength(const ImVec2& lhs, float fail_value)          { float d = (lhs.x * lhs.x) + (lhs.y * lhs.y); if (d > 0.0f) return ImRsqrt(d); return fail_value; }    /* original C++ signature */
+# inline float  ImInvLength(const ImVec2& lhs, float fail_value);    /* original C++ signature */
 def im_inv_length(lhs: ImVec2Like, fail_value: float) -> float:
     """(private API)"""
     pass
 
-# inline float  ImTrunc(float f)                                          { return (float)(int)(f); }    /* original C++ signature */
+# inline float  ImTrunc(float f);    /* original C++ signature */
 @overload
 def im_trunc(f: float) -> float:
-    """(private API)"""
+    """(private API)
+
+    == IM_TRUNC()
+    """
     pass
 
-# inline ImVec2 ImTrunc(const ImVec2& v)                                  { return ImVec2((float)(int)(v.x), (float)(int)(v.y)); }    /* original C++ signature */
+# inline ImVec2 ImTrunc(const ImVec2& v);    /* original C++ signature */
 @overload
 def im_trunc(v: ImVec2Like) -> ImVec2:
     """(private API)"""
     pass
 
-# inline float  ImFloor(float f)                                          { return (float)((f >= 0 || (float)(int)f == f) ? (int)f : (int)f - 1); }     /* original C++ signature */
+# inline float  ImTrunc64(float f);    /* original C++ signature */
+def im_trunc64(f: float) -> float:
+    """(private API)"""
+    pass
+
+# inline float  ImFloor(float f);    /* original C++ signature */
 @overload
 def im_floor(f: float) -> float:
     """(private API)
@@ -467,62 +646,95 @@ def im_floor(f: float) -> float:
     """
     pass
 
-# inline ImVec2 ImFloor(const ImVec2& v)                                  { return ImVec2(ImFloor(v.x), ImFloor(v.y)); }    /* original C++ signature */
+# inline ImVec2 ImFloor(const ImVec2& v);    /* original C++ signature */
 @overload
 def im_floor(v: ImVec2Like) -> ImVec2:
     """(private API)"""
     pass
 
-# inline float  ImTrunc64(float f)                                        { return (float)(ImS64)(f); }    /* original C++ signature */
-def im_trunc64(f: float) -> float:
-    """(private API)"""
-    pass
-
-# inline float  ImRound64(float f)                                        { return (float)(ImS64)(f + 0.5f); }     /* original C++ signature */
-def im_round64(f: float) -> float:
+# inline float  ImRoundPositive(float f);    /* original C++ signature */
+def im_round_positive(f: float) -> float:
     """(private API)
 
-    FIXME: Positive values only.
+    == IM_ROUND(). Positive values only.
     """
     pass
 
-# inline int    ImModPositive(int a, int b)                               { return (a + b) % b; }    /* original C++ signature */
+# inline float  ImRoundPositive64(float f);    /* original C++ signature */
+def im_round_positive64(f: float) -> float:
+    """(private API)
+
+    Positive values only.
+    """
+    pass
+
+# inline float  ImRoundSigned(float f);    /* original C++ signature */
+@overload
+def im_round_signed(f: float) -> float:
+    """(private API)"""
+    pass
+
+# inline ImVec2 ImRoundSigned(const ImVec2& v);    /* original C++ signature */
+@overload
+def im_round_signed(v: ImVec2Like) -> ImVec2:
+    """(private API)"""
+    pass
+
+# inline float  ImRoundSigned64(float f);    /* original C++ signature */
+def im_round_signed64(f: float) -> float:
+    """(private API)"""
+    pass
+
+# inline float  ImCeilFast(float f);    /* original C++ signature */
+def im_ceil_fast(f: float) -> float:
+    """(private API)
+
+    Consider using the bit-hack version (search for "0x1p120f").
+    """
+    pass
+
+# inline int    ImModPositive(int a, int b);    /* original C++ signature */
 def im_mod_positive(a: int, b: int) -> int:
     """(private API)"""
     pass
 
-# inline float  ImDot(const ImVec2& a, const ImVec2& b)                   { return a.x * b.x + a.y * b.y; }    /* original C++ signature */
+# inline float  ImDot(const ImVec2& a, const ImVec2& b);    /* original C++ signature */
 def im_dot(a: ImVec2Like, b: ImVec2Like) -> float:
     """(private API)"""
     pass
 
-# inline ImVec2 ImRotate(const ImVec2& v, float cos_a, float sin_a)       { return ImVec2(v.x * cos_a - v.y * sin_a, v.x * sin_a + v.y * cos_a); }    /* original C++ signature */
+# inline ImVec2 ImRotate(const ImVec2& v, float cos_a, float sin_a);    /* original C++ signature */
 def im_rotate(v: ImVec2Like, cos_a: float, sin_a: float) -> ImVec2:
     """(private API)"""
     pass
 
-# inline float  ImLinearSweep(float current, float target, float speed)   { if (current < target) return ImMin(current + speed, target); if (current > target) return ImMax(current - speed, target); return current; }    /* original C++ signature */
+# inline float  ImLinearSweep(float current, float target, float speed);    /* original C++ signature */
 def im_linear_sweep(current: float, target: float, speed: float) -> float:
     """(private API)"""
     pass
 
-# inline float  ImLinearRemapClamp(float s0, float s1, float d0, float d1, float x) { return ImSaturate((x - s0) / (s1 - s0)) * (d1 - d0) + d0; }    /* original C++ signature */
+# inline float  ImLinearRemapClamp(float s0, float s1, float d0, float d1, float x);    /* original C++ signature */
 def im_linear_remap_clamp(s0: float, s1: float, d0: float, d1: float, x: float) -> float:
     """(private API)"""
     pass
 
-# inline ImVec2 ImMul(const ImVec2& lhs, const ImVec2& rhs)               { return ImVec2(lhs.x * rhs.x, lhs.y * rhs.y); }    /* original C++ signature */
+# inline ImVec2 ImMul(const ImVec2& lhs, const ImVec2& rhs);    /* original C++ signature */
 def im_mul(lhs: ImVec2Like, rhs: ImVec2Like) -> ImVec2:
     """(private API)"""
     pass
 
-# inline bool   ImIsFloatAboveGuaranteedIntegerPrecision(float f)         { return f <= -16777216 || f >= 16777216; }    /* original C++ signature */
+# inline bool   ImIsFloatAboveGuaranteedIntegerPrecision(float f);    /* original C++ signature */
 def im_is_float_above_guaranteed_integer_precision(f: float) -> bool:
     """(private API)"""
     pass
 
-# inline float  ImExponentialMovingAverage(float avg, float sample, int n){ avg -= avg / (float)n; avg += sample / (float)n; return avg; }    /* original C++ signature */
+# inline float  ImExponentialMovingAverage(float avg, float sample, int n);    /* original C++ signature */
 def im_exponential_moving_average(avg: float, sample: float, n: int) -> float:
+    """(private API)"""
+    pass
+
+# inline bool   ImIsTruncated(float x);    /* original C++ signature */
+def im_is_truncated(x: float) -> bool:
     """(private API)"""
     pass
 
@@ -531,18 +743,18 @@ def im_exponential_moving_average(avg: float, sample: float, n: int) -> float:
 def im_bezier_cubic_calc(p1: ImVec2Like, p2: ImVec2Like, p3: ImVec2Like, p4: ImVec2Like, t: float) -> ImVec2:
     pass
 
-# IMGUI_API ImVec2     ImBezierCubicClosestPoint(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, const ImVec2& p, int num_segments);           /* original C++ signature */
+# IMGUI_API ImVec2     ImBezierCubicClosestPoint(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, const ImVec2& p, int num_segments);            /* original C++ signature */
 def im_bezier_cubic_closest_point(
     p1: ImVec2Like, p2: ImVec2Like, p3: ImVec2Like, p4: ImVec2Like, p: ImVec2Like, num_segments: int
 ) -> ImVec2:
     """For curves with explicit number of segments"""
     pass
 
-# IMGUI_API ImVec2     ImBezierCubicClosestPointCasteljau(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, const ImVec2& p, float tess_tol);    /* original C++ signature */
+# IMGUI_API ImVec2     ImBezierCubicClosestPointCasteljau(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, const ImVec2& p4, const ImVec2& p, float max_error);    /* original C++ signature */
 def im_bezier_cubic_closest_point_casteljau(
-    p1: ImVec2Like, p2: ImVec2Like, p3: ImVec2Like, p4: ImVec2Like, p: ImVec2Like, tess_tol: float
+    p1: ImVec2Like, p2: ImVec2Like, p3: ImVec2Like, p4: ImVec2Like, p: ImVec2Like, max_error: float
 ) -> ImVec2:
-    """For auto-tessellated curves you can use tess_tol = style.CurveTessellationTol"""
+    """For auto-tessellated curves you can use max_error = style.CurveTessellationMaxError"""
     pass
 
 # IMGUI_API ImVec2     ImBezierQuadraticCalc(const ImVec2& p1, const ImVec2& p2, const ImVec2& p3, float t);    /* original C++ signature */
@@ -567,28 +779,30 @@ def im_triangle_barycentric_coords(
 ) -> Tuple[float, float, float]:
     pass
 
-# inline float         ImTriangleArea(const ImVec2& a, const ImVec2& b, const ImVec2& c)          { return ImFabs((a.x * (b.y - c.y)) + (b.x * (c.y - a.y)) + (c.x * (a.y - b.y))) * 0.5f; }    /* original C++ signature */
+# inline float         ImTriangleArea(const ImVec2& a, const ImVec2& b, const ImVec2& c);    /* original C++ signature */
 def im_triangle_area(a: ImVec2Like, b: ImVec2Like, c: ImVec2Like) -> float:
     """(private API)"""
     pass
 
-# inline bool          ImTriangleIsClockwise(const ImVec2& a, const ImVec2& b, const ImVec2& c)   { return ((b.x - a.x) * (c.y - b.y)) - ((c.x - b.x) * (b.y - a.y)) > 0.0f; }    /* original C++ signature */
+# inline bool          ImTriangleIsClockwise(const ImVec2& a, const ImVec2& b, const ImVec2& c);    /* original C++ signature */
 def im_triangle_is_clockwise(a: ImVec2Like, b: ImVec2Like, c: ImVec2Like) -> bool:
     """(private API)"""
     pass
 
+# struct ImVec1    /* original C++ signature */
 class ImVec1:
     # float   x;    /* original C++ signature */
     x: float
-    # constexpr ImVec1()         : x(0.0f) { }    /* original C++ signature */
+    # constexpr inline ImVec1()         : x(0.0f);    /* original C++ signature */
     @overload
     def __init__(self) -> None:
         pass
-    # constexpr ImVec1(float _x) : x(_x) { }    /* original C++ signature */
+    # constexpr inline ImVec1(float _x) : x(_x);    /* original C++ signature */
     @overload
     def __init__(self, _x: float) -> None:
         pass
 
+# struct ImVec2i    /* original C++ signature */
 class ImVec2i:
     """Helper: ImVec2i (2D vector, integer)"""
 
@@ -596,15 +810,16 @@ class ImVec2i:
     x: int
     # y;    /* original C++ signature */
     y: int
-    # constexpr ImVec2i()                             : x(0), y(0) {}    /* original C++ signature */
+    # constexpr inline ImVec2i()                             : x(0), y(0);    /* original C++ signature */
     @overload
     def __init__(self) -> None:
         pass
-    # constexpr ImVec2i(int _x, int _y)               : x(_x), y(_y) {}    /* original C++ signature */
+    # constexpr inline ImVec2i(int _x, int _y)               : x(_x), y(_y);    /* original C++ signature */
     @overload
     def __init__(self, _x: int, _y: int) -> None:
         pass
 
+# struct ImVec2ih    /* original C++ signature */
 class ImVec2ih:
     """Helper: ImVec2ih (2D vector, half-size integer, for long-term packed storage)"""
 
@@ -612,19 +827,20 @@ class ImVec2ih:
     x: int
     # y;    /* original C++ signature */
     y: int
-    # constexpr ImVec2ih()                           : x(0), y(0) {}    /* original C++ signature */
+    # constexpr inline ImVec2ih()                           : x(0), y(0);    /* original C++ signature */
     @overload
     def __init__(self) -> None:
         pass
-    # constexpr ImVec2ih(short _x, short _y)         : x(_x), y(_y) {}    /* original C++ signature */
+    # constexpr inline ImVec2ih(short _x, short _y)         : x(_x), y(_y);    /* original C++ signature */
     @overload
     def __init__(self, _x: int, _y: int) -> None:
         pass
-    # constexpr explicit ImVec2ih(const ImVec2& rhs) : x((short)rhs.x), y((short)rhs.y) {}    /* original C++ signature */
+    # constexpr inline explicit ImVec2ih(const ImVec2& rhs) : x((short)rhs.x), y((short)rhs.y);    /* original C++ signature */
     @overload
     def __init__(self, rhs: ImVec2Like) -> None:
         pass
 
+# struct ImRect    /* original C++ signature */
 class ImRect:
     """Helper: ImRect (2D axis aligned bounding-box)
     NB: we can't rely on ImVec2 math operators being available here!
@@ -635,192 +851,166 @@ class ImRect:
     # ImVec2      Max;    /* original C++ signature */
     max: ImVec2  # Lower-right
 
-    # constexpr ImRect()                                        : Min(0.0f, 0.0f), Max(0.0f, 0.0f)  {}    /* original C++ signature */
+    # constexpr inline ImRect()                                        : Min(0.0f, 0.0f), Max(0.0f, 0.0f);    /* original C++ signature */
     @overload
     def __init__(self) -> None:
         pass
-    # constexpr ImRect(const ImVec2& min, const ImVec2& max)    : Min(min), Max(max)                {}    /* original C++ signature */
+    # constexpr inline ImRect(const ImVec2& min, const ImVec2& max)    : Min(min), Max(max);    /* original C++ signature */
     @overload
     def __init__(self, min: ImVec2Like, max: ImVec2Like) -> None:
         pass
-    # constexpr ImRect(const ImVec4& v)                         : Min(v.x, v.y), Max(v.z, v.w)      {}    /* original C++ signature */
+    # constexpr inline ImRect(const ImVec4& v)                         : Min(v.x, v.y), Max(v.z, v.w);    /* original C++ signature */
     @overload
     def __init__(self, v: ImVec4Like) -> None:
         pass
-    # constexpr ImRect(float x1, float y1, float x2, float y2)  : Min(x1, y1), Max(x2, y2)          {}    /* original C++ signature */
+    # constexpr inline ImRect(float x1, float y1, float x2, float y2)  : Min(x1, y1), Max(x2, y2);    /* original C++ signature */
     @overload
     def __init__(self, x1: float, y1: float, x2: float, y2: float) -> None:
         pass
-    # ImVec2      GetCenter() const                   { return ImVec2((Min.x + Max.x) * 0.5f, (Min.y + Max.y) * 0.5f); }    /* original C++ signature */
+    # ImVec2      GetCenter() const;    /* original C++ signature */
     def get_center(self) -> ImVec2:
         """(private API)"""
         pass
-    # ImVec2      GetSize() const                     { return ImVec2(Max.x - Min.x, Max.y - Min.y); }    /* original C++ signature */
+    # ImVec2      GetSize() const;    /* original C++ signature */
     def get_size(self) -> ImVec2:
         """(private API)"""
         pass
-    # float       GetWidth() const                    { return Max.x - Min.x; }    /* original C++ signature */
+    # float       GetWidth() const;    /* original C++ signature */
     def get_width(self) -> float:
         """(private API)"""
         pass
-    # float       GetHeight() const                   { return Max.y - Min.y; }    /* original C++ signature */
+    # float       GetHeight() const;    /* original C++ signature */
     def get_height(self) -> float:
         """(private API)"""
         pass
-    # float       GetArea() const                     { return (Max.x - Min.x) * (Max.y - Min.y); }    /* original C++ signature */
+    # float       GetArea() const;    /* original C++ signature */
     def get_area(self) -> float:
         """(private API)"""
         pass
-    # ImVec2      GetTL() const                       { return Min; }                       /* original C++ signature */
+    # ImVec2      GetTL() const;    /* original C++ signature */
     def get_tl(self) -> ImVec2:
         """(private API)
 
         Top-left
         """
         pass
-    # ImVec2      GetTR() const                       { return ImVec2(Max.x, Min.y); }      /* original C++ signature */
+    # ImVec2      GetTR() const;    /* original C++ signature */
     def get_tr(self) -> ImVec2:
         """(private API)
 
         Top-right
         """
         pass
-    # ImVec2      GetBL() const                       { return ImVec2(Min.x, Max.y); }      /* original C++ signature */
+    # ImVec2      GetBL() const;    /* original C++ signature */
     def get_bl(self) -> ImVec2:
         """(private API)
 
         Bottom-left
         """
         pass
-    # ImVec2      GetBR() const                       { return Max; }                       /* original C++ signature */
+    # ImVec2      GetBR() const;    /* original C++ signature */
     def get_br(self) -> ImVec2:
         """(private API)
 
         Bottom-right
         """
         pass
-    # bool        Contains(const ImVec2& p) const     { return p.x     >= Min.x && p.y     >= Min.y && p.x     <  Max.x && p.y     <  Max.y; }    /* original C++ signature */
+    # bool        Contains(const ImVec2& p) const;    /* original C++ signature */
     @overload
     def contains(self, p: ImVec2Like) -> bool:
         """(private API)"""
         pass
-    # bool        Contains(const ImRect& r) const     { return r.Min.x >= Min.x && r.Min.y >= Min.y && r.Max.x <= Max.x && r.Max.y <= Max.y; }    /* original C++ signature */
+    # bool        Contains(const ImRect& r) const;    /* original C++ signature */
     @overload
     def contains(self, r: ImRect) -> bool:
         """(private API)"""
         pass
-    # bool        ContainsWithPad(const ImVec2& p, const ImVec2& pad) const { return p.x >= Min.x - pad.x && p.y >= Min.y - pad.y && p.x < Max.x + pad.x && p.y < Max.y + pad.y; }    /* original C++ signature */
+    # bool        ContainsWithPad(const ImVec2& p, const ImVec2& pad) const;    /* original C++ signature */
     def contains_with_pad(self, p: ImVec2Like, pad: ImVec2Like) -> bool:
         """(private API)"""
         pass
-    # bool        Overlaps(const ImRect& r) const     { return r.Min.y <  Max.y && r.Max.y >  Min.y && r.Min.x <  Max.x && r.Max.x >  Min.x; }    /* original C++ signature */
+    # bool        Overlaps(const ImRect& r) const;    /* original C++ signature */
     def overlaps(self, r: ImRect) -> bool:
         """(private API)"""
         pass
-    # void        Add(const ImVec2& p)                { if (Min.x > p.x)     Min.x = p.x;     if (Min.y > p.y)     Min.y = p.y;     if (Max.x < p.x)     Max.x = p.x;     if (Max.y < p.y)     Max.y = p.y; }    /* original C++ signature */
+    # void        Add(const ImVec2& p);    /* original C++ signature */
     @overload
     def add(self, p: ImVec2Like) -> None:
         """(private API)"""
         pass
-    # void        Add(const ImRect& r)                { if (Min.x > r.Min.x) Min.x = r.Min.x; if (Min.y > r.Min.y) Min.y = r.Min.y; if (Max.x < r.Max.x) Max.x = r.Max.x; if (Max.y < r.Max.y) Max.y = r.Max.y; }    /* original C++ signature */
+    # void        Add(const ImRect& r);    /* original C++ signature */
     @overload
     def add(self, r: ImRect) -> None:
         """(private API)"""
         pass
-    # void        Expand(const float amount)          { Min.x -= amount;   Min.y -= amount;   Max.x += amount;   Max.y += amount; }    /* original C++ signature */
+    # void        AddX(float x);    /* original C++ signature */
+    def add_x(self, x: float) -> None:
+        """(private API)"""
+        pass
+    # void        AddY(float y);    /* original C++ signature */
+    def add_y(self, y: float) -> None:
+        """(private API)"""
+        pass
+    # void        Expand(const float amount);    /* original C++ signature */
     @overload
     def expand(self, amount: float) -> None:
         """(private API)"""
         pass
-    # void        Expand(const ImVec2& amount)        { Min.x -= amount.x; Min.y -= amount.y; Max.x += amount.x; Max.y += amount.y; }    /* original C++ signature */
+    # void        Expand(const ImVec2& amount);    /* original C++ signature */
     @overload
     def expand(self, amount: ImVec2Like) -> None:
         """(private API)"""
         pass
-    # void        Translate(const ImVec2& d)          { Min.x += d.x; Min.y += d.y; Max.x += d.x; Max.y += d.y; }    /* original C++ signature */
+    # void        Translate(const ImVec2& d);    /* original C++ signature */
     def translate(self, d: ImVec2Like) -> None:
         """(private API)"""
         pass
-    # void        TranslateX(float dx)                { Min.x += dx; Max.x += dx; }    /* original C++ signature */
+    # void        TranslateX(float dx);    /* original C++ signature */
     def translate_x(self, dx: float) -> None:
         """(private API)"""
         pass
-    # void        TranslateY(float dy)                { Min.y += dy; Max.y += dy; }    /* original C++ signature */
+    # void        TranslateY(float dy);    /* original C++ signature */
     def translate_y(self, dy: float) -> None:
         """(private API)"""
         pass
-    # void        ClipWith(const ImRect& r)           { Min = ImMax(Min, r.Min); Max = ImMin(Max, r.Max); }                       /* original C++ signature */
+    # void        ClipWith(const ImRect& r);    /* original C++ signature */
     def clip_with(self, r: ImRect) -> None:
         """(private API)
 
         Simple version, may lead to an inverted rectangle, which is fine for Contains/Overlaps test but not for display.
         """
         pass
-    # void        ClipWithFull(const ImRect& r)       { Min = ImClamp(Min, r.Min, r.Max); Max = ImClamp(Max, r.Min, r.Max); }     /* original C++ signature */
+    # void        ClipWithFull(const ImRect& r);    /* original C++ signature */
     def clip_with_full(self, r: ImRect) -> None:
         """(private API)
 
         Full version, ensure both points are fully clipped.
         """
         pass
-    # bool        IsInverted() const                  { return Min.x > Max.x || Min.y > Max.y; }    /* original C++ signature */
+    # void        ShrinkClamp(const ImVec2& inset_min, const ImVec2& inset_max);    /* original C++ signature */
+    def shrink_clamp(self, inset_min: ImVec2Like, inset_max: ImVec2Like) -> None:
+        """(private API)"""
+        pass
+    # bool        IsInverted() const;    /* original C++ signature */
     def is_inverted(self) -> bool:
         """(private API)"""
         pass
-    # ImVec4      ToVec4() const                      { return ImVec4(Min.x, Min.y, Max.x, Max.y); }    /* original C++ signature */
+    # ImVec4      ToVec4() const;    /* original C++ signature */
     def to_vec4(self) -> ImVec4:
         """(private API)"""
         pass
-    # const ImVec4& AsVec4() const                    { return *(const ImVec4*)&Min.x; }    /* original C++ signature */
+    # const ImVec4& AsVec4() const;    /* original C++ signature */
     def as_vec4(self) -> ImVec4:
         """(private API)"""
         pass
 
 # Helper: ImBitArray
-# inline size_t   ImBitArrayGetStorageSizeInBytes(int bitcount)   { return (size_t)((bitcount + 31) >> 5) << 2; }    /* original C++ signature */
+# inline size_t   ImBitArrayGetStorageSizeInBytes(int bitcount);    /* original C++ signature */
 def im_bit_array_get_storage_size_in_bytes(bitcount: int) -> int:
     """(private API)"""
     pass
 
-# inline void     ImBitArrayClearAllBits(ImU32* arr, int bitcount){ memset(arr, 0, ImBitArrayGetStorageSizeInBytes(bitcount)); }    /* original C++ signature */
-def im_bit_array_clear_all_bits(arr: ImU32, bitcount: int) -> None:
-    """(private API)"""
-    pass
-
-# inline bool     ImBitArrayTestBit(const ImU32* arr, int n)      { ImU32 mask = (ImU32)1 << (n & 31); return (arr[n >> 5] & mask) != 0; }    /* original C++ signature */
-def im_bit_array_test_bit(arr: ImU32, n: int) -> bool:
-    """(private API)"""
-    pass
-
-# inline void     ImBitArrayClearBit(ImU32* arr, int n)           { ImU32 mask = (ImU32)1 << (n & 31); arr[n >> 5] &= ~mask; }    /* original C++ signature */
-def im_bit_array_clear_bit(arr: ImU32, n: int) -> None:
-    """(private API)"""
-    pass
-
-# inline void     ImBitArraySetBit(ImU32* arr, int n)             { ImU32 mask = (ImU32)1 << (n & 31); arr[n >> 5] |= mask; }    /* original C++ signature */
-def im_bit_array_set_bit(arr: ImU32, n: int) -> None:
-    """(private API)"""
-    pass
-
-# inline void     ImBitArraySetBitRange(ImU32* arr, int n, int n2) // Works on range [n..n2)    /* original C++ signature */
-# {
-#     n2--;
-#     while (n <= n2)
-#     {
-#         int a_mod = (n & 31);
-#         int b_mod = (n2 > (n | 31) ? 31 : (n2 & 31)) + 1;
-#         ImU32 mask = (ImU32)(((ImU64)1 << b_mod) - 1) & ~(ImU32)(((ImU64)1 << a_mod) - 1);
-#         arr[n >> 5] |= mask;
-#         n = (n + 32) & ~31;
-#     }
-# }
-def im_bit_array_set_bit_range(arr: ImU32, n: int, n2: int) -> None:
-    """(private API)
-
-    // Works on range [n..n2)
-    """
-    pass
-
+# struct ImBitVector    /* original C++ signature */
 class ImBitVector:
     """Helper: ImBitVector
     Store 1-bit per value.
@@ -828,36 +1018,36 @@ class ImBitVector:
 
     # ImVector<ImU32> Storage;    /* original C++ signature */
     storage: ImVector_ImU32
-    # void            Create(int sz)              { Storage.resize((sz + 31) >> 5); memset(Storage.Data, 0, (size_t)Storage.Size * sizeof(Storage.Data[0])); }    /* original C++ signature */
+    # void            Create(int sz);    /* original C++ signature */
     def create(self, sz: int) -> None:
         """(private API)"""
         pass
-    # void            Clear()                     { Storage.clear(); }    /* original C++ signature */
+    # void            Clear();    /* original C++ signature */
     def clear(self) -> None:
         """(private API)"""
         pass
-    # bool            TestBit(int n) const        { IM_ASSERT(n < (Storage.Size << 5)); return IM_BITARRAY_TESTBIT(Storage.Data, n); }    /* original C++ signature */
+    # bool            TestBit(int n) const;    /* original C++ signature */
     def test_bit(self, n: int) -> bool:
         """(private API)"""
         pass
-    # void            SetBit(int n)               { IM_ASSERT(n < (Storage.Size << 5)); ImBitArraySetBit(Storage.Data, n); }    /* original C++ signature */
+    # void            SetBit(int n);    /* original C++ signature */
     def set_bit(self, n: int) -> None:
         """(private API)"""
         pass
-    # void            ClearBit(int n)             { IM_ASSERT(n < (Storage.Size << 5)); ImBitArrayClearBit(Storage.Data, n); }    /* original C++ signature */
+    # void            ClearBit(int n);    /* original C++ signature */
     def clear_bit(self, n: int) -> None:
         """(private API)"""
         pass
-    # ImBitVector(ImVector<ImU32> Storage = ImVector<ImU32>());    /* original C++ signature */
+
     def __init__(self, storage: Optional[ImVector_ImU32] = None) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If Storage is None, then its default value will be: ImVector_ImU32()
         """
         pass
 
+# struct ImGuiTextIndex    /* original C++ signature */
 class TextIndex:
     """Helper: ImGuiTextIndex
     Maintain a line index for a text buffer. This is a strong candidate to be moved into the public API.
@@ -868,19 +1058,19 @@ class TextIndex:
     # int             EndOffset = 0;    /* original C++ signature */
     end_offset: int = 0  # Because we don't own text buffer we need to maintain EndOffset (may bake in LineOffsets?)
 
-    # void            clear()                                 { Offsets.clear(); EndOffset = 0; }    /* original C++ signature */
+    # void            clear();    /* original C++ signature */
     def clear(self) -> None:
         """(private API)"""
         pass
-    # int             size()                                  { return Offsets.Size; }    /* original C++ signature */
+    # int             size();    /* original C++ signature */
     def size(self) -> int:
         """(private API)"""
         pass
-    # const char*     get_line_begin(const char* base, int n) { return base + (Offsets.Size != 0 ? Offsets[n] : 0); }    /* original C++ signature */
+    # const char*     get_line_begin(const char* base, int n);    /* original C++ signature */
     def get_line_begin(self, base: str, n: int) -> str:
         """(private API)"""
         pass
-    # const char*     get_line_end(const char* base, int n)   { return base + (n + 1 < Offsets.Size ? (Offsets[n + 1] - 1) : EndOffset); }    /* original C++ signature */
+    # const char*     get_line_end(const char* base, int n);    /* original C++ signature */
     def get_line_end(self, base: str, n: int) -> str:
         """(private API)"""
         pass
@@ -888,13 +1078,65 @@ class TextIndex:
     def append(self, base: str, old_size: int, new_size: int) -> None:
         """(private API)"""
         pass
-    # ImGuiTextIndex(ImVector<int> Offsets = ImVector<int>(), int EndOffset = 0);    /* original C++ signature */
+
     def __init__(self, offsets: Optional[ImVector_int] = None, end_offset: int = 0) -> None:
         """Auto-generated default constructor with named params
 
-
         Python bindings defaults:
             If Offsets is None, then its default value will be: ImVector_int()
+        """
+        pass
+
+# struct ImGuiTextFilterItem    /* original C++ signature */
+class TextFilterItem:
+    """[Internal] Types"""
+
+    # const char*     Begin;    /* original C++ signature */
+    begin: str  # Pointer within parent's buffer # (const)
+    # int             Len;    /* original C++ signature */
+    len: int  # Length of text (non-zero terminated)
+    # short           CountInclude;    /* original C++ signature */
+    count_include: (
+        int  # Number of consecutive items forming an end chain. >0 when beginning of an AND chain, =0 otherwise.
+    )
+    # unsigned short  MatchIncludesMask;    /* original C++ signature */
+    match_includes_mask: int  # Storage for multi-sources versions of PassFilter(). Unused by core library.
+    # ImGuiTextFilterItem(const char* b, const char* e);    /* original C++ signature */
+    def __init__(self, b: str, e: str) -> None:
+        pass
+
+# struct ImGuiPackedDate    /* original C++ signature */
+class PackedDate:
+    """Helper: ImGuiPackedDate (sizeof() == 2)
+    Store a date in a way that is efficient to read/write in text form. If we stored e.g. number of days since Epoch we'd need costlier back and forth.
+    This is specifically designed to be able to prune old .ini data.
+    """
+
+    # ImGuiPackedDate();    /* original C++ signature */
+    @overload
+    def __init__(self) -> None:
+        pass
+    # ImGuiPackedDate(int yyyymmdd);    /* original C++ signature */
+    @overload
+    def __init__(self, yyyymmdd: int) -> None:
+        """Pack"""
+        pass
+    # bool                IsValid();    /* original C++ signature */
+    def is_valid(self) -> bool:
+        """(private API)"""
+        pass
+    # int                 Unpack() const;    /* original C++ signature */
+    def unpack(self) -> int:
+        """(private API)
+
+        Unpack
+        """
+        pass
+    # void                SubtractMonths(int m);    /* original C++ signature */
+    def subtract_months(self, m: int) -> None:
+        """(private API)
+
+        FIXME-OPT: Stupid but enough for what we do with it.
         """
         pass
 
@@ -920,8 +1162,9 @@ def im_lower_bound(in_begin: StoragePair, in_end: StoragePair, key: ID) -> Stora
 
 # Raw equation from IM_DRAWLIST_CIRCLE_AUTO_SEGMENT_CALC rewritten for 'r' and 'error'.
 
-# ImDrawList: Lookup table size for adaptive arc drawing, cover full circle.
+# ImDrawList: Lookup tables
 
+# struct ImDrawListSharedData    /* original C++ signature */
 class ImDrawListSharedData:
     """Data shared between all ImDrawList instances
     Conceptually this could have been called e.g. ImDrawListSharedContext
@@ -932,23 +1175,23 @@ class ImDrawListSharedData:
     # ImVec2          TexUvWhitePixel;    /* original C++ signature */
     tex_uv_white_pixel: ImVec2  # UV of white pixel in the atlas (== FontAtlas->TexUvWhitePixel)
     # const ImVec4*   TexUvLines;    /* original C++ signature */
-    tex_uv_lines: ImVec4  # UV of anti-aliased lines in the atlas (== FontAtlas->TexUvLines) # (const)
+    tex_uv_lines: ImVec4  # UV of anti-aliased lines in the atlas (== FontAtlas->Builder->TexUvLines) # (const)
+    # const ImVec4*   TexUvCorners;    /* original C++ signature */
+    tex_uv_corners: ImVec4  # UV of rounded corner (== FontAtlas->Builder->TexUvCorners) # (const)
     # ImFontAtlas*    FontAtlas;    /* original C++ signature */
     font_atlas: ImFontAtlas  # Current font atlas
     # ImFont*         Font;    /* original C++ signature */
     font: ImFont  # Current font (used for simplified AddText overload)
     # float           FontSize;    /* original C++ signature */
-    font_size: float  # Current font size (used for for simplified AddText overload)
+    font_size: float  # Current font size (used for simplified AddText overload)
     # float           FontScale;    /* original C++ signature */
     font_scale: float  # Current font scale (== FontSize / Font->FontSize)
-    # float           CurveTessellationTol;    /* original C++ signature */
-    curve_tessellation_tol: float  # Tessellation tolerance when using PathBezierCurveTo()
-    # float           CircleSegmentMaxError;    /* original C++ signature */
-    circle_segment_max_error: float  # Number of circle segments to use per pixel of radius for AddCircle() etc
-    # float           InitialFringeScale;    /* original C++ signature */
-    initial_fringe_scale: float  # Initial scale to apply to AA fringe
-    # ImDrawListFlags InitialFlags;    /* original C++ signature */
-    initial_flags: ImDrawListFlags  # Initial flags at the beginning of the frame (it is possible to alter flags on a per-drawlist basis afterwards)
+    # float           CurveTessellationMaxError;    /* original C++ signature */
+    curve_tessellation_max_error: float  # Tessellation tolerance when using PathBezierCurveTo()
+    # float           CircleTessellationMaxError;    /* original C++ signature */
+    circle_tessellation_max_error: float  # Number of circle segments to use per pixel of radius for AddCircle() etc
+    # ImDrawFlags     InitialDrawFlags;    /* original C++ signature */
+    initial_draw_flags: ImDrawFlags  # Initial flags at the beginning of the frame (it is possible to alter flags on a per-drawlist basis afterwards)
     # ImVec4          ClipRectFullscreen;    /* original C++ signature */
     clip_rect_fullscreen: ImVec4  # Value for PushClipRectFullscreen()
     # ImVector<ImVec2> TempBuffer;    /* original C++ signature */
@@ -974,14 +1217,16 @@ class ImDrawListSharedData:
         """(private API)"""
         pass
 
+# struct ImDrawDataBuilder    /* original C++ signature */
 class ImDrawDataBuilder:
     # ImVector<ImDrawList*>   LayerData1;    /* original C++ signature */
     layer_data1: ImVector_ImDrawList_ptr
 
-    # ImDrawDataBuilder()                     { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImDrawDataBuilder();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImFontStackData    /* original C++ signature */
 class ImFontStackData:
     # ImFont*     Font;    /* original C++ signature */
     font: ImFont
@@ -989,7 +1234,6 @@ class ImFontStackData:
     font_size_before_scaling: float  # ~~ style.FontSizeBase
     # float       FontSizeAfterScaling;    /* original C++ signature */
     font_size_after_scaling: float  # ~~ g.FontSize
-    # ImFontStackData(float FontSizeBeforeScaling = float(), float FontSizeAfterScaling = float());    /* original C++ signature */
     def __init__(self, font_size_before_scaling: float = float(), font_size_after_scaling: float = float()) -> None:
         """Auto-generated default constructor with named params"""
         pass
@@ -998,16 +1242,18 @@ class ImFontStackData:
 # [SECTION] Style support
 # -----------------------------------------------------------------------------
 
+# struct ImGuiStyleVarInfo    /* original C++ signature */
 class StyleVarInfo:
-    # void* GetVarPtr(void* parent) const { return (void*)((uchar*)parent + Offset); }    /* original C++ signature */
+    # void* GetVarPtr(void* parent) const;    /* original C++ signature */
     def get_var_ptr(self, parent: Any) -> Any:
         """(private API)"""
         pass
-    # ImGuiStyleVarInfo();    /* original C++ signature */
+
     def __init__(self) -> None:
         """Auto-generated default constructor"""
         pass
 
+# struct ImGuiColorMod    /* original C++ signature */
 class ColorMod:
     """Stacked color modifier, backup of modified data so we can restore it"""
 
@@ -1015,10 +1261,8 @@ class ColorMod:
     col: Col
     # ImVec4          BackupValue;    /* original C++ signature */
     backup_value: ImVec4
-    # ImGuiColorMod(ImGuiCol Col = ImGuiCol(), ImVec4 BackupValue = ImVec4());    /* original C++ signature */
     def __init__(self, col: Optional[Col] = None, backup_value: Optional[ImVec4Like] = None) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -1027,20 +1271,21 @@ class ColorMod:
         """
         pass
 
+# struct ImGuiStyleMod    /* original C++ signature */
 class StyleMod:
     """Stacked style modifier, backup of modified data so we can restore it. Data type inferred from the variable."""
 
     # ImGuiStyleVar   VarIdx;    /* original C++ signature */
     var_idx: StyleVar
-    # ImGuiStyleMod(ImGuiStyleVar idx, int v)     { VarIdx = idx; BackupInt[0] = v; }    /* original C++ signature */
+    # ImGuiStyleMod(ImGuiStyleVar idx, int v);    /* original C++ signature */
     @overload
     def __init__(self, idx: StyleVar, v: int) -> None:
         pass
-    # ImGuiStyleMod(ImGuiStyleVar idx, float v)   { VarIdx = idx; BackupFloat[0] = v; }    /* original C++ signature */
+    # ImGuiStyleMod(ImGuiStyleVar idx, float v);    /* original C++ signature */
     @overload
     def __init__(self, idx: StyleVar, v: float) -> None:
         pass
-    # ImGuiStyleMod(ImGuiStyleVar idx, ImVec2 v)  { VarIdx = idx; BackupFloat[0] = v.x; BackupFloat[1] = v.y; }    /* original C++ signature */
+    # ImGuiStyleMod(ImGuiStyleVar idx, ImVec2 v);    /* original C++ signature */
     @overload
     def __init__(self, idx: StyleVar, v: ImVec2Like) -> None:
         pass
@@ -1049,14 +1294,15 @@ class StyleMod:
 # [SECTION] Data types support
 # -----------------------------------------------------------------------------
 
+# struct ImGuiDataTypeStorage    /* original C++ signature */
 class DataTypeStorage:
     # ImU8        Data[8];    /* original C++ signature */
     data: np.ndarray  # ndarray[type=ImU8, size=8]  # Opaque storage to fit any data up to ImGuiDataType_COUNT
-    # ImGuiDataTypeStorage();    /* original C++ signature */
     def __init__(self) -> None:
         """Auto-generated default constructor"""
         pass
 
+# struct ImGuiDataTypeInfo    /* original C++ signature */
 class DataTypeInfo:
     """Type information associated to one ImGuiDataType. Retrieve with DataTypeGetInfo()."""
 
@@ -1068,11 +1314,11 @@ class DataTypeInfo:
     print_fmt: str  # Default printf format for the type # (const)
     # const char* ScanFmt;    /* original C++ signature */
     scan_fmt: str  # Default scanf format for the type # (const)
-    # ImGuiDataTypeInfo(size_t Size = size_t());    /* original C++ signature */
     def __init__(self, size: int = int()) -> None:
         """Auto-generated default constructor with named params"""
         pass
 
+# enum ImGuiDataTypePrivate_    /* original C++ signature */
 class DataTypePrivate_(enum.IntFlag):
     """Extend ImGuiDataType_"""
 
@@ -1086,6 +1332,7 @@ class DataTypePrivate_(enum.IntFlag):
 # [SECTION] Widgets support: flags, enums, data structures
 # -----------------------------------------------------------------------------
 
+# enum ImGuiItemFlagsPrivate_    /* original C++ signature */
 class ItemFlagsPrivate_(enum.IntFlag):
     """Extend ImGuiItemFlags
     - input: PushItemFlag() manipulates g.CurrentItemFlags, g.NextItemData.ItemFlags, ItemAdd() calls may add extra flags too.
@@ -1097,10 +1344,6 @@ class ItemFlagsPrivate_(enum.IntFlag):
     read_only = (
         enum.auto()
     )  # (= 1 << 11)  # False     // [ALPHA] Allow hovering interactions but underlying value is not changed.
-    # ImGuiItemFlags_MixedValue               = 1 << 12,     /* original C++ signature */
-    mixed_value = (
-        enum.auto()
-    )  # (= 1 << 12)  # False     // [BETA] Represent a mixed/indeterminate value, generally multi-selection where values differ. Currently only supported by Checkbox() (later should support all sorts of widgets)
     # ImGuiItemFlags_NoWindowHoverableCheck   = 1 << 13,     /* original C++ signature */
     no_window_hoverable_check = enum.auto()  # (= 1 << 13)  # False     // Disable hoverable check in ItemHoverable()
     # ImGuiItemFlags_AllowOverlap             = 1 << 14,     /* original C++ signature */
@@ -1128,12 +1371,15 @@ class ItemFlagsPrivate_(enum.IntFlag):
     # ImGuiItemFlags_IsMultiSelect            = 1 << 22,     /* original C++ signature */
     is_multi_select = enum.auto()  # (= 1 << 22)  # False     // Set by SetNextItemSelectionUserData()
 
-    # ImGuiItemFlags_Default_                 = ImGuiItemFlags_AutoClosePopups,        /* original C++ signature */
-    default_ = enum.auto()  # (= ItemFlags_AutoClosePopups)  # Please don't change, use PushItemFlag() instead.
+    # ImGuiItemFlags_Default_                 = ImGuiItemFlags_AutoClosePopups | ImGuiItemFlags_LiveEditOnInputText,     /* original C++ signature */
+    default_ = (
+        enum.auto()
+    )  # (= ItemFlags_AutoClosePopups | ItemFlags_LiveEditOnInputText)  # Please don't change, use PushItemFlag() instead.
 
     # Obsolete
     # ImGuiItemFlags_SelectableDontClosePopup = !ImGuiItemFlags_AutoClosePopups, // Can't have a redirect as we inverted the behavior
 
+# enum ImGuiItemStatusFlags_    /* original C++ signature */
 class ItemStatusFlags_(enum.IntFlag):
     """Status flags for an already submitted item
     - output: stored in g.LastItemData.StatusFlags
@@ -1176,9 +1422,14 @@ class ItemStatusFlags_(enum.IntFlag):
         enum.auto()
     )  # (= 1 << 10)  # g.LastItemData.Shortcut valid. Set by SetNextItemShortcut() -> ItemAdd().
     # ImGuiItemStatusFlags_FocusedByTabbing = 1 << 8,   // Removed IN 1.90.1 (Dec 2023). The trigger is part of g.NavActivateId. See commit 54c1bdeceb.
+    # ImGuiItemStatusFlags_EditedInternal     = 1 << 11,      /* original C++ signature */
+    edited_internal = (
+        enum.auto()
+    )  # (= 1 << 11)  # Similar to ImGuiItemStatusFlags_Edited but bypassing ImGuiItemFlags_NoMarkEdited.
 
     # Additional status + semantic for ImGuiTestEngine
 
+# enum ImGuiHoveredFlagsPrivate_    /* original C++ signature */
 class HoveredFlagsPrivate_(enum.IntFlag):
     """Extend ImGuiHoveredFlags_"""
 
@@ -1196,6 +1447,7 @@ class HoveredFlagsPrivate_(enum.IntFlag):
         enum.auto()
     )  # (= HoveredFlags_AllowWhenBlockedByPopup | HoveredFlags_AllowWhenBlockedByActiveItem | HoveredFlags_AllowWhenOverlapped | HoveredFlags_AllowWhenDisabled | HoveredFlags_NoNavOverride | HoveredFlags_ForTooltip | HoveredFlags_Stationary | HoveredFlags_DelayMask_)
 
+# enum ImGuiInputTextFlagsPrivate_    /* original C++ signature */
 class InputTextFlagsPrivate_(enum.IntFlag):
     """Extend ImGuiInputTextFlags_"""
 
@@ -1209,6 +1461,7 @@ class InputTextFlagsPrivate_(enum.IntFlag):
     # ImGuiInputTextFlags_LocalizeDecimalPoint= 1 << 28,      /* original C++ signature */
     localize_decimal_point = enum.auto()  # (= 1 << 28)  # For internal use by InputScalar() and TempInputScalar()
 
+# enum ImGuiButtonFlagsPrivate_    /* original C++ signature */
 class ButtonFlagsPrivate_(enum.IntFlag):
     """Extend ImGuiButtonFlags_"""
 
@@ -1273,12 +1526,7 @@ class ButtonFlagsPrivate_(enum.IntFlag):
     pressed_on_default_ = enum.auto()  # (= ButtonFlags_PressedOnClickRelease)
     # ImGuiButtonFlags_NoKeyModifiers       = ImGuiButtonFlags_NoKeyModsAllowed, // Renamed in 1.91.4
 
-class ComboFlagsPrivate_(enum.IntFlag):
-    """Extend ImGuiComboFlags_"""
-
-    # ImGuiComboFlags_CustomPreview           = 1 << 20,      /* original C++ signature */
-    custom_preview = enum.auto()  # (= 1 << 20)  # enable BeginComboPreview()
-
+# enum ImGuiSliderFlagsPrivate_    /* original C++ signature */
 class SliderFlagsPrivate_(enum.IntFlag):
     """Extend ImGuiSliderFlags_"""
 
@@ -1289,6 +1537,7 @@ class SliderFlagsPrivate_(enum.IntFlag):
         enum.auto()
     )  # (= 1 << 21)  # Consider using g.NextItemData.ItemFlags |= ImGuiItemFlags_ReadOnly instead.
 
+# enum ImGuiSelectableFlagsPrivate_    /* original C++ signature */
 class SelectableFlagsPrivate_(enum.IntFlag):
     """Extend ImGuiSelectableFlags_"""
 
@@ -1306,7 +1555,7 @@ class SelectableFlagsPrivate_(enum.IntFlag):
     # ImGuiSelectableFlags_SpanAvailWidth         = 1 << 24,      /* original C++ signature */
     span_avail_width = (
         enum.auto()
-    )  # (= 1 << 24)  # Span all avail width even if we declared less for layout purpose. FIXME: We may be able to remove this (added in 6251379, 2bcafc86 for menus)
+    )  # (= 1 << 24)  # Span all avail width even if we declared less for layout purpose. FIXME: We may be able to remove this (added in 6251d379, 2bcafc86 for menus)
     # ImGuiSelectableFlags_SetNavIdOnHover        = 1 << 25,      /* original C++ signature */
     set_nav_id_on_hover = enum.auto()  # (= 1 << 25)  # Set Nav/Focus ID on mouse hover (used by MenuItem)
     # ImGuiSelectableFlags_NoPadWithHalfSpacing   = 1 << 26,      /* original C++ signature */
@@ -1316,6 +1565,7 @@ class SelectableFlagsPrivate_(enum.IntFlag):
         enum.auto()
     )  # (= 1 << 27)  # Don't set key/input owner on the initial click (note: mouse buttons are keys! often, the key in question will be ImGuiKey_MouseLeft!)
 
+# enum ImGuiTreeNodeFlagsPrivate_    /* original C++ signature */
 class TreeNodeFlagsPrivate_(enum.IntFlag):
     """Extend ImGuiTreeNodeFlags_"""
 
@@ -1335,6 +1585,7 @@ class TreeNodeFlagsPrivate_(enum.IntFlag):
         enum.auto()
     )  # (= TreeNodeFlags_DrawLinesNone | TreeNodeFlags_DrawLinesFull | TreeNodeFlags_DrawLinesToNodes)
 
+# enum ImGuiSeparatorFlags_    /* original C++ signature */
 class SeparatorFlags_(enum.IntFlag):
     # ImGuiSeparatorFlags_None                    = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -1347,6 +1598,7 @@ class SeparatorFlags_(enum.IntFlag):
     # ImGuiSeparatorFlags_SpanAllColumns          = 1 << 2,       /* original C++ signature */
     span_all_columns = enum.auto()  # (= 1 << 2)  # Make separator cover all columns of a legacy Columns() set.
 
+# enum ImGuiFocusRequestFlags_    /* original C++ signature */
 class FocusRequestFlags_(enum.IntFlag):
     """Flags for FocusWindow(). This is not called ImGuiFocusFlags to avoid confusion with public-facing ImGuiFocusedFlags.
     FIXME: Once we finishing replacing more uses of GetTopMostPopupModal()+IsWindowWithinBeginStackOf()
@@ -1360,6 +1612,7 @@ class FocusRequestFlags_(enum.IntFlag):
     # ImGuiFocusRequestFlags_UnlessBelowModal     = 1 << 1,       /* original C++ signature */
     unless_below_modal = enum.auto()  # (= 1 << 1)  # Do not set focus if the window is below a modal.
 
+# enum ImGuiTextFlags_    /* original C++ signature */
 class TextFlags_(enum.IntFlag):
     # ImGuiTextFlags_None                         = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -1367,12 +1620,14 @@ class TextFlags_(enum.IntFlag):
     # }
     no_width_for_large_clipped_text = enum.auto()  # (= 1 << 0)
 
+# enum ImGuiTooltipFlags_    /* original C++ signature */
 class TooltipFlags_(enum.IntFlag):
     # ImGuiTooltipFlags_None                      = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
     # ImGuiTooltipFlags_OverridePrevious          = 1 << 1,       /* original C++ signature */
     override_previous = enum.auto()  # (= 1 << 1)  # Clear/ignore previously submitted tooltip (defaults to append)
 
+# enum ImGuiLayoutType_    /* original C++ signature */
 class LayoutType_(enum.IntFlag):
     """FIXME: this is in development, not exposed/functional as a generic feature yet.
     Horizontal/Vertical enums are fixed to 0/1 so they may be used to index ImVec2
@@ -1384,6 +1639,7 @@ class LayoutType_(enum.IntFlag):
     # }
     vertical = enum.auto()  # (= 1)
 
+# enum ImGuiLogFlags_    /* original C++ signature */
 class LogFlags_(enum.IntFlag):
     """Flags for LogBegin() text capturing function"""
 
@@ -1404,6 +1660,7 @@ class LogFlags_(enum.IntFlag):
         enum.auto()
     )  # (= LogFlags_OutputTTY | LogFlags_OutputFile | LogFlags_OutputBuffer | LogFlags_OutputClipboard)
 
+# enum ImGuiAxis    /* original C++ signature */
 class Axis(enum.IntFlag):
     """X/Y enums are fixed to 0/1 so they may be used to index ImVec2"""
 
@@ -1415,6 +1672,7 @@ class Axis(enum.IntFlag):
     # }
     y = enum.auto()  # (= 1)
 
+# enum ImGuiPlotType    /* original C++ signature */
 class PlotType(enum.IntFlag):
     # ImGuiPlotType_Lines,    /* original C++ signature */
     lines = enum.auto()  # (= 0)
@@ -1422,6 +1680,7 @@ class PlotType(enum.IntFlag):
     # }
     histogram = enum.auto()  # (= 1)
 
+# struct ImGuiComboPreviewData    /* original C++ signature */
 class ComboPreviewData:
     """Storage data for BeginComboPreview()/EndComboPreview()"""
 
@@ -1435,13 +1694,16 @@ class ComboPreviewData:
     backup_cursor_pos_prev_line: ImVec2
     # float           BackupPrevLineTextBaseOffset;    /* original C++ signature */
     backup_prev_line_text_base_offset: float
-    # ImGuiLayoutType BackupLayout;    /* original C++ signature */
-    backup_layout: LayoutType
+    # float           BackupWorkRectMaxX;    /* original C++ signature */
+    backup_work_rect_max_x: float
+    # float           BackupContentRectMaxX;    /* original C++ signature */
+    backup_content_rect_max_x: float
 
-    # ImGuiComboPreviewData() { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiComboPreviewData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiGroupData    /* original C++ signature */
 class GroupData:
     """Stacked storage data for BeginGroup()/EndGroup()"""
 
@@ -1463,8 +1725,8 @@ class GroupData:
     backup_curr_line_text_base_offset: float
     # ImGuiID     BackupActiveIdIsAlive;    /* original C++ signature */
     backup_active_id_is_alive: ID
-    # bool        BackupActiveIdHasBeenEditedThisFrame;    /* original C++ signature */
-    backup_active_id_has_been_edited_this_frame: bool
+    # bool        BackupAnyIdHasBeenEditedThisFrame;    /* original C++ signature */
+    backup_any_id_has_been_edited_this_frame: bool
     # bool        BackupDeactivatedIdIsAlive;    /* original C++ signature */
     backup_deactivated_id_is_alive: bool
     # bool        BackupHoveredIdIsAlive;    /* original C++ signature */
@@ -1473,7 +1735,6 @@ class GroupData:
     backup_is_same_line: bool
     # bool        EmitItem;    /* original C++ signature */
     emit_item: bool
-    # ImGuiGroupData(ImGuiID WindowID = ImGuiID(), ImVec2 BackupCursorPos = ImVec2(), ImVec2 BackupCursorMaxPos = ImVec2(), ImVec2 BackupCursorPosPrevLine = ImVec2(), ImVec1 BackupIndent = ImVec1(), ImVec1 BackupGroupOffset = ImVec1(), ImVec2 BackupCurrLineSize = ImVec2(), float BackupCurrLineTextBaseOffset = float(), ImGuiID BackupActiveIdIsAlive = ImGuiID(), bool BackupActiveIdHasBeenEditedThisFrame = bool(), bool BackupDeactivatedIdIsAlive = bool(), bool BackupHoveredIdIsAlive = bool(), bool BackupIsSameLine = bool(), bool EmitItem = bool());    /* original C++ signature */
     def __init__(
         self,
         window_id: ID = ID(),
@@ -1485,14 +1746,13 @@ class GroupData:
         backup_curr_line_size: Optional[ImVec2Like] = None,
         backup_curr_line_text_base_offset: float = float(),
         backup_active_id_is_alive: ID = ID(),
-        backup_active_id_has_been_edited_this_frame: bool = bool(),
+        backup_any_id_has_been_edited_this_frame: bool = bool(),
         backup_deactivated_id_is_alive: bool = bool(),
         backup_hovered_id_is_alive: bool = bool(),
         backup_is_same_line: bool = bool(),
         emit_item: bool = bool(),
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -1505,6 +1765,7 @@ class GroupData:
         """
         pass
 
+# struct ImGuiMenuColumns    /* original C++ signature */
 class MenuColumns:
     """Simple column measurement, currently used for MenuItem() only.. This is very short-sighted/throw-away code and NOT a generic helper."""
 
@@ -1527,7 +1788,7 @@ class MenuColumns:
         np.ndarray
     )  # ndarray[type=ImU16, size=4]  # Width of:   Icon, Label, Shortcut, Mark  (accumulators for current frame)
 
-    # ImGuiMenuColumns() { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiMenuColumns();    /* original C++ signature */
     def __init__(self) -> None:
         pass
     # void        Update(float spacing, bool window_reappearing);    /* original C++ signature */
@@ -1543,24 +1804,30 @@ class MenuColumns:
         """(private API)"""
         pass
 
+# struct ImGuiInputTextDeactivatedState    /* original C++ signature */
 class InputTextDeactivatedState:
-    """Internal temporary state for deactivating InputText() instances."""
+    """Internal temporary state for deactivating InputText() instances.
+    Store as part of ImGuiDeactivatedItemData?
+    """
 
     # ImGuiID            ID;    /* original C++ signature */
     id_: ID  # widget id owning the text state (which just got deactivated)
+    # int                ElapseFrame;    /* original C++ signature */
+    elapse_frame: int
     # ImVector<char>     TextA;    /* original C++ signature */
     text_a: ImVector_char  # text buffer
 
-    # ImGuiInputTextDeactivatedState()    { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiInputTextDeactivatedState();    /* original C++ signature */
     def __init__(self) -> None:
         pass
-    # void    ClearFreeMemory()           { ID = 0; TextA.clear(); }    /* original C++ signature */
+    # void    ClearFreeMemory();    /* original C++ signature */
     def clear_free_memory(self) -> None:
         """(private API)"""
         pass
 
 # Forward declare imstb_textedit.h structure + make its main configuration define accessible
 
+# struct ImGuiInputTextState    /* original C++ signature */
 class InputTextState:
     """Internal state of the currently focused/edited text input box
     For a given item ID, access with ImGui::GetInputTextState()
@@ -1574,6 +1841,7 @@ class InputTextState:
     )
     # ImGuiID                 ID;    /* original C++ signature */
     id_: ID  # widget id owning the text state
+    # int                   LastFrameActive;        // Last used frame-count (unused)
     # int                     TextLen;    /* original C++ signature */
     text_len: int  # UTF-8 length of the string in TextA (in bytes)
     # const char*             TextSrc;    /* original C++ signature */
@@ -1608,6 +1876,8 @@ class InputTextState:
     edited_before: bool  # edited since activated
     # bool                    EditedThisFrame;    /* original C++ signature */
     edited_this_frame: bool  # edited this frame
+    # bool                    ValidatedThisFrame;    /* original C++ signature */
+    validated_this_frame: bool
     # bool                    WantReloadUserBuf;    /* original C++ signature */
     want_reload_user_buf: (
         bool  # force a reload of user buf so it may be modified externally. may be automatic in future version.
@@ -1622,11 +1892,11 @@ class InputTextState:
     # ImGuiInputTextState();    /* original C++ signature */
     def __init__(self) -> None:
         pass
-    # void        ClearText()                 { TextLen = 0; TextA[0] = 0; CursorClamp(); }    /* original C++ signature */
+    # void        ClearText();    /* original C++ signature */
     def clear_text(self) -> None:
         """(private API)"""
         pass
-    # void        ClearFreeMemory()           { TextA.clear(); TextToRevertTo.clear(); }    /* original C++ signature */
+    # void        ClearFreeMemory();    /* original C++ signature */
     def clear_free_memory(self) -> None:
         """(private API)"""
         pass
@@ -1645,7 +1915,7 @@ class InputTextState:
     def get_preferred_offset_x(self) -> float:
         """(private API)"""
         pass
-    # const char* GetText()                   { return TextA.Data ? TextA.Data : ""; }    /* original C++ signature */
+    # const char* GetText();    /* original C++ signature */
     def get_text(self) -> str:
         """(private API)"""
         pass
@@ -1686,7 +1956,7 @@ class InputTextState:
     def select_all(self) -> None:
         """(private API)"""
         pass
-    # Reload user buf (WIP               #2890)
+    # Reload user buf (WIP #2890)
     # If you modify underlying user-passed const char* while active you need to call this (InputText V2 may lift this)
     #   strcpy(my_buf, "hello");
     #   if (ImGuiInputTextState* state = ImGui::GetInputTextState(id)) // id may be ImGui::GetItemID() is last item
@@ -1704,6 +1974,7 @@ class InputTextState:
         """(private API)"""
         pass
 
+# enum ImGuiWindowRefreshFlags_    /* original C++ signature */
 class WindowRefreshFlags_(enum.IntFlag):
     # ImGuiWindowRefreshFlags_None                = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -1717,6 +1988,7 @@ class WindowRefreshFlags_(enum.IntFlag):
     refresh_on_focus = enum.auto()  # (= 1 << 2)  # [EXPERIMENTAL] Always refresh on focus
     # Refresh policy/frequency, Load Balancing etc.
 
+# enum ImGuiWindowBgClickFlags_    /* original C++ signature */
 class WindowBgClickFlags_(enum.IntFlag):
     # ImGuiWindowBgClickFlags_None                = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -1725,6 +1997,7 @@ class WindowBgClickFlags_(enum.IntFlag):
         enum.auto()
     )  # (= 1 << 0)  # Click on bg/None + drag to move window. Cleared by default when using io.ConfigWindowsMoveFromTitleBarOnly.
 
+# enum ImGuiNextWindowDataFlags_    /* original C++ signature */
 class NextWindowDataFlags_(enum.IntFlag):
     # ImGuiNextWindowDataFlags_None               = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -1758,6 +2031,7 @@ class NextWindowDataFlags_(enum.IntFlag):
     # }
     has_window_class = enum.auto()  # (= 1 << 13)
 
+# struct ImGuiNextWindowData    /* original C++ signature */
 class NextWindowData:
     """Storage for SetNexWindow** functions"""
 
@@ -1783,10 +2057,14 @@ class NextWindowData:
     content_size_val: ImVec2
     # ImVec2                      ScrollVal;    /* original C++ signature */
     scroll_val: ImVec2
-    # ImGuiWindowFlags            WindowFlags;    /* original C++ signature */
-    window_flags: WindowFlags  # Only honored by BeginTable()
-    # ImGuiChildFlags             ChildFlags;    /* original C++ signature */
-    child_flags: ChildFlags
+    # ImGuiWindowFlags            WindowFlagsSet;    /* original C++ signature */
+    window_flags_set: WindowFlags  # Flags to set. Use SetNextWindowFlags()!
+    # ImGuiWindowFlags            WindowFlagsClear;    /* original C++ signature */
+    window_flags_clear: WindowFlags
+    # ImGuiChildFlags             ChildFlagsSet;    /* original C++ signature */
+    child_flags_set: ChildFlags  # Flags to set. Use SetNextWindowChildFlags().
+    # ImGuiChildFlags             ChildFlagsClear;    /* original C++ signature */
+    child_flags_clear: ChildFlags
     # bool                        PosUndock;    /* original C++ signature */
     pos_undock: bool
     # bool                        CollapsedVal;    /* original C++ signature */
@@ -1810,14 +2088,15 @@ class NextWindowData:
     # ImGuiWindowRefreshFlags     RefreshFlagsVal;    /* original C++ signature */
     refresh_flags_val: WindowRefreshFlags
 
-    # ImGuiNextWindowData()       { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiNextWindowData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
-    # inline void ClearFlags()    { HasFlags = ImGuiNextWindowDataFlags_None; }    /* original C++ signature */
+    # inline void ClearFlags();    /* original C++ signature */
     def clear_flags(self) -> None:
         """(private API)"""
         pass
 
+# enum ImGuiNextItemDataFlags_    /* original C++ signature */
 class NextItemDataFlags_(enum.IntFlag):
     # ImGuiNextItemDataFlags_None             = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -1835,11 +2114,12 @@ class NextItemDataFlags_(enum.IntFlag):
     # }
     has_color_marker = enum.auto()  # (= 1 << 5)
 
+# struct ImGuiNextItemData    /* original C++ signature */
 class NextItemData:
     # ImGuiNextItemDataFlags      HasFlags;    /* original C++ signature */
     has_flags: NextItemDataFlags  # Called HasFlags instead of Flags to avoid mistaking this
-    # ImGuiItemFlags              ItemFlags;    /* original C++ signature */
-    item_flags: (
+    # ImGuiItemFlags              ItemFlagsSet;    /* original C++ signature */
+    item_flags_set: (
         ItemFlags  # Currently only tested/used for ImGuiItemFlags_AllowOverlap and ImGuiItemFlags_HasSelectionUserData.
     )
 
@@ -1865,10 +2145,10 @@ class NextItemData:
     # ImU32                       ColorMarker;    /* original C++ signature */
     color_marker: ImU32  # Set by SetNextItemColorMarker(). Not exposed yet, supported by DragScalar,SliderScalar and for ImGuiSliderFlags_ColorMarkers.
 
-    # ImGuiNextItemData()         { memset((void*)this, 0, sizeof(*this)); SelectionUserData = -1; }    /* original C++ signature */
+    # ImGuiNextItemData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
-    # inline void ClearFlags()    { HasFlags = ImGuiNextItemDataFlags_None; ItemFlags = ImGuiItemFlags_None; }     /* original C++ signature */
+    # inline void ClearFlags();    /* original C++ signature */
     def clear_flags(self) -> None:
         """(private API)
 
@@ -1876,6 +2156,7 @@ class NextItemData:
         """
         pass
 
+# struct ImGuiLastItemData    /* original C++ signature */
 class LastItemData:
     """Status storage for the last submitted item"""
 
@@ -1897,10 +2178,11 @@ class LastItemData:
     # ImGuiKeyChord           Shortcut;    /* original C++ signature */
     shortcut: KeyChord  # Shortcut at the time of submitting item. ONLY VALID IF (StatusFlags & ImGuiItemStatusFlags_HasShortcut) is set..
 
-    # ImGuiLastItemData()     { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiLastItemData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiTreeNodeStackData    /* original C++ signature */
 class TreeNodeStackData:
     """Store data emitted by TreeNode() for usage by TreePop()
     - To implement ImGuiTreeNodeFlags_NavLeftJumpsToParent: store the minimum amount of data
@@ -1922,7 +2204,6 @@ class TreeNodeStackData:
     draw_lines_to_nodes_y2: float
     # ImGuiTableColumnIdx     DrawLinesTableColumn;    /* original C++ signature */
     draw_lines_table_column: TableColumnIdx
-    # ImGuiTreeNodeStackData(ImGuiID ID = ImGuiID(), ImGuiTreeNodeFlags TreeFlags = ImGuiTreeNodeFlags(), ImGuiItemFlags ItemFlags = ImGuiItemFlags(), ImRect NavRect = ImRect(), float DrawLinesX1 = float(), float DrawLinesToNodesY2 = float(), ImGuiTableColumnIdx DrawLinesTableColumn = ImGuiTableColumnIdx());    /* original C++ signature */
     def __init__(
         self,
         id_: ID = ID(),
@@ -1935,7 +2216,6 @@ class TreeNodeStackData:
     ) -> None:
         """Auto-generated default constructor with named params
 
-
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
                 * NavRect: ImRect()
@@ -1943,6 +2223,7 @@ class TreeNodeStackData:
         """
         pass
 
+# struct ImGuiErrorRecoveryState    /* original C++ signature */
 class ErrorRecoveryState:
     """sizeof() = 20"""
 
@@ -1969,12 +2250,13 @@ class ErrorRecoveryState:
     # short   SizeOfDisabledStack;    /* original C++ signature */
     size_of_disabled_stack: int
 
-    # ImGuiErrorRecoveryState() { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiErrorRecoveryState();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiWindowStackData    /* original C++ signature */
 class WindowStackData:
-    """Data saved for each window pushed into the stack"""
+    """Storage for each window pushed into the stack."""
 
     # ImGuiWindow*            Window;    /* original C++ signature */
     window: Window
@@ -1986,24 +2268,27 @@ class WindowStackData:
     disabled_override_reenable: bool  # Non-child window override disabled flag
     # float                   DisabledOverrideReenableAlphaBackup;    /* original C++ signature */
     disabled_override_reenable_alpha_backup: float
-    # ImGuiWindowStackData(ImGuiLastItemData ParentLastItemDataBackup = ImGuiLastItemData(), ImGuiErrorRecoveryState StackSizesInBegin = ImGuiErrorRecoveryState(), bool DisabledOverrideReenable = bool(), float DisabledOverrideReenableAlphaBackup = float());    /* original C++ signature */
+    # ImRect                  ParentLastComboPreviewRect;    /* original C++ signature */
+    parent_last_combo_preview_rect: ImRect
     def __init__(
         self,
         parent_last_item_data_backup: Optional[LastItemData] = None,
         stack_sizes_in_begin: Optional[ErrorRecoveryState] = None,
         disabled_override_reenable: bool = bool(),
         disabled_override_reenable_alpha_backup: float = float(),
+        parent_last_combo_preview_rect: Optional[ImRect] = None,
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
                 * ParentLastItemDataBackup: LastItemData()
                 * StackSizesInBegin: ErrorRecoveryState()
+                * ParentLastComboPreviewRect: ImRect()
         """
         pass
 
+# struct ImGuiShrinkWidthItem    /* original C++ signature */
 class ShrinkWidthItem:
     # int         Index;    /* original C++ signature */
     index: int
@@ -2011,28 +2296,31 @@ class ShrinkWidthItem:
     width: float
     # float       InitialWidth;    /* original C++ signature */
     initial_width: float
-    # ImGuiShrinkWidthItem(int Index = int(), float Width = float(), float InitialWidth = float());    /* original C++ signature */
     def __init__(self, index: int = int(), width: float = float(), initial_width: float = float()) -> None:
         """Auto-generated default constructor with named params"""
         pass
 
+# struct ImGuiPtrOrIndex    /* original C++ signature */
 class PtrOrIndex:
     # void*       Ptr;    /* original C++ signature */
     ptr: Any  # Either field can be set, not both. e.g. Dock node tab bars are loose while BeginTabBar() ones are in a pool.
     # int         Index;    /* original C++ signature */
     index: int  # Usually index in a main pool.
 
-    # ImGuiPtrOrIndex(void* ptr)  { Ptr = ptr; Index = -1; }    /* original C++ signature */
+    # ImGuiPtrOrIndex(void* ptr);    /* original C++ signature */
     @overload
     def __init__(self, ptr: Any) -> None:
         pass
-    # ImGuiPtrOrIndex(int index)  { Ptr = NULL; Index = index; }    /* original C++ signature */
+    # ImGuiPtrOrIndex(int index);    /* original C++ signature */
     @overload
     def __init__(self, index: int) -> None:
         pass
 
+# struct ImGuiDeactivatedItemData    /* original C++ signature */
 class DeactivatedItemData:
-    """Data used by IsItemDeactivated()/IsItemDeactivatedAfterEdit() functions"""
+    """Data used by IsItemDeactivated()/IsItemDeactivatedAfterEdit() functions
+    Also see ImGuiInputTextDeactivatedState which is an extension for this for InputText()
+    """
 
     # ImGuiID     ID;    /* original C++ signature */
     id_: ID
@@ -2042,7 +2330,6 @@ class DeactivatedItemData:
     has_been_edited_before: bool
     # bool        IsAlive;    /* original C++ signature */
     is_alive: bool
-    # ImGuiDeactivatedItemData(ImGuiID ID = ImGuiID(), int ElapseFrame = int(), bool HasBeenEditedBefore = bool(), bool IsAlive = bool());    /* original C++ signature */
     def __init__(
         self, id_: ID = ID(), elapse_frame: int = int(), has_been_edited_before: bool = bool(), is_alive: bool = bool()
     ) -> None:
@@ -2053,6 +2340,7 @@ class DeactivatedItemData:
 # [SECTION] Popup support
 # -----------------------------------------------------------------------------
 
+# enum ImGuiPopupPositionPolicy    /* original C++ signature */
 class PopupPositionPolicy(enum.IntFlag):
     # ImGuiPopupPositionPolicy_Default,    /* original C++ signature */
     default = enum.auto()  # (= 0)
@@ -2062,6 +2350,7 @@ class PopupPositionPolicy(enum.IntFlag):
     # }
     tooltip = enum.auto()  # (= 2)
 
+# struct ImGuiPopupData    /* original C++ signature */
 class PopupData:
     """Storage for popup stacks (g.OpenPopupStack and g.BeginPopupStack)"""
 
@@ -2082,7 +2371,7 @@ class PopupData:
     # ImVec2              OpenMousePos;    /* original C++ signature */
     open_mouse_pos: ImVec2  # Set on OpenPopup(), copy of mouse position at the time of opening popup
 
-    # ImGuiPopupData()    { memset((void*)this, 0, sizeof(*this)); ParentNavLayer = OpenFrameCount = -1; }    /* original C++ signature */
+    # ImGuiPopupData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
@@ -2094,6 +2383,7 @@ class PopupData:
 
 # [Internal] Named shortcuts for Navigation
 
+# enum ImGuiInputEventType    /* original C++ signature */
 class InputEventType(enum.IntFlag):
     # ImGuiInputEventType_None = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -2115,6 +2405,7 @@ class InputEventType(enum.IntFlag):
     # }
     count = enum.auto()  # (= 8)
 
+# enum ImGuiInputSource    /* original C++ signature */
 class InputSource(enum.IntFlag):
     # ImGuiInputSource_None = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -2130,6 +2421,7 @@ class InputSource(enum.IntFlag):
 
 # FIXME: Structures in the union below need to be declared as anonymous unions appears to be an extension?
 # Using ImVec2() would fail on Clang 'union member 'MousePos' has a non-trivial default constructor'
+# struct ImGuiInputEventMousePos    /* original C++ signature */
 class InputEventMousePos:
     # float PosX,     /* original C++ signature */
     pos_x: float
@@ -2137,18 +2429,17 @@ class InputEventMousePos:
     pos_y: float
     # ImGuiMouseSource MouseSource;    /* original C++ signature */
     mouse_source: MouseSource
-    # ImGuiInputEventMousePos(float PosX = float(), float PosY = float(), ImGuiMouseSource MouseSource = ImGuiMouseSource());    /* original C++ signature */
     def __init__(
         self, pos_x: float = float(), pos_y: float = float(), mouse_source: Optional[MouseSource] = None
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If MouseSource is None, then its default value will be: MouseSource()
         """
         pass
 
+# struct ImGuiInputEventMouseWheel    /* original C++ signature */
 class InputEventMouseWheel:
     # float WheelX,     /* original C++ signature */
     wheel_x: float
@@ -2156,18 +2447,17 @@ class InputEventMouseWheel:
     wheel_y: float
     # ImGuiMouseSource MouseSource;    /* original C++ signature */
     mouse_source: MouseSource
-    # ImGuiInputEventMouseWheel(float WheelX = float(), float WheelY = float(), ImGuiMouseSource MouseSource = ImGuiMouseSource());    /* original C++ signature */
     def __init__(
         self, wheel_x: float = float(), wheel_y: float = float(), mouse_source: Optional[MouseSource] = None
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If MouseSource is None, then its default value will be: MouseSource()
         """
         pass
 
+# struct ImGuiInputEventMouseButton    /* original C++ signature */
 class InputEventMouseButton:
     # int Button;    /* original C++ signature */
     button: int
@@ -2175,24 +2465,23 @@ class InputEventMouseButton:
     down: bool
     # ImGuiMouseSource MouseSource;    /* original C++ signature */
     mouse_source: MouseSource
-    # ImGuiInputEventMouseButton(int Button = int(), bool Down = bool(), ImGuiMouseSource MouseSource = ImGuiMouseSource());    /* original C++ signature */
     def __init__(self, button: int = int(), down: bool = bool(), mouse_source: Optional[MouseSource] = None) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If MouseSource is None, then its default value will be: MouseSource()
         """
         pass
 
+# struct ImGuiInputEventMouseViewport    /* original C++ signature */
 class InputEventMouseViewport:
     # ImGuiID HoveredViewportID;    /* original C++ signature */
     hovered_viewport_id: ID
-    # ImGuiInputEventMouseViewport(ImGuiID HoveredViewportID = ImGuiID());    /* original C++ signature */
     def __init__(self, hovered_viewport_id: ID = ID()) -> None:
         """Auto-generated default constructor with named params"""
         pass
 
+# struct ImGuiInputEventKey    /* original C++ signature */
 class InputEventKey:
     # ImGuiKey Key;    /* original C++ signature */
     key: Key
@@ -2200,27 +2489,27 @@ class InputEventKey:
     down: bool
     # float AnalogValue;    /* original C++ signature */
     analog_value: float
-    # ImGuiInputEventKey(ImGuiKey Key = ImGuiKey(), bool Down = bool(), float AnalogValue = float());    /* original C++ signature */
     def __init__(self, key: Key = Key(), down: bool = bool(), analog_value: float = float()) -> None:
         """Auto-generated default constructor with named params"""
         pass
 
+# struct ImGuiInputEventText    /* original C++ signature */
 class InputEventText:
     # unsigned int Char;    /* original C++ signature */
     char: int
-    # ImGuiInputEventText();    /* original C++ signature */
     def __init__(self) -> None:
         """Auto-generated default constructor"""
         pass
 
+# struct ImGuiInputEventAppFocused    /* original C++ signature */
 class InputEventAppFocused:
     # bool Focused;    /* original C++ signature */
     focused: bool
-    # ImGuiInputEventAppFocused(bool Focused = bool());    /* original C++ signature */
     def __init__(self, focused: bool = bool()) -> None:
         """Auto-generated default constructor with named params"""
         pass
 
+# struct ImGuiInputEvent    /* original C++ signature */
 class InputEvent:
     # ImGuiInputEventType             Type;    /* original C++ signature */
     type: InputEventType
@@ -2231,13 +2520,14 @@ class InputEvent:
     # bool                            AddedByTestEngine;    /* original C++ signature */
     added_by_test_engine: bool
 
-    # ImGuiInputEvent() { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiInputEvent();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
 # Input function taking an 'ImGuiID owner_id' argument defaults to (ImGuiKeyOwner_Any == 0) aka don't test ownership, which matches legacy behavior.
 ##define ImGuiKeyOwner_None ImGuiKeyOwner_NoOwner  // We previously called this 'ImGuiKeyOwner_None' but it was inconsistent with our pattern that _None values == 0 and quite dangerous. Also using _NoOwner makes the IsKeyPressed() calls more explicit.
 
+# struct ImGuiKeyRoutingData    /* original C++ signature */
 class KeyRoutingData:
     """Routing table entry (sizeof() == 16 bytes)"""
 
@@ -2254,10 +2544,11 @@ class KeyRoutingData:
     # ImGuiID                         RoutingNext;    /* original C++ signature */
     routing_next: ID
 
-    # ImGuiKeyRoutingData()           { NextEntryIndex = -1; Mods = 0; RoutingCurrScore = RoutingNextScore = 0; RoutingCurr = RoutingNext = ImGuiKeyOwner_NoOwner; }    /* original C++ signature */
+    # ImGuiKeyRoutingData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiKeyRoutingTable    /* original C++ signature */
 class KeyRoutingTable:
     """Routing table: maintain a desired owner for each possible key-chord (key + mods), and setup owner in NewFrame() when mods are matching.
     Stored in main context (1 instance)
@@ -2268,14 +2559,15 @@ class KeyRoutingTable:
     # ImVector<ImGuiKeyRoutingData>   EntriesNext;    /* original C++ signature */
     entries_next: ImVector_KeyRoutingData  # Double-buffer to avoid reallocation (could use a shared buffer)
 
-    # ImGuiKeyRoutingTable()          { Clear(); }    /* original C++ signature */
+    # ImGuiKeyRoutingTable();    /* original C++ signature */
     def __init__(self) -> None:
         pass
-    # void Clear()                    { for (int n = 0; n < IM_COUNTOF(Index); n++) Index[n] = -1; Entries.clear(); EntriesNext.clear(); }    /* original C++ signature */
+    # void Clear();    /* original C++ signature */
     def clear(self) -> None:
         """(private API)"""
         pass
 
+# struct ImGuiKeyOwnerData    /* original C++ signature */
 class KeyOwnerData:
     """This extends ImGuiKeyData but only for named keys (legacy keys don't support the new features)
     Stored in main context (1 per named key). In the future it might be merged into ImGuiKeyData.
@@ -2292,10 +2584,11 @@ class KeyOwnerData:
     # bool        LockUntilRelease;    /* original C++ signature */
     lock_until_release: bool  # Reading this key requires explicit owner id (until key is released). Set by ImGuiInputFlags_LockUntilRelease. When this is True LockThisFrame is always True as well.
 
-    # ImGuiKeyOwnerData()             { OwnerCurr = OwnerNext = ImGuiKeyOwner_NoOwner; LockThisFrame = LockUntilRelease = false; }    /* original C++ signature */
+    # ImGuiKeyOwnerData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# enum ImGuiInputFlagsPrivate_    /* original C++ signature */
 class InputFlagsPrivate_(enum.IntFlag):
     """Extend ImGuiInputFlags_
     Flags for extended versions of IsKeyPressed(), IsMouseClicked(), Shortcut(), SetKeyOwner(), SetItemKeyOwner()
@@ -2391,6 +2684,7 @@ class InputFlagsPrivate_(enum.IntFlag):
 # [SECTION] Clipper support
 # -----------------------------------------------------------------------------
 
+# struct ImGuiListClipperRange    /* original C++ signature */
 class ListClipperRange:
     """Note that Max is exclusive, so perhaps should be using a Begin/End convention."""
 
@@ -2405,17 +2699,17 @@ class ListClipperRange:
     # ImS8    PosToIndexOffsetMax;    /* original C++ signature */
     pos_to_index_offset_max: ImS8  # Add to Min after converting to indices
 
-    # static ImGuiListClipperRange    FromIndices(int min, int max)                               { ImGuiListClipperRange r = { min, max, false, 0, 0 }; return r; }    /* original C++ signature */
+    # static ImGuiListClipperRange    FromIndices(int min, int max);    /* original C++ signature */
     @staticmethod
     def from_indices(min: int, max: int) -> ListClipperRange:
         """(private API)"""
         pass
-    # static ImGuiListClipperRange    FromPositions(float y1, float y2, int off_min, int off_max) { ImGuiListClipperRange r = { (int)y1, (int)y2, true, (ImS8)off_min, (ImS8)off_max }; return r; }    /* original C++ signature */
+    # static ImGuiListClipperRange    FromPositions(float y1, float y2, int off_min, int off_max);    /* original C++ signature */
     @staticmethod
     def from_positions(y1: float, y2: float, off_min: int, off_max: int) -> ListClipperRange:
         """(private API)"""
         pass
-    # ImGuiListClipperRange(int Min = int(), int Max = int(), bool PosToIndexConvert = bool(), ImS8 PosToIndexOffsetMin = ImS8(), ImS8 PosToIndexOffsetMax = ImS8());    /* original C++ signature */
+
     def __init__(
         self,
         min: int = int(),
@@ -2427,6 +2721,7 @@ class ListClipperRange:
         """Auto-generated default constructor with named params"""
         pass
 
+# struct ImGuiListClipperData    /* original C++ signature */
 class ListClipperData:
     """Temporary clipper data, buffers shared/reused between instances"""
 
@@ -2441,10 +2736,10 @@ class ListClipperData:
     # ImVector<ImGuiListClipperRange> Ranges;    /* original C++ signature */
     ranges: ImVector_ListClipperRange
 
-    # ImGuiListClipperData()          { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiListClipperData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
-    # void                            Reset(ImGuiListClipper* clipper) { ListClipper = clipper; StepNo = ItemsFrozen = 0; Ranges.resize(0); }    /* original C++ signature */
+    # void                            Reset(ImGuiListClipper* clipper);    /* original C++ signature */
     def reset(self, clipper: ListClipper) -> None:
         """(private API)"""
         pass
@@ -2453,6 +2748,7 @@ class ListClipperData:
 # [SECTION] Navigation support
 # -----------------------------------------------------------------------------
 
+# enum ImGuiActivateFlags_    /* original C++ signature */
 class ActivateFlags_(enum.IntFlag):
     # ImGuiActivateFlags_None                 = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -2477,8 +2773,11 @@ class ActivateFlags_(enum.IntFlag):
     # ImGuiActivateFlags_FromFocusApi         = 1 << 5,           /* original C++ signature */
     from_focus_api = enum.auto()  # (= 1 << 5)  # Activation requested by an api request (ImGuiNavMoveFlags_FocusApi)
 
+# enum ImGuiScrollFlags_    /* original C++ signature */
 class ScrollFlags_(enum.IntFlag):
-    """Early work-in-progress API for ScrollToItem()"""
+    """Early work-in-progress API for ScrollToItem()
+    FIXME: Missing flags to request making both edges visible when possible.
+    """
 
     # ImGuiScrollFlags_None                   = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -2518,6 +2817,7 @@ class ScrollFlags_(enum.IntFlag):
         enum.auto()
     )  # (= ScrollFlags_KeepVisibleEdgeY | ScrollFlags_KeepVisibleCenterY | ScrollFlags_AlwaysCenterY)
 
+# enum ImGuiNavRenderCursorFlags_    /* original C++ signature */
 class NavRenderCursorFlags_(enum.IntFlag):
     # ImGuiNavRenderCursorFlags_None          = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -2527,9 +2827,8 @@ class NavRenderCursorFlags_(enum.IntFlag):
     always_draw = (
         enum.auto()
     )  # (= 1 << 2)  # Draw rectangular highlight if (g.NavId == id) even when g.NavCursorVisible == False, aka even when using the mouse.
-    # ImGuiNavRenderCursorFlags_NoRounding    = 1 << 3,    /* original C++ signature */
-    no_rounding = enum.auto()  # (= 1 << 3)
 
+# enum ImGuiNavMoveFlags_    /* original C++ signature */
 class NavMoveFlags_(enum.IntFlag):
     # ImGuiNavMoveFlags_None                  = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -2578,6 +2877,7 @@ class NavMoveFlags_(enum.IntFlag):
     # ImGuiNavMoveFlags_NoClearActiveId       = 1 << 15,      /* original C++ signature */
     no_clear_active_id = enum.auto()  # (= 1 << 15)  # (Experimental) Do not clear active id when applying move result
 
+# enum ImGuiNavLayer    /* original C++ signature */
 class NavLayer(enum.IntFlag):
     # ImGuiNavLayer_Main  = 0,        /* original C++ signature */
     main = enum.auto()  # (= 0)  # Main scrolling layer
@@ -2587,6 +2887,7 @@ class NavLayer(enum.IntFlag):
     # }
     count = enum.auto()  # (= 2)
 
+# struct ImGuiNavItemData    /* original C++ signature */
 class NavItemData:
     """Storage for navigation query/results"""
 
@@ -2609,14 +2910,15 @@ class NavItemData:
     # ImGuiSelectionUserData SelectionUserData;    /* original C++ signature */
     selection_user_data: SelectionUserData  # I+Mov    // Best candidate SetNextItemSelectionUserData() value. Valid if (ItemFlags & ImGuiItemFlags_HasSelectionUserData)
 
-    # ImGuiNavItemData()  { Clear(); }    /* original C++ signature */
+    # ImGuiNavItemData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
-    # void Clear()        { Window = NULL; ID = FocusScopeId = 0; ItemFlags = 0; SelectionUserData = -1; DistBox = DistCenter = DistAxial = FLT_MAX; }    /* original C++ signature */
+    # void Clear();    /* original C++ signature */
     def clear(self) -> None:
         """(private API)"""
         pass
 
+# struct ImGuiFocusScopeData    /* original C++ signature */
 class FocusScopeData:
     """Storage for PushFocusScope(), g.FocusScopeStack[], g.NavFocusRoute[]"""
 
@@ -2624,7 +2926,6 @@ class FocusScopeData:
     id_: ID
     # ImGuiID             WindowID;    /* original C++ signature */
     window_id: ID
-    # ImGuiFocusScopeData(ImGuiID ID = ImGuiID(), ImGuiID WindowID = ImGuiID());    /* original C++ signature */
     def __init__(self, id_: ID = ID(), window_id: ID = ID()) -> None:
         """Auto-generated default constructor with named params"""
         pass
@@ -2633,6 +2934,7 @@ class FocusScopeData:
 # [SECTION] Typing-select support
 # -----------------------------------------------------------------------------
 
+# enum ImGuiTypingSelectFlags_    /* original C++ signature */
 class TypingSelectFlags_(enum.IntFlag):
     """Flags for GetTypingSelectRequest()"""
 
@@ -2647,6 +2949,7 @@ class TypingSelectFlags_(enum.IntFlag):
         enum.auto()
     )  # (= 1 << 1)  # Allow "single char" search mode which is activated when pressing the same character multiple times.
 
+# struct ImGuiTypingSelectRequest    /* original C++ signature */
 class TypingSelectRequest:
     """Returned by GetTypingSelectRequest(), designed to eventually be public."""
 
@@ -2662,7 +2965,6 @@ class TypingSelectRequest:
     single_char_mode: bool  # Notify when buffer contains same character repeated, to implement special mode. In this situation it preferred to not display any on-screen search indication.
     # ImS8                    SingleCharSize;    /* original C++ signature */
     single_char_size: ImS8  # Length in bytes of first letter codepoint (1 for ascii, 2-4 for UTF-8). If (SearchBufferLen==RepeatCharSize) only 1 letter has been input.
-    # ImGuiTypingSelectRequest(ImGuiTypingSelectFlags Flags = ImGuiTypingSelectFlags(), int SearchBufferLen = int(), bool SelectRequest = bool(), bool SingleCharMode = bool(), ImS8 SingleCharSize = ImS8());    /* original C++ signature */
     def __init__(
         self,
         flags: TypingSelectFlags = TypingSelectFlags(),
@@ -2674,6 +2976,7 @@ class TypingSelectRequest:
         """Auto-generated default constructor with named params"""
         pass
 
+# struct ImGuiTypingSelectState    /* original C++ signature */
 class TypingSelectState:
     """Storage for GetTypingSelectRequest()"""
 
@@ -2690,10 +2993,10 @@ class TypingSelectState:
         False  # After a certain single char repeat count we lock into SingleCharMode. Two benefits: 1) buffer never fill, 2) we can provide an immediate SingleChar mode without timer elapsing.
     )
 
-    # ImGuiTypingSelectState() { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiTypingSelectState();    /* original C++ signature */
     def __init__(self) -> None:
         pass
-    # void            Clear()  { SearchBuffer[0] = 0; SingleCharModeLock = false; }     /* original C++ signature */
+    # void            Clear();    /* original C++ signature */
     def clear(self) -> None:
         """(private API)
 
@@ -2705,6 +3008,7 @@ class TypingSelectState:
 # [SECTION] Columns support
 # -----------------------------------------------------------------------------
 
+# enum ImGuiOldColumnFlags_    /* original C++ signature */
 class OldColumnFlags_(enum.IntFlag):
     """Flags for internal's BeginColumns(). This is an obsolete API. Prefer using BeginTable() nowadays!"""
 
@@ -2725,6 +3029,7 @@ class OldColumnFlags_(enum.IntFlag):
 
     # Obsolete names (will be removed)
 
+# struct ImGuiOldColumnData    /* original C++ signature */
 class OldColumnData:
     # float               OffsetNorm;    /* original C++ signature */
     offset_norm: float  # Column start offset, normalized 0.0 (far left) -> 1.0 (far right)
@@ -2735,10 +3040,11 @@ class OldColumnData:
     # ImRect              ClipRect;    /* original C++ signature */
     clip_rect: ImRect
 
-    # ImGuiOldColumnData() { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiOldColumnData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiOldColumns    /* original C++ signature */
 class OldColumns:
     # ImGuiID             ID;    /* original C++ signature */
     id_: ID
@@ -2775,7 +3081,7 @@ class OldColumns:
     # ImDrawListSplitter  Splitter;    /* original C++ signature */
     splitter: ImDrawListSplitter
 
-    # ImGuiOldColumns()   { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiOldColumns();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
@@ -2783,6 +3089,7 @@ class OldColumns:
 # [SECTION] Box-select support
 # -----------------------------------------------------------------------------
 
+# struct ImGuiBoxSelectState    /* original C++ signature */
 class BoxSelectState:
     # Active box-selection data (persistent, 1 active at a time)
     # ImGuiID                 ID;    /* original C++ signature */
@@ -2816,7 +3123,7 @@ class BoxSelectState:
     # ImRect                  BoxSelectRectCurr;    /* original C++ signature */
     box_select_rect_curr: ImRect
 
-    # ImGuiBoxSelectState()   { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiBoxSelectState();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
@@ -2824,6 +3131,7 @@ class BoxSelectState:
 # [SECTION] Multi-select support
 # -----------------------------------------------------------------------------
 
+# struct ImGuiMultiSelectTempData    /* original C++ signature */
 class MultiSelectTempData:
     """Temporary storage for multi-select"""
 
@@ -2839,8 +3147,8 @@ class MultiSelectTempData:
     scope_rect_min: ImVec2
     # ImVec2                  BackupCursorMaxPos;    /* original C++ signature */
     backup_cursor_max_pos: ImVec2
-    # ImGuiSelectionUserData  LastSubmittedItem;    /* original C++ signature */
-    last_submitted_item: SelectionUserData  # Copy of last submitted item data, used to merge output ranges.
+    # ImGuiSelectionUserData CurrSubmittedItem; // Copy of last submitted item data, used to merge output ranges.
+    # ImGuiSelectionUserData PrevSubmittedItem; // Copy of previous submitted item data, used to merge output ranges.
     # ImGuiID                 BoxSelectId;    /* original C++ signature */
     box_select_id: ID
     # ImGuiKeyChord           KeyMods;    /* original C++ signature */
@@ -2859,22 +3167,25 @@ class MultiSelectTempData:
     range_src_passed_by: bool  # Set by the item that matches RangeSrcItem.
     # bool                    RangeDstPassedBy;    /* original C++ signature */
     range_dst_passed_by: bool  # Set by the item that matches NavJustMovedToId when IsSetRange is set.
+    # bool                    IsSoleOrUnknownSelectionSize;    /* original C++ signature */
+    is_sole_or_unknown_selection_size: bool
 
-    # ImGuiMultiSelectTempData()  { Clear(); }    /* original C++ signature */
+    # ImGuiMultiSelectTempData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
-    # void Clear()            { size_t io_sz = sizeof(IO); ClearIO(); memset((void*)(&IO + 1), 0, sizeof(*this) - io_sz); }     /* original C++ signature */
+    # void Clear();    /* original C++ signature */
     def clear(self) -> None:
         """(private API)
 
         Zero-clear except IO as we preserve IO.Requests[] buffer allocation.
         """
         pass
-    # void ClearIO()          { IO.Requests.resize(0); IO.RangeSrcItem = IO.NavIdItem = ImGuiSelectionUserData_Invalid; IO.NavIdSelected = IO.RangeSrcReset = false; }    /* original C++ signature */
+    # void ClearIO();    /* original C++ signature */
     def clear_io(self) -> None:
         """(private API)"""
         pass
 
+# struct ImGuiMultiSelectState    /* original C++ signature */
 class MultiSelectState:
     """Persistent storage for multi-select (as long as selection is alive)"""
 
@@ -2895,7 +3206,7 @@ class MultiSelectState:
     # ImGuiSelectionUserData  NavIdItem;    /* original C++ signature */
     nav_id_item: SelectionUserData  # SetNextItemSelectionUserData() value for NavId (if part of submitted items)
 
-    # ImGuiMultiSelectState() { Window = NULL; ID = 0; LastFrameActive = LastSelectionSize = 0; RangeSelected = NavIdSelected = -1; RangeSrcItem = NavIdItem = ImGuiSelectionUserData_Invalid; }    /* original C++ signature */
+    # ImGuiMultiSelectState();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
@@ -2906,6 +3217,7 @@ class MultiSelectState:
 # #ifdef IMGUI_HAS_DOCK
 #
 
+# enum ImGuiDockNodeFlagsPrivate_    /* original C++ signature */
 class DockNodeFlagsPrivate_(enum.IntFlag):
     """Extend ImGuiDockNodeFlags_"""
 
@@ -2984,6 +3296,7 @@ class DockNodeFlagsPrivate_(enum.IntFlag):
         enum.auto()
     )  # (= DockNodeFlags_NoResizeFlagsMask_ | DockNodeFlags_DockSpace | DockNodeFlags_CentralNode | DockNodeFlags_NoTabBar | DockNodeFlags_HiddenTabBar | DockNodeFlags_NoWindowMenuButton | DockNodeFlags_NoCloseButton)
 
+# enum ImGuiDataAuthority_    /* original C++ signature */
 class DataAuthority_(enum.IntFlag):
     """Store the source authority (dock node vs window) of a field"""
 
@@ -2995,6 +3308,7 @@ class DataAuthority_(enum.IntFlag):
     # }
     window = enum.auto()  # (= 2)
 
+# enum ImGuiDockNodeState    /* original C++ signature */
 class DockNodeState(enum.IntFlag):
     # ImGuiDockNodeState_Unknown,    /* original C++ signature */
     unknown = enum.auto()  # (= 0)
@@ -3006,8 +3320,9 @@ class DockNodeState(enum.IntFlag):
     # }
     host_window_visible = enum.auto()  # (= 3)
 
+# struct ImGuiDockNode    /* original C++ signature */
 class DockNode:
-    """sizeof() 156~192"""
+    """sizeof() 176~216"""
 
     # ImGuiID                 ID;    /* original C++ signature */
     id_: ID
@@ -3037,10 +3352,10 @@ class DockNode:
     size_ref: ImVec2  # [Split node only] Last explicitly written-to size (overridden when using a splitter affecting the node), used to calculate Size.
     # ImGuiAxis               SplitAxis;    /* original C++ signature */
     split_axis: Axis  # [Split node only] Split axis (X or Y)
-    # ImGuiWindowClass        WindowClass;    /* original C++ signature */
-    window_class: WindowClass  # [Root node only]
     # ImU32                   LastBgColor;    /* original C++ signature */
     last_bg_color: ImU32
+    # ImGuiWindowClass        WindowClass;    /* original C++ signature */
+    window_class: WindowClass  # [Root node only]
 
     # ImGuiWindow*            HostWindow;    /* original C++ signature */
     host_window: Window
@@ -3072,61 +3387,62 @@ class DockNode:
     # ImGuiDockNode(ImGuiID id);    /* original C++ signature */
     def __init__(self, id_: ID) -> None:
         pass
-    # bool                    IsRootNode() const      { return ParentNode == NULL; }    /* original C++ signature */
+    # bool                    IsRootNode() const;    /* original C++ signature */
     def is_root_node(self) -> bool:
         """(private API)"""
         pass
-    # bool                    IsDockSpace() const     { return (MergedFlags & ImGuiDockNodeFlags_DockSpace) != 0; }    /* original C++ signature */
+    # bool                    IsDockSpace() const;    /* original C++ signature */
     def is_dock_space(self) -> bool:
         """(private API)"""
         pass
-    # bool                    IsFloatingNode() const  { return ParentNode == NULL && (MergedFlags & ImGuiDockNodeFlags_DockSpace) == 0; }    /* original C++ signature */
+    # bool                    IsFloatingNode() const;    /* original C++ signature */
     def is_floating_node(self) -> bool:
         """(private API)"""
         pass
-    # bool                    IsCentralNode() const   { return (MergedFlags & ImGuiDockNodeFlags_CentralNode) != 0; }    /* original C++ signature */
+    # bool                    IsCentralNode() const;    /* original C++ signature */
     def is_central_node(self) -> bool:
         """(private API)"""
         pass
-    # bool                    IsHiddenTabBar() const  { return (MergedFlags & ImGuiDockNodeFlags_HiddenTabBar) != 0; }     /* original C++ signature */
+    # bool                    IsHiddenTabBar() const;    /* original C++ signature */
     def is_hidden_tab_bar(self) -> bool:
         """(private API)
 
         Hidden tab bar can be shown back by clicking the small triangle
         """
         pass
-    # bool                    IsNoTabBar() const      { return (MergedFlags & ImGuiDockNodeFlags_NoTabBar) != 0; }         /* original C++ signature */
+    # bool                    IsNoTabBar() const;    /* original C++ signature */
     def is_no_tab_bar(self) -> bool:
         """(private API)
 
         Never show a tab bar
         """
         pass
-    # bool                    IsSplitNode() const     { return ChildNodes[0] != NULL; }    /* original C++ signature */
+    # bool                    IsSplitNode() const;    /* original C++ signature */
     def is_split_node(self) -> bool:
         """(private API)"""
         pass
-    # bool                    IsLeafNode() const      { return ChildNodes[0] == NULL; }    /* original C++ signature */
+    # bool                    IsLeafNode() const;    /* original C++ signature */
     def is_leaf_node(self) -> bool:
         """(private API)"""
         pass
-    # bool                    IsEmpty() const         { return ChildNodes[0] == NULL && Windows.Size == 0; }    /* original C++ signature */
+    # bool                    IsEmpty() const;    /* original C++ signature */
     def is_empty(self) -> bool:
         """(private API)"""
         pass
-    # ImRect                  Rect() const            { return ImRect(Pos.x, Pos.y, Pos.x + Size.x, Pos.y + Size.y); }    /* original C++ signature */
+    # ImRect                  Rect() const;    /* original C++ signature */
     def rect(self) -> ImRect:
         """(private API)"""
         pass
-    # void                    SetLocalFlags(ImGuiDockNodeFlags flags) { LocalFlags = flags; UpdateMergedFlags(); }    /* original C++ signature */
+    # void                    SetLocalFlags(ImGuiDockNodeFlags flags);    /* original C++ signature */
     def set_local_flags(self, flags: DockNodeFlags) -> None:
         """(private API)"""
         pass
-    # void                    UpdateMergedFlags()     { MergedFlags = SharedFlags | LocalFlags | LocalFlagsInWindows; }    /* original C++ signature */
+    # void                    UpdateMergedFlags();    /* original C++ signature */
     def update_merged_flags(self) -> None:
         """(private API)"""
         pass
 
+# enum ImGuiWindowDockStyleCol    /* original C++ signature */
 class WindowDockStyleCol(enum.IntFlag):
     """List of colors that are stored at the time of Begin() into Docked Windows.
     We currently store the packed colors in a simple array window->DockStyle.Colors[].
@@ -3156,20 +3472,21 @@ class WindowDockStyleCol(enum.IntFlag):
     # }
     count = enum.auto()  # (= 9)
 
+# struct ImGuiWindowDockStyle    /* original C++ signature */
 class WindowDockStyle:
     """We don't store style.Alpha: dock_node->LastBgColor embeds it and otherwise it would only affect the docking tab, which intuitively I would say we don't want to."""
 
-    # ImGuiWindowDockStyle();    /* original C++ signature */
     def __init__(self) -> None:
         """Auto-generated default constructor"""
         pass
 
+# struct ImGuiDockContext    /* original C++ signature */
 class DockContext:
     # ImGuiStorage                    Nodes;    /* original C++ signature */
     nodes: Storage  # Map ID -> ImGuiDockNode*: Active nodes
     # bool                            WantFullRebuild;    /* original C++ signature */
     want_full_rebuild: bool
-    # ImGuiDockContext()              { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiDockContext();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
@@ -3179,6 +3496,7 @@ class DockContext:
 # [SECTION] Viewport support
 # -----------------------------------------------------------------------------
 
+# struct ImGuiViewportP    /* original C++ signature */
 class ViewportP:
     """ImGuiViewport Private/Internals fields (cardinal sin: we are using inheritance!)
     Every instance of ImGuiViewport is in fact a ImGuiViewportP.
@@ -3206,10 +3524,12 @@ class ViewportP:
     last_focused_had_nav_window: bool  # Instead of maintaining a LastFocusedWindow (which may harder to correctly maintain), we merely store weither NavWindow != None last time the viewport was focused.
     # short               PlatformMonitor;    /* original C++ signature */
     platform_monitor: int
-    # float               BgFgDrawListsLastTimeActive[2];    /* original C++ signature */
-    bg_fg_draw_lists_last_time_active: (
+    # int                 BgFgDrawListsLastFrameActive[2];    /* original C++ signature */
+    bg_fg_draw_lists_last_frame_active: (
         np.ndarray
-    )  # ndarray[type=float, size=2]  # Last frame number the background (0) and foreground (1) draw lists were used
+    )  # ndarray[type=int, size=2]  # Last frame the background (0) and foreground (1) draw lists were used.
+    # float               BgFgDrawListsLastTimeActive[2];    /* original C++ signature */
+    bg_fg_draw_lists_last_time_active: np.ndarray  # ndarray[type=float, size=2]  # Timestamps for Gc.
     # ImDrawData          DrawDataP;    /* original C++ signature */
     draw_data_p: ImDrawData
     # ImDrawDataBuilder   DrawDataBuilder;    /* original C++ signature */
@@ -3234,23 +3554,23 @@ class ViewportP:
     # ImVec2              BuildWorkInsetMax;    /* original C++ signature */
     build_work_inset_max: ImVec2  # "
 
-    # ImGuiViewportP()                    { Window = NULL; Idx = -1; LastFrameActive = LastFocusedStampCount = -1; BgFgDrawListsLastTimeActive[0] = BgFgDrawListsLastTimeActive[1] = -1.0f; LastNameHash = 0; Alpha = LastAlpha = 1.0f; LastFocusedHadNavWindow = false; PlatformMonitor = -1; BgFgDrawLists[0] = BgFgDrawLists[1] = NULL; LastPlatformPos = LastPlatformSize = LastRendererSize = ImVec2(FLT_MAX, FLT_MAX); }    /* original C++ signature */
+    # ImGuiViewportP();    /* original C++ signature */
     def __init__(self) -> None:
         pass
-    # void    ClearRequestFlags()         { PlatformRequestClose = PlatformRequestMove = PlatformRequestResize = false; }    /* original C++ signature */
+    # void    ClearRequestFlags();    /* original C++ signature */
     def clear_request_flags(self) -> None:
         """(private API)"""
         pass
     # Calculate work rect pos/size given a set of offset (we have 1 pair of offset for rect locked from last frame data, and 1 pair for currently building rect)
-    # ImVec2  CalcWorkRectPos(const ImVec2& inset_min) const                           { return ImVec2(Pos.x + inset_min.x, Pos.y + inset_min.y); }    /* original C++ signature */
+    # ImVec2  CalcWorkRectPos(const ImVec2& inset_min) const;    /* original C++ signature */
     def calc_work_rect_pos(self, inset_min: ImVec2Like) -> ImVec2:
         """(private API)"""
         pass
-    # ImVec2  CalcWorkRectSize(const ImVec2& inset_min, const ImVec2& inset_max) const { return ImVec2(ImMax(0.0f, Size.x - inset_min.x - inset_max.x), ImMax(0.0f, Size.y - inset_min.y - inset_max.y)); }    /* original C++ signature */
+    # ImVec2  CalcWorkRectSize(const ImVec2& inset_min, const ImVec2& inset_max) const;    /* original C++ signature */
     def calc_work_rect_size(self, inset_min: ImVec2Like, inset_max: ImVec2Like) -> ImVec2:
         """(private API)"""
         pass
-    # void    UpdateWorkRect()            { WorkPos = CalcWorkRectPos(WorkInsetMin); WorkSize = CalcWorkRectSize(WorkInsetMin, WorkInsetMax); }     /* original C++ signature */
+    # void    UpdateWorkRect();    /* original C++ signature */
     def update_work_rect(self) -> None:
         """(private API)
 
@@ -3258,15 +3578,15 @@ class ViewportP:
         """
         pass
     # Helpers to retrieve ImRect (we don't need to store BuildWorkRect as every access tend to change it, hence the code asymmetry)
-    # ImRect  GetMainRect() const         { return ImRect(Pos.x, Pos.y, Pos.x + Size.x, Pos.y + Size.y); }    /* original C++ signature */
+    # ImRect  GetMainRect() const;    /* original C++ signature */
     def get_main_rect(self) -> ImRect:
         """(private API)"""
         pass
-    # ImRect  GetWorkRect() const         { return ImRect(WorkPos.x, WorkPos.y, WorkPos.x + WorkSize.x, WorkPos.y + WorkSize.y); }    /* original C++ signature */
+    # ImRect  GetWorkRect() const;    /* original C++ signature */
     def get_work_rect(self) -> ImRect:
         """(private API)"""
         pass
-    # ImRect  GetBuildWorkRect() const    { ImVec2 pos = CalcWorkRectPos(BuildWorkInsetMin); ImVec2 size = CalcWorkRectSize(BuildWorkInsetMin, BuildWorkInsetMax); return ImRect(pos.x, pos.y, pos.x + size.x, pos.y + size.y); }    /* original C++ signature */
+    # ImRect  GetBuildWorkRect() const;    /* original C++ signature */
     def get_build_work_rect(self) -> ImRect:
         """(private API)"""
         pass
@@ -3275,53 +3595,77 @@ class ViewportP:
 # [SECTION] Settings support
 # -----------------------------------------------------------------------------
 
+# struct ImGuiWindowSettings    /* original C++ signature */
 class WindowSettings:
     """Windows data saved in imgui.ini file
     Because we never destroy or rename ImGuiWindowSettings, we can store the names in a separate buffer easily.
     (this is designed to be stored in a ImChunkStream buffer, with the variable-length Name following our structure)
     """
 
-    # ImGuiID     ID;    /* original C++ signature */
+    # ImGuiID         ID;    /* original C++ signature */
     id_: ID
-    # ImVec2ih    Pos;    /* original C++ signature */
+    # ImVec2ih        Pos;    /* original C++ signature */
     pos: ImVec2ih  # NB: Settings position are stored RELATIVE to the viewport! Whereas runtime ones are absolute positions.
-    # ImVec2ih    Size;    /* original C++ signature */
+    # ImVec2ih        Size;    /* original C++ signature */
     size: ImVec2ih
-    # ImVec2ih    ViewportPos;    /* original C++ signature */
+    # ImVec2ih        ViewportPos;    /* original C++ signature */
     viewport_pos: ImVec2ih
-    # ImGuiID     ViewportId;    /* original C++ signature */
+    # ImGuiID         ViewportId;    /* original C++ signature */
     viewport_id: ID
-    # ImGuiID     DockId;    /* original C++ signature */
+    # ImGuiID         DockId;    /* original C++ signature */
     dock_id: ID  # ID of last known DockNode (even if the DockNode is invisible because it has only 1 active window), or 0 if none.
-    # ImGuiID     ClassId;    /* original C++ signature */
+    # ImGuiID         ClassId;    /* original C++ signature */
     class_id: ID  # ID of window class if specified
-    # short       DockOrder;    /* original C++ signature */
+    # short           DockOrder;    /* original C++ signature */
     dock_order: int  # Order of the last time the window was visible within its DockNode. This is used to reorder windows that are reappearing on the same frame. Same value between windows that were active and windows that were none are possible.
-    # bool        Collapsed;    /* original C++ signature */
-    collapsed: bool
-    # bool        IsChild;    /* original C++ signature */
-    is_child: bool
-    # bool        WantApply;    /* original C++ signature */
-    want_apply: (
-        bool  # Set when loaded from .ini data (to enable merging/loading .ini data into an already running context)
-    )
-    # bool        WantDelete;    /* original C++ signature */
-    want_delete: bool  # Set to invalidate/delete the settings entry
+    # ImGuiPackedDate LastUsedDate;    /* original C++ signature */
+    last_used_date: PackedDate
 
-    # ImGuiWindowSettings()       { memset((void*)this, 0, sizeof(*this)); DockOrder = -1; }    /* original C++ signature */
+    # ImGuiWindowSettings();    /* original C++ signature */
     def __init__(self) -> None:
         pass
-    # [ADAPT_IMGUI_BUNDLE]
-    #                  #ifdef IMGUI_BUNDLE_PYTHON_API
-    #
-    # std::string GetNameStr()             { return std::string((const char*)(this + 1)); }    /* original C++ signature */
-    def get_name_str(self) -> str:
-        """(private API)"""
-        pass
-    #                  #endif
-    #
-    # [/ADAPT_IMGUI_BUNDLE]
 
+    def get_name_str(self) -> str:
+        pass
+
+# struct ImGuiSettingsCleanupArgs    /* original C++ signature */
+class SettingsCleanupArgs:
+    # ImGuiID         TypeHashFilter = 0;    /* original C++ signature */
+    type_hash_filter: ID = (
+        0  # Set to restrict cleanup to a given .ini type, e.g. == ImHashStr("Window"), ImHashStr("Table"). Otherwise every types supporting Cleanup will be affected.
+    )
+    # int             DiscardOlderThanMonths = 0;    /* original C++ signature */
+    discard_older_than_months: int = 0  # Enable to discard entries older than XX months.
+    # bool            DiscardWhenMissingDate = false;    /* original C++ signature */
+    discard_when_missing_date: bool = False  # Enable to discard entries missing a date.
+    # bool            DiscardAll = false;    /* original C++ signature */
+    discard_all: bool = (
+        False  # Enable to discard all entries = same as calling ClearIniSettings() except it may be filtered.
+    )
+    # bool            SetCurrentSessionDateToAll = false;    /* original C++ signature */
+    set_current_session_date_to_all: bool = (
+        False  # Enable to write current SessionDate to all supporting entries. // Let us know in #9460 if you use this.
+    )
+    # bool            SetCurrentSessionDateWhenMissingDate = false;    /* original C++ signature */
+    set_current_session_date_when_missing_date: bool = (
+        False  # Enable to write current SessionDate to all supporting entries missing a date. // Let us know in #9460 if you use this.
+    )
+    # int             _DiscardOlderThanDate = 0;    /* original C++ signature */
+    _discard_older_than_date: int = 0  # [Internal]
+    def __init__(
+        self,
+        type_hash_filter: ID = 0,
+        discard_older_than_months: int = 0,
+        discard_when_missing_date: bool = False,
+        discard_all: bool = False,
+        set_current_session_date_to_all: bool = False,
+        set_current_session_date_when_missing_date: bool = False,
+        _discard_older_than_date: int = 0,
+    ) -> None:
+        """Auto-generated default constructor with named params"""
+        pass
+
+# struct ImGuiSettingsHandler    /* original C++ signature */
 class SettingsHandler:
     # const char* TypeName;    /* original C++ signature */
     type_name: str  # Short description stored in .ini file. Disallowed characters: '[' ']' # (const)
@@ -3330,7 +3674,7 @@ class SettingsHandler:
     # void*       UserData;    /* original C++ signature */
     user_data: Any
 
-    # ImGuiSettingsHandler() { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiSettingsHandler();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
@@ -3338,6 +3682,7 @@ class SettingsHandler:
 # [SECTION] Localization support
 # -----------------------------------------------------------------------------
 
+# enum ImGuiLocKey    /* original C++ signature */
 class LocKey(enum.IntFlag):
     """This is experimental and not officially supported, it'll probably fall short of features, if/when it does we may backtrack."""
 
@@ -3349,34 +3694,41 @@ class LocKey(enum.IntFlag):
     table_size_all_fit = enum.auto()  # (= 2)
     # ImGuiLocKey_TableSizeAllDefault,    /* original C++ signature */
     table_size_all_default = enum.auto()  # (= 3)
+    # ImGuiLocKey_TableReset,    /* original C++ signature */
+    table_reset = enum.auto()  # (= 4)
+    # ImGuiLocKey_TableResetAll,
     # ImGuiLocKey_TableResetOrder,    /* original C++ signature */
-    table_reset_order = enum.auto()  # (= 4)
+    table_reset_order = enum.auto()  # (= 5)
+    # ImGuiLocKey_TableResetVisibility,    /* original C++ signature */
+    table_reset_visibility = enum.auto()  # (= 6)
+    # ImGuiLocKey_TableResetSizing,    /* original C++ signature */
+    table_reset_sizing = enum.auto()  # (= 7)
     # ImGuiLocKey_WindowingMainMenuBar,    /* original C++ signature */
-    windowing_main_menu_bar = enum.auto()  # (= 5)
+    windowing_main_menu_bar = enum.auto()  # (= 8)
     # ImGuiLocKey_WindowingPopup,    /* original C++ signature */
-    windowing_popup = enum.auto()  # (= 6)
+    windowing_popup = enum.auto()  # (= 9)
     # ImGuiLocKey_WindowingUntitled,    /* original C++ signature */
-    windowing_untitled = enum.auto()  # (= 7)
+    windowing_untitled = enum.auto()  # (= 10)
     # ImGuiLocKey_OpenLink_s,    /* original C++ signature */
-    open_link_s = enum.auto()  # (= 8)
+    open_link_s = enum.auto()  # (= 11)
     # ImGuiLocKey_CopyLink,    /* original C++ signature */
-    copy_link = enum.auto()  # (= 9)
+    copy_link = enum.auto()  # (= 12)
     # ImGuiLocKey_DockingHideTabBar,    /* original C++ signature */
-    docking_hide_tab_bar = enum.auto()  # (= 10)
+    docking_hide_tab_bar = enum.auto()  # (= 13)
     # ImGuiLocKey_DockingHoldShiftToDock,    /* original C++ signature */
-    docking_hold_shift_to_dock = enum.auto()  # (= 11)
+    docking_hold_shift_to_dock = enum.auto()  # (= 14)
     # ImGuiLocKey_DockingDragToUndockOrMoveNode,    /* original C++ signature */
-    docking_drag_to_undock_or_move_node = enum.auto()  # (= 12)
+    docking_drag_to_undock_or_move_node = enum.auto()  # (= 15)
     # ImGuiLocKey_COUNT    /* original C++ signature */
     # }
-    count = enum.auto()  # (= 13)
+    count = enum.auto()  # (= 16)
 
+# struct ImGuiLocEntry    /* original C++ signature */
 class LocEntry:
     # ImGuiLocKey     Key;    /* original C++ signature */
     key: LocKey
     # const char*     Text;    /* original C++ signature */
     text: str  # (const)
-    # ImGuiLocEntry(ImGuiLocKey Key = ImGuiLocKey());    /* original C++ signature */
     def __init__(self, key: LocKey = LocKey()) -> None:
         """Auto-generated default constructor with named params"""
         pass
@@ -3397,6 +3749,7 @@ class LocEntry:
 # [SECTION] Metrics, Debug Tools
 # -----------------------------------------------------------------------------
 
+# enum ImGuiDebugLogFlags_    /* original C++ signature */
 class DebugLogFlags_(enum.IntFlag):
     """See IMGUI_DEBUG_LOG() and IMGUI_DEBUG_LOG_XXX() macros."""
 
@@ -3427,11 +3780,13 @@ class DebugLogFlags_(enum.IntFlag):
     event_docking = enum.auto()  # (= 1 << 10)
     # ImGuiDebugLogFlags_EventViewport        = 1 << 11,    /* original C++ signature */
     event_viewport = enum.auto()  # (= 1 << 11)
+    # ImGuiDebugLogFlags_EventTable           = 1 << 12,    /* original C++ signature */
+    event_table = enum.auto()  # (= 1 << 12)
 
-    # ImGuiDebugLogFlags_EventMask_           = ImGuiDebugLogFlags_EventError | ImGuiDebugLogFlags_EventActiveId | ImGuiDebugLogFlags_EventFocus | ImGuiDebugLogFlags_EventPopup | ImGuiDebugLogFlags_EventNav | ImGuiDebugLogFlags_EventClipper | ImGuiDebugLogFlags_EventSelection | ImGuiDebugLogFlags_EventIO | ImGuiDebugLogFlags_EventFont | ImGuiDebugLogFlags_EventInputRouting | ImGuiDebugLogFlags_EventDocking | ImGuiDebugLogFlags_EventViewport,    /* original C++ signature */
+    # ImGuiDebugLogFlags_EventMask_           = ImGuiDebugLogFlags_EventError | ImGuiDebugLogFlags_EventActiveId | ImGuiDebugLogFlags_EventFocus | ImGuiDebugLogFlags_EventPopup | ImGuiDebugLogFlags_EventNav | ImGuiDebugLogFlags_EventClipper | ImGuiDebugLogFlags_EventSelection | ImGuiDebugLogFlags_EventTable | ImGuiDebugLogFlags_EventIO | ImGuiDebugLogFlags_EventFont | ImGuiDebugLogFlags_EventInputRouting | ImGuiDebugLogFlags_EventDocking | ImGuiDebugLogFlags_EventViewport,    /* original C++ signature */
     event_mask_ = (
         enum.auto()
-    )  # (= DebugLogFlags_EventError | DebugLogFlags_EventActiveId | DebugLogFlags_EventFocus | DebugLogFlags_EventPopup | DebugLogFlags_EventNav | DebugLogFlags_EventClipper | DebugLogFlags_EventSelection | DebugLogFlags_EventIO | DebugLogFlags_EventFont | DebugLogFlags_EventInputRouting | DebugLogFlags_EventDocking | DebugLogFlags_EventViewport)
+    )  # (= DebugLogFlags_EventError | DebugLogFlags_EventActiveId | DebugLogFlags_EventFocus | DebugLogFlags_EventPopup | DebugLogFlags_EventNav | DebugLogFlags_EventClipper | DebugLogFlags_EventSelection | DebugLogFlags_EventTable | DebugLogFlags_EventIO | DebugLogFlags_EventFont | DebugLogFlags_EventInputRouting | DebugLogFlags_EventDocking | DebugLogFlags_EventViewport)
     # ImGuiDebugLogFlags_OutputToTTY          = 1 << 20,      /* original C++ signature */
     output_to_tty = enum.auto()  # (= 1 << 20)  # Also send output to TTY
     # ImGuiDebugLogFlags_OutputToDebugger     = 1 << 21,      /* original C++ signature */
@@ -3439,6 +3794,7 @@ class DebugLogFlags_(enum.IntFlag):
     # ImGuiDebugLogFlags_OutputToTestEngine   = 1 << 22,      /* original C++ signature */
     output_to_test_engine = enum.auto()  # (= 1 << 22)  # Also send output to Dear ImGui Test Engine
 
+# struct ImGuiDebugAllocEntry    /* original C++ signature */
 class DebugAllocEntry:
     # int         FrameCount;    /* original C++ signature */
     frame_count: int
@@ -3446,11 +3802,11 @@ class DebugAllocEntry:
     alloc_count: ImS16
     # ImS16       FreeCount;    /* original C++ signature */
     free_count: ImS16
-    # ImGuiDebugAllocEntry(int FrameCount = int(), ImS16 AllocCount = ImS16(), ImS16 FreeCount = ImS16());    /* original C++ signature */
     def __init__(self, frame_count: int = int(), alloc_count: ImS16 = ImS16(), free_count: ImS16 = ImS16()) -> None:
         """Auto-generated default constructor with named params"""
         pass
 
+# struct ImGuiDebugAllocInfo    /* original C++ signature */
 class DebugAllocInfo:
     # int         TotalAllocCount;    /* original C++ signature */
     total_alloc_count: int  # Number of call to MemAlloc().
@@ -3459,10 +3815,11 @@ class DebugAllocInfo:
     # ImS16       LastEntriesIdx;    /* original C++ signature */
     last_entries_idx: ImS16  # Current index in buffer
 
-    # ImGuiDebugAllocInfo() { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiDebugAllocInfo();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiMetricsConfig    /* original C++ signature */
 class MetricsConfig:
     # bool        ShowDebugLog = false;    /* original C++ signature */
     show_debug_log: bool = False
@@ -3492,9 +3849,12 @@ class MetricsConfig:
     highlight_monitor_idx: int = -1
     # ImGuiID     HighlightViewportID = 0;    /* original C++ signature */
     highlight_viewport_id: ID = 0
+    # int         SettingsDiscardMonths = 6;    /* original C++ signature */
+    settings_discard_months: int = 6
+    # bool        SettingsHighlightOldEntries = false;    /* original C++ signature */
+    settings_highlight_old_entries: bool = False
     # bool        ShowFontPreview = true;    /* original C++ signature */
     show_font_preview: bool = True
-    # ImGuiMetricsConfig(bool ShowDebugLog = false, bool ShowIDStackTool = false, bool ShowWindowsRects = false, bool ShowWindowsBeginOrder = false, bool ShowTablesRects = false, bool ShowDrawCmdMesh = true, bool ShowDrawCmdBoundingBoxes = true, bool ShowTextEncodingViewer = false, bool ShowTextureUsedRect = false, bool ShowDockingNodes = false, int ShowWindowsRectsType = -1, int ShowTablesRectsType = -1, int HighlightMonitorIdx = -1, ImGuiID HighlightViewportID = 0, bool ShowFontPreview = true);    /* original C++ signature */
     def __init__(
         self,
         show_debug_log: bool = False,
@@ -3511,11 +3871,14 @@ class MetricsConfig:
         show_tables_rects_type: int = -1,
         highlight_monitor_idx: int = -1,
         highlight_viewport_id: ID = 0,
+        settings_discard_months: int = 6,
+        settings_highlight_old_entries: bool = False,
         show_font_preview: bool = True,
     ) -> None:
         """Auto-generated default constructor with named params"""
         pass
 
+# struct ImGuiStackLevelInfo    /* original C++ signature */
 class StackLevelInfo:
     # ImGuiID                 ID;    /* original C++ signature */
     id_: ID
@@ -3528,10 +3891,11 @@ class StackLevelInfo:
     # int                     DescOffset;    /* original C++ signature */
     desc_offset: int  # -1 or offset into parent's ResultsPathsBuf
 
-    # ImGuiStackLevelInfo()   { memset((void*)this, 0, sizeof(*this)); DataType = -1; DescOffset = -1; }    /* original C++ signature */
+    # ImGuiStackLevelInfo();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiDebugItemPathQuery    /* original C++ signature */
 class DebugItemPathQuery:
     # ImGuiID                 MainID;    /* original C++ signature */
     main_id: ID  # ID to query details for.
@@ -3548,10 +3912,11 @@ class DebugItemPathQuery:
     # ImGuiTextBuffer         ResultPathBuf;    /* original C++ signature */
     result_path_buf: TextBuffer
 
-    # ImGuiDebugItemPathQuery() { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiDebugItemPathQuery();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiIDStackTool    /* original C++ signature */
 class IDStackTool:
     """State for ID Stack tool queries"""
 
@@ -3564,7 +3929,7 @@ class IDStackTool:
     # float                   CopyToClipboardLastTime;    /* original C++ signature */
     copy_to_clipboard_last_time: float
 
-    # ImGuiIDStackTool()      { memset((void*)this, 0, sizeof(*this)); LastActiveFrame = -1; OptHexEncodeNonAsciiChars = true; CopyToClipboardLastTime = -FLT_MAX; }    /* original C++ signature */
+    # ImGuiIDStackTool();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
@@ -3572,9 +3937,8 @@ class IDStackTool:
 # [SECTION] Generic context hooks
 # -----------------------------------------------------------------------------
 
+# enum ImGuiContextHookType    /* original C++ signature */
 class ContextHookType(enum.IntFlag):
-    """[ADAPT_IMGUI_BUNDLE]: added ImGuiContextHookType_BeginWindow, ImGuiContextHookType_EndWindow, cf https://github.com/thedmd/imgui-node-editor/issues/242#issuecomment-1681806764"""
-
     # ImGuiContextHookType_NewFramePre,     /* original C++ signature */
     new_frame_pre = enum.auto()  # (= 0)
     # ImGuiContextHookType_NewFramePost,     /* original C++ signature */
@@ -3589,13 +3953,10 @@ class ContextHookType(enum.IntFlag):
     render_post = enum.auto()  # (= 5)
     # ImGuiContextHookType_Shutdown,     /* original C++ signature */
     shutdown = enum.auto()  # (= 6)
-    # ImGuiContextHookType_PendingRemoval_,     /* original C++ signature */
+    # ImGuiContextHookType_PendingRemoval_ }    /* original C++ signature */
     pending_removal_ = enum.auto()  # (= 7)
-    # ImGuiContextHookType_BeginWindow,     /* original C++ signature */
-    begin_window = enum.auto()  # (= 8)
-    # ImGuiContextHookType_EndWindow }    /* original C++ signature */
-    end_window = enum.auto()  # (= 9)
 
+# struct ImGuiContextHook    /* original C++ signature */
 class ContextHook:
     # ImGuiID                     HookId;    /* original C++ signature */
     hook_id: ID  # A unique ID assigned by AddContextHook()
@@ -3606,7 +3967,7 @@ class ContextHook:
     # void*                       UserData;    /* original C++ signature */
     user_data: Any
 
-    # ImGuiContextHook()          { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiContextHook();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
@@ -3614,6 +3975,7 @@ class ContextHook:
 # [SECTION] ImGuiContext (main Dear ImGui context)
 # -----------------------------------------------------------------------------
 
+# struct ImGuiContext    /* original C++ signature */
 class Context:
     # bool                    Initialized;    /* original C++ signature */
     initialized: bool
@@ -3645,6 +4007,8 @@ class Context:
     config_flags_curr_frame: ConfigFlags  # = g.IO.ConfigFlags at the time of NewFrame()
     # ImGuiConfigFlags        ConfigFlagsLastFrame;    /* original C++ signature */
     config_flags_last_frame: ConfigFlags
+    # ImVector<ImFontAtlas*>  FontAtlases;    /* original C++ signature */
+    font_atlases: ImVector_ImFontAtlas_ptr  # List of font atlases used by the context (generally only contains g.IO.Fonts aka the main font atlas)
     # ImFont*                 Font;    /* original C++ signature */
     font: ImFont  # Currently bound font. (== FontStack.back().Font)
     # ImFontBaked*            FontBaked;    /* original C++ signature */
@@ -3659,14 +4023,16 @@ class Context:
     font_baked_scale: (
         float  # == FontBaked->Size / FontSize. Scale factor over baked size. Rarely used nowadays, very often == 1.0.
     )
-    # float                   FontRasterizerDensity;    /* original C++ signature */
-    font_rasterizer_density: float  # Current font density. Used by all calls to GetFontBaked().
+    # float                   CurrentPixelDensity;    /* original C++ signature */
+    current_pixel_density: float  # Current font density. Used by all calls to GetFontBaked().
     # float                   CurrentDpiScale;    /* original C++ signature */
     current_dpi_scale: float  # Current window/viewport DpiScale == CurrentViewport->DpiScale
     # ImDrawListSharedData    DrawListSharedData;    /* original C++ signature */
     draw_list_shared_data: ImDrawListSharedData
     # ImGuiID                 WithinEndChildID;    /* original C++ signature */
     within_end_child_id: ID  # Set within EndChild()
+    # ImGuiID                 WithinEndPopupID;    /* original C++ signature */
+    within_end_popup_id: ID  # Set within EndPopup()
     # void*                   TestEngine;    /* original C++ signature */
     test_engine: Any  # Test engine user data
 
@@ -3723,6 +4089,8 @@ class Context:
     wheeling_axis_avg: ImVec2
 
     # Item/widgets state and tracking information
+    # const char*             MixedValueLabel;    /* original C++ signature */
+    mixed_value_label: str  # Value replacement when displaying a mixed value. Default to "-" (Unreal uses "Multiple values", Unity uses "---"). May be interpreted as a format: must not contain single %. Set to None to display original value. # (const)
     # ImGuiID                 DebugDrawIdConflictsId;    /* original C++ signature */
     debug_draw_id_conflicts_id: ID  # Set when we detect multiple items with the same identifier
     # ImGuiID                 DebugHookIdInfoId;    /* original C++ signature */
@@ -3743,6 +4111,8 @@ class Context:
     hovered_id_is_disabled: bool  # At least one widget passed the rect test, but has been discarded by disabled flag or popup inhibit. May be True even if HoveredId == 0.
     # bool                    ItemUnclipByLog;    /* original C++ signature */
     item_unclip_by_log: bool  # Disable ItemAdd() clipping, essentially a memory-locality friendly copy of LogEnabled
+    # bool                    AnyIdHasBeenEditedThisFrame;    /* original C++ signature */
+    any_id_has_been_edited_this_frame: bool
     # ImGuiID                 ActiveId;    /* original C++ signature */
     active_id: ID  # Active widget
     # ImGuiID                 ActiveIdIsAlive;    /* original C++ signature */
@@ -3753,6 +4123,10 @@ class Context:
     active_id_timer: float
     # bool                    ActiveIdIsJustActivated;    /* original C++ signature */
     active_id_is_just_activated: bool  # Set at the time of activation for one frame
+    # bool                    ActiveIdWasSelected;    /* original C++ signature */
+    active_id_was_selected: bool  # Active ID was selected at the time of activating
+    # bool                    ActiveIdWasSoleSelected;    /* original C++ signature */
+    active_id_was_sole_selected: bool  # Active ID was sole selection at the time of activating
     # bool                    ActiveIdAllowOverlap;    /* original C++ signature */
     active_id_allow_overlap: bool  # Active widget allows another widget to steal active id (generally for overlapping widgets, but not always)
     # bool                    ActiveIdNoClearOnFocusLoss;    /* original C++ signature */
@@ -3791,6 +4165,10 @@ class Context:
     last_active_id_timer: (
         float  # Store the last non-zero ActiveId timer since the beginning of activation, useful for animation.
     )
+    # bool                    LastActiveIdWasSelected;    /* original C++ signature */
+    last_active_id_was_selected: bool
+    # bool                    LastActiveIdWasSoleSelected;    /* original C++ signature */
+    last_active_id_was_sole_selected: bool
 
     # Key/Input Ownership + Shortcut Routing system
     # - The idea is that instead of "eating" a given key, we can link to an owner.
@@ -4004,6 +4382,8 @@ class Context:
     nav_just_moved_to_key_mods: KeyChord
     # bool                    NavJustMovedToIsTabbing;    /* original C++ signature */
     nav_just_moved_to_is_tabbing: bool  # Copy of ImGuiNavMoveFlags_IsTabbing. Maybe we should store whole flags.
+    # bool                    NavJustMovedToIsInit;    /* original C++ signature */
+    nav_just_moved_to_is_init: bool  # Copy of ImGuiNavMoveFlags_IsTabbing. Maybe we should store whole flags.
     # bool                    NavJustMovedToHasSelectionData;    /* original C++ signature */
     nav_just_moved_to_has_selection_data: bool  # Copy of move result's ItemFlags & ImGuiItemFlags_HasSelectionUserData). Maybe we should just store ImGuiNavItemData.
 
@@ -4122,6 +4502,8 @@ class Context:
     current_tab_bar_stack: ImVector_PtrOrIndex
     # ImVector<ImGuiShrinkWidthItem>  ShrinkWidthBuffer;    /* original C++ signature */
     shrink_width_buffer: ImVector_ShrinkWidthItem
+    # ImGuiTabBarFlags                ConfigDockingTabBarFlags;    /* original C++ signature */
+    config_docking_tab_bar_flags: TabBarFlags  # Basic TabBar flags for dock nodes. PLEASE LET ME KNOW IF YOU ARE USING THIS. (#9596, #8800, #3421)
 
     # Multi-Select state
     # ImGuiBoxSelectState             BoxSelectState;    /* original C++ signature */
@@ -4168,6 +4550,9 @@ class Context:
     input_text_line_index: TextIndex  # Temporary storage
     # ImGuiInputTextDeactivatedState InputTextDeactivatedState;    /* original C++ signature */
     input_text_deactivated_state: InputTextDeactivatedState
+    # [ADAPT_IMGUI_BUNDLE]: when set, InputTextMultiline() calls this function instead of its own implementation.
+    # InputTextMultiline() uses a child window: this lets a library inside which child windows do not work
+    # (e.g. the zoomable canvas of imgui-node-editor) provide a replacement while it is active.
     # ImFontBaked             InputTextPasswordFontBackupBaked;    /* original C++ signature */
     input_text_password_font_backup_baked: ImFontBaked
     # ImFontFlags             InputTextPasswordFontBackupFlags;    /* original C++ signature */
@@ -4184,8 +4569,6 @@ class Context:
     begin_menu_depth: int
     # int                     BeginComboDepth;    /* original C++ signature */
     begin_combo_depth: int
-    # ImGuiColorEditFlags     ColorEditOptions;    /* original C++ signature */
-    color_edit_options: ColorEditFlags  # Store user options for color edit widgets
     # ImGuiID                 ColorEditCurrentID;    /* original C++ signature */
     color_edit_current_id: (
         ID  # Set temporarily while inside of the parent-most ColorEdit4/ColorPicker4 (because they call each others).
@@ -4255,6 +4638,8 @@ class Context:
     dock_context: DockContext
 
     # Settings
+    # ImGuiPackedDate         SessionDate;    /* original C++ signature */
+    session_date: PackedDate  # Packed copy of platform_io.Platform_SessionDate, when valid.
     # bool                    SettingsLoaded;    /* original C++ signature */
     settings_loaded: bool
     # float                   SettingsDirtyTimer;    /* original C++ signature */
@@ -4267,6 +4652,13 @@ class Context:
     # Hooks
     # ImGuiID                             HookIdNext;    /* original C++ signature */
     hook_id_next: ID  # Next available HookId
+    # [ADAPT_IMGUI_BUNDLE]: when set, Begin() calls BeginWindowCallback at its start, and End() calls EndWindowCallback at its end.
+    # They let a library that changes the coordinate space (e.g. the zoomable canvas of imgui-node-editor) know when a window is
+    # begun from inside it. One slot: a library saves the previous values when it sets them, and restores them when it is done.
+    # Both run while the parent window is current. They get no window name or flags: BeginWindowCallback reads g.NextWindowData.
+    # cf https://github.com/thedmd/imgui-node-editor/issues/242#issuecomment-1681806764
+    # void*                               BeginEndWindowCallbackUserData = NULL;    /* original C++ signature */
+    begin_end_window_callback_user_data: Optional[Any] = None
 
     # Capture/Logging
     # bool                    LogEnabled;    /* original C++ signature */
@@ -4383,6 +4775,7 @@ class Context:
 # [SECTION] ImGuiWindowTempData, ImGuiWindow
 # -----------------------------------------------------------------------------
 
+# struct ImGuiWindowTempData    /* original C++ signature */
 class WindowTempData:
     """Transient per-window data, reset at the beginning of the frame. This used to be called ImGuiDrawContext, hence the DC variable name in ImGuiWindow.
     (That's theory, in practice the delimitation between ImGuiWindow and ImGuiWindowTempData is quite tenuous and could be reconsidered..)
@@ -4445,9 +4838,7 @@ class WindowTempData:
     # int                     TreeDepth;    /* original C++ signature */
     tree_depth: int  # Current tree depth.
     # ImU32                   TreeHasStackDataDepthMask;    /* original C++ signature */
-    tree_has_stack_data_depth_mask: (
-        ImU32  # Store whether given depth has ImGuiTreeNodeStackData data. Could be turned into a ImU64 if necessary.
-    )
+    tree_has_stack_data_depth_mask: ImU32  # Store whether given depth has ImGuiTreeNodeStackData data. Could be turned into a ImU64 if necessary. Sync any changes with TREE_NODE_MAX_DEPTH/TREE_NODE_GET_DEPTH_MASK!
     # ImU32                   TreeRecordsClippedNodesY2Mask;    /* original C++ signature */
     tree_records_clipped_nodes_y2_mask: ImU32  # Store whether we should keep recording Y2. Cleared when passing clip max. Equivalent TreeHasStackDataDepthMask value should always be set.
     # ImVector<ImGuiWindow*>  ChildWindows;    /* original C++ signature */
@@ -4487,7 +4878,6 @@ class WindowTempData:
     item_width_stack: ImVector_float  # Store item widths to restore (attention: .back() is not == ItemWidth)
     # ImVector<float>         TextWrapPosStack;    /* original C++ signature */
     text_wrap_pos_stack: ImVector_float  # Store text wrap pos to restore (attention: .back() is not == TextWrapPos)
-    # ImGuiWindowTempData(ImVec2 CursorPos = ImVec2(), ImVec2 CursorPosPrevLine = ImVec2(), ImVec2 CursorStartPos = ImVec2(), ImVec2 CursorMaxPos = ImVec2(), ImVec2 IdealMaxPos = ImVec2(), ImVec2 CurrLineSize = ImVec2(), ImVec2 PrevLineSize = ImVec2(), float CurrLineTextBaseOffset = float(), float PrevLineTextBaseOffset = float(), bool IsSameLine = bool(), bool IsSetPos = bool(), ImVec1 Indent = ImVec1(), ImVec1 ColumnsOffset = ImVec1(), ImVec1 GroupOffset = ImVec1(), ImVec2 CursorStartPosLossyness = ImVec2(), ImGuiNavLayer NavLayerCurrent = ImGuiNavLayer(), short NavLayersActiveMask = short(), short NavLayersActiveMaskNext = short(), bool NavIsScrollPushableX = bool(), bool NavHideHighlightOneFrame = bool(), bool NavWindowHasScrollY = bool(), bool MenuBarAppending = bool(), ImVec2 MenuBarOffset = ImVec2(), ImGuiMenuColumns MenuColumns = ImGuiMenuColumns(), int TreeDepth = int(), ImU32 TreeHasStackDataDepthMask = ImU32(), ImU32 TreeRecordsClippedNodesY2Mask = ImU32(), ImVector<ImGuiWindow*> ChildWindows = ImVector<ImGuiWindow*>(), int CurrentTableIdx = int(), ImGuiLayoutType LayoutType = ImGuiLayoutType(), ImGuiLayoutType ParentLayoutType = ImGuiLayoutType(), ImU32 ModalDimBgColor = ImU32(), ImGuiItemStatusFlags WindowItemStatusFlags = ImGuiItemStatusFlags(), ImGuiItemStatusFlags ChildItemStatusFlags = ImGuiItemStatusFlags(), ImGuiItemStatusFlags DockTabItemStatusFlags = ImGuiItemStatusFlags(), ImRect DockTabItemRect = ImRect(), float ItemWidth = float(), float ItemWidthDefault = float(), float TextWrapPos = float(), ImVector<float> ItemWidthStack = ImVector<float>(), ImVector<float> TextWrapPosStack = ImVector<float>());    /* original C++ signature */
     def __init__(
         self,
         cursor_pos: Optional[ImVec2Like] = None,
@@ -4534,7 +4924,6 @@ class WindowTempData:
     ) -> None:
         """Auto-generated default constructor with named params
 
-
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
                 * CursorPos: ImVec2()
@@ -4559,6 +4948,7 @@ class WindowTempData:
         """
         pass
 
+# struct ImGuiWindow    /* original C++ signature */
 class Window:
     """Storage for one window"""
 
@@ -4830,7 +5220,7 @@ class Window:
         pass
     # ImGuiID     GetID(const char* str, const char* str_end = NULL);    /* original C++ signature */
     @overload
-    def get_id(self, str: str, str_end: Optional[str] = None) -> ID:
+    def get_id(self, str: str) -> ID:
         """(private API)"""
         pass
     # ImGuiID     GetID(const void* ptr);    /* original C++ signature */
@@ -4852,15 +5242,15 @@ class Window:
         """(private API)"""
         pass
     # We don't use g.FontSize because the window may be != g.CurrentWindow.
-    # ImRect      Rect() const            { return ImRect(Pos.x, Pos.y, Pos.x + Size.x, Pos.y + Size.y); }    /* original C++ signature */
+    # ImRect      Rect() const;    /* original C++ signature */
     def rect(self) -> ImRect:
         """(private API)"""
         pass
-    # ImRect      TitleBarRect() const    { return ImRect(Pos, ImVec2(Pos.x + SizeFull.x, Pos.y + TitleBarHeight)); }    /* original C++ signature */
+    # ImRect      TitleBarRect() const;    /* original C++ signature */
     def title_bar_rect(self) -> ImRect:
         """(private API)"""
         pass
-    # ImRect      MenuBarRect() const     { float y1 = Pos.y + TitleBarHeight; return ImRect(Pos.x, y1, Pos.x + SizeFull.x, y1 + MenuBarHeight); }    /* original C++ signature */
+    # ImRect      MenuBarRect() const;    /* original C++ signature */
     def menu_bar_rect(self) -> ImRect:
         """(private API)"""
         pass
@@ -4871,6 +5261,7 @@ class Window:
 # [SECTION] Tab bar, Tab item support
 # -----------------------------------------------------------------------------
 
+# enum ImGuiTabBarFlagsPrivate_    /* original C++ signature */
 class TabBarFlagsPrivate_(enum.IntFlag):
     """Extend ImGuiTabBarFlags_"""
 
@@ -4885,6 +5276,7 @@ class TabBarFlagsPrivate_(enum.IntFlag):
         enum.auto()
     )  # (= 1 << 22)  # FIXME: Settings are handled by the docking system, this only request the tab bar to mark settings dirty when reordering tabs
 
+# enum ImGuiTabItemFlagsPrivate_    /* original C++ signature */
 class TabItemFlagsPrivate_(enum.IntFlag):
     """Extend ImGuiTabItemFlags_"""
 
@@ -4903,6 +5295,7 @@ class TabItemFlagsPrivate_(enum.IntFlag):
         enum.auto()
     )  # (= 1 << 23)  # [Docking] Trailing tabs with the _Unsorted flag will be sorted based on the DockOrder of their Window.
 
+# struct ImGuiTabItem    /* original C++ signature */
 class TabItem:
     """Storage for one active tab item (sizeof() 48 bytes)"""
 
@@ -4913,7 +5306,7 @@ class TabItem:
     # ImGuiWindow*        Window;    /* original C++ signature */
     window: Window  # When TabItem is part of a DockNode's TabBar, we hold on to a window.
     # int                 LastFrameVisible;    /* original C++ signature */
-    last_frame_visible: int
+    last_frame_visible: int  # TabItem visibility (not contents visibility)
     # int                 LastFrameSelected;    /* original C++ signature */
     last_frame_selected: (
         int  # This allows us to infer an ordered list of the last activated tabs with little maintenance
@@ -4934,11 +5327,14 @@ class TabItem:
     index_during_layout: ImS16  # Index only used during TabBarLayout(). Tabs gets reordered so 'Tabs[n].IndexDuringLayout == n' but may mismatch during additions.
     # bool                WantClose;    /* original C++ signature */
     want_close: bool  # Marked as closed by SetTabItemClosed()
+    # bool                ContentsIsVisible;    /* original C++ signature */
+    contents_is_visible: bool
 
-    # ImGuiTabItem()      { memset((void*)this, 0, sizeof(*this)); LastFrameVisible = LastFrameSelected = -1; RequestedWidth = -1.0f; NameOffset = -1; BeginOrder = IndexDuringLayout = -1; }    /* original C++ signature */
+    # ImGuiTabItem();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiTabBar    /* original C++ signature */
 class TabBar:
     """Storage for a tab bar (sizeof() 160 bytes)"""
 
@@ -4956,8 +5352,10 @@ class TabBar:
     next_selected_tab_id: ID  # Next selected tab/window. Will also trigger a scrolling animation
     # ImGuiID             NextScrollToTabId;    /* original C++ signature */
     next_scroll_to_tab_id: ID
-    # ImGuiID             VisibleTabId;    /* original C++ signature */
-    visible_tab_id: ID  # Can occasionally be != SelectedTabId (e.g. when previewing contents for Ctrl+Tab preview)
+    # ImGuiID             VisibleTabContentsId;    /* original C++ signature */
+    visible_tab_contents_id: (
+        ID  # Can occasionally be != SelectedTabId (e.g. when previewing contents for Ctrl+Tab preview)
+    )
     # int                 CurrFrameVisible;    /* original C++ signature */
     curr_frame_visible: int
     # int                 PrevFrameVisible;    /* original C++ signature */
@@ -5002,6 +5400,8 @@ class TabBar:
     want_layout: bool
     # bool                VisibleTabWasSubmitted;    /* original C++ signature */
     visible_tab_was_submitted: bool
+    # bool                LastTabItemContentsAppearing;    /* original C++ signature */
+    last_tab_item_contents_appearing: bool
     # bool                TabsAddedNew;    /* original C++ signature */
     tabs_added_new: bool  # Set to True when a new tab item or button has been added to the tab bar during last frame
     # bool                ScrollButtonEnabled;    /* original C++ signature */
@@ -5024,11 +5424,12 @@ class TabBar:
         pass
 
 # -----------------------------------------------------------------------------
-# [SECTION] Table support
+# [SECTION] Table support + internal API
 # -----------------------------------------------------------------------------
 
+# struct ImGuiTableColumn    /* original C++ signature */
 class TableColumn:
-    """[Internal] sizeof() ~ 112
+    """[Internal] sizeof() ~ 120
     We use the terminology "Enabled" to refer to a column that is not Hidden by user/api.
     We use the terminology "Clipped" to refer to a column that is out of sight because of scrolling/clipping.
     This is in contrast with some user-facing api such as IsItemVisible() / IsRectVisible() which use "Visible" to mean "not clipped".
@@ -5056,8 +5457,10 @@ class TableColumn:
     )
     # ImRect                  ClipRect;    /* original C++ signature */
     clip_rect: ImRect  # Clipping rectangle for the column
-    # ImGuiID                 UserID;    /* original C++ signature */
-    user_id: ID  # Optional, value passed to TableSetupColumn()
+    # ImGuiID                 ID;    /* original C++ signature */
+    id_: ID  # Hash of column name (ignoring top of ID stack), used for .ini persistence when available.
+    # ImGuiID                 UserData;    /* original C++ signature */
+    user_data: ID  # (Optional) User data value passed to TableSetupColumn()
     # float                   WorkMinX;    /* original C++ signature */
     work_min_x: float  # Contents region min ~(MinX + CellPaddingX + CellSpacingX1) == cursor start position when entering column
     # float                   WorkMaxX;    /* original C++ signature */
@@ -5112,31 +5515,62 @@ class TableColumn:
     is_request_output: bool  # Return value for TableSetColumnIndex() / TableNextColumn(): whether we request user to output contents or not.
     # bool                    IsSkipItems;    /* original C++ signature */
     is_skip_items: bool  # Do we want item submissions to this column to be completely ignored (no layout will happen).
-    # bool                    IsPreserveWidthAuto;    /* original C++ signature */
-    is_preserve_width_auto: bool
     # ImS8                    NavLayerCurrent;    /* original C++ signature */
     nav_layer_current: ImS8  # ImGuiNavLayer in 1 byte
-    # ImU8                    AutoFitQueue;    /* original C++ signature */
-    auto_fit_queue: ImU8  # Queue of 8 values for the next 8 frames to request auto-fit
-    # ImU8                    CannotSkipItemsQueue;    /* original C++ signature */
-    cannot_skip_items_queue: ImU8  # Queue of 8 values for the next 8 frames to disable Clipped/SkipItem
     # ImU8                    SortDirectionsAvailList;    /* original C++ signature */
     sort_directions_avail_list: ImU8  # Ordered list of available sort directions (2-bits each, total 8-bits)
 
-    # ImGuiTableColumn()    /* original C++ signature */
-    #     {
-    #         memset((void*)this, 0, sizeof(*this));
-    #         StretchWeight = WidthRequest = -1.0f;
-    #         NameOffset = -1;
-    #         DisplayOrder = IndexWithinEnabledSet = -1;
-    #         PrevEnabledColumn = NextEnabledColumn = -1;
-    #         SortOrder = -1;
-    #         SortDirection = ImGuiSortDirection_None;
-    #         DrawChannelCurrent = DrawChannelFrozen = DrawChannelUnfrozen = (ImU8)-1;
-    #     }
+    # ImGuiTableColumn();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiTableReconcileColumnData    /* original C++ signature */
+class TableReconcileColumnData:
+    """Passed to TableSetupColumn()
+    sizeof() ~ 24+120 bytes
+    """
+
+    # Setup data
+    # ImGuiID                 ID;    /* original C++ signature */
+    id_: ID
+    # ImS16                   NameOffset;    /* original C++ signature */
+    name_offset: ImS16
+    # ImGuiTableColumnFlags   Flags;    /* original C++ signature */
+    flags: TableColumnFlags
+    # float                   InitWidthOrWeight;    /* original C++ signature */
+    init_width_or_weight: float
+    # ImGuiID                 UserData;    /* original C++ signature */
+    user_data: ID
+
+    # Reconcile data
+    # ImGuiTableColumnIdx     ColumnNewIdx;    /* original C++ signature */
+    column_new_idx: TableColumnIdx  # Index in the current table.
+    # ImGuiTableColumnIdx     ColumnOldIdx;    /* original C++ signature */
+    column_old_idx: TableColumnIdx  # Index in the previous frame table.
+    # ImGuiTableColumn        ColumnOldData;    /* original C++ signature */
+    column_old_data: TableColumn  # Full backup of the column. Could be avoided by storing 1 of them and applying reconcile in the right order. Not worth bothering.
+    def __init__(
+        self,
+        id_: ID = ID(),
+        name_offset: ImS16 = ImS16(),
+        flags: TableColumnFlags = TableColumnFlags(),
+        init_width_or_weight: float = float(),
+        user_data: ID = ID(),
+        column_new_idx: Optional[TableColumnIdx] = None,
+        column_old_idx: Optional[TableColumnIdx] = None,
+        column_old_data: Optional[TableColumn] = None,
+    ) -> None:
+        """Auto-generated default constructor with named params
+
+        Python bindings defaults:
+            If any of the params below is None, then its default value below will be used:
+                * ColumnNewIdx: TableColumnIdx()
+                * ColumnOldIdx: TableColumnIdx()
+                * ColumnOldData: TableColumn()
+        """
+        pass
+
+# struct ImGuiTableCellData    /* original C++ signature */
 class TableCellData:
     """Transient cell data stored per row.
     sizeof() ~ 6 bytes
@@ -5146,16 +5580,15 @@ class TableCellData:
     bg_color: ImU32  # Actual color
     # ImGuiTableColumnIdx         Column;    /* original C++ signature */
     column: TableColumnIdx  # Column number
-    # ImGuiTableCellData(ImU32 BgColor = ImU32(), ImGuiTableColumnIdx Column = ImGuiTableColumnIdx());    /* original C++ signature */
     def __init__(self, bg_color: ImU32 = ImU32(), column: Optional[TableColumnIdx] = None) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If Column is None, then its default value will be: TableColumnIdx()
         """
         pass
 
+# struct ImGuiTableHeaderData    /* original C++ signature */
 class TableHeaderData:
     """Parameters for TableAngledHeadersRowEx()
     This may end up being refactored for more general purpose.
@@ -5170,7 +5603,6 @@ class TableHeaderData:
     bg_color0: ImU32
     # ImU32                       BgColor1;    /* original C++ signature */
     bg_color1: ImU32
-    # ImGuiTableHeaderData(ImGuiTableColumnIdx Index = ImGuiTableColumnIdx(), ImU32 TextColor = ImU32(), ImU32 BgColor0 = ImU32(), ImU32 BgColor1 = ImU32());    /* original C++ signature */
     def __init__(
         self,
         index: Optional[TableColumnIdx] = None,
@@ -5180,12 +5612,12 @@ class TableHeaderData:
     ) -> None:
         """Auto-generated default constructor with named params
 
-
         Python bindings defaults:
             If Index is None, then its default value will be: TableColumnIdx()
         """
         pass
 
+# struct ImGuiTableInstanceData    /* original C++ signature */
 class TableInstanceData:
     """Per-instance data that needs preserving across frames (seemingly most others do not need to be preserved aside from debug needs. Does that means they could be moved to ImGuiTableTempData?)
     sizeof() ~ 24 bytes
@@ -5204,10 +5636,11 @@ class TableInstanceData:
     # int                         HoveredRowNext;    /* original C++ signature */
     hovered_row_next: int  # Index of row hovered this frame, set after encountering it.
 
-    # ImGuiTableInstanceData()    { TableInstanceID = 0; LastOuterHeight = LastTopHeadersRowHeight = LastFrozenHeight = 0.0f; HoveredRowLast = HoveredRowNext = -1; }    /* original C++ signature */
+    # ImGuiTableInstanceData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiTable    /* original C++ signature */
 class Table:
     """sizeof() ~ 592 bytes + heap allocs described in TableBeginInitMemory()"""
 
@@ -5261,6 +5694,8 @@ class Table:
     border_x1: float
     # float                       BorderX2;    /* original C++ signature */
     border_x2: float
+    # float                       BorderSize;    /* original C++ signature */
+    border_size: float
     # float                       HostIndentX;    /* original C++ signature */
     host_indent_x: float
     # float                       MinColumnWidth;    /* original C++ signature */
@@ -5325,12 +5760,12 @@ class Table:
     instance_data_first: TableInstanceData
     # ImVector<ImGuiTableInstanceData>    InstanceDataExtra;    /* original C++ signature */
     instance_data_extra: ImVector_TableInstanceData  # FIXME-OPT: Using a small-vector pattern would be good.
-    # ImGuiTableColumnSortSpecs   SortSpecsSingle;    /* original C++ signature */
-    sort_specs_single: TableColumnSortSpecs
-    # ImVector<ImGuiTableColumnSortSpecs> SortSpecsMulti;    /* original C++ signature */
-    sort_specs_multi: ImVector_TableColumnSortSpecs  # FIXME-OPT: Using a small-vector pattern would be good.
     # ImGuiTableSortSpecs         SortSpecs;    /* original C++ signature */
     sort_specs: TableSortSpecs  # Public facing sorts specs, this is what we return in TableGetSortSpecs()
+    # ImVector<ImGuiTableColumnSortSpecs> SortSpecsMulti;    /* original C++ signature */
+    sort_specs_multi: ImVector_TableColumnSortSpecs  # FIXME-OPT: Using a small-vector pattern would be good.
+    # ImGuiTableColumnSortSpecs   SortSpecsSingle;    /* original C++ signature */
+    sort_specs_single: TableColumnSortSpecs
     # ImGuiTableColumnIdx         SortSpecsCount;    /* original C++ signature */
     sort_specs_count: TableColumnIdx
     # ImGuiTableColumnIdx         ColumnsEnabledCount;    /* original C++ signature */
@@ -5399,8 +5834,12 @@ class Table:
     is_layout_locked: bool  # Set by TableUpdateLayout() which is called when beginning the first row.
     # bool                        IsInsideRow;    /* original C++ signature */
     is_inside_row: bool  # Set when inside TableBeginRow()/TableEndRow().
+    # bool                        IsNewTable;    /* original C++ signature */
+    is_new_table: bool
     # bool                        IsInitializing;    /* original C++ signature */
     is_initializing: bool
+    # bool                        IsReconcileMode;    /* original C++ signature */
+    is_reconcile_mode: bool
     # bool                        IsSortSpecsDirty;    /* original C++ signature */
     is_sort_specs_dirty: bool
     # bool                        IsUsingHeaders;    /* original C++ signature */
@@ -5423,10 +5862,16 @@ class Table:
     is_default_display_order: (
         bool  # Set when display order is unchanged from default (DisplayOrder contains 0...Count-1)
     )
+    # bool                        IsDefaultVisibility;    /* original C++ signature */
+    is_default_visibility: bool  # Set when enabled/visibility is unchanged from default
     # bool                        IsResetAllRequest;    /* original C++ signature */
-    is_reset_all_request: bool
+    is_reset_all_request: bool  # Set to queue a call to TableResetSettings() in BeginTable()
     # bool                        IsResetDisplayOrderRequest;    /* original C++ signature */
     is_reset_display_order_request: bool
+    # bool                        IsResetVisibilityRequest;    /* original C++ signature */
+    is_reset_visibility_request: bool
+    # bool                        IsResetSizesRequest;    /* original C++ signature */
+    is_reset_sizes_request: bool
     # bool                        IsUnfrozenRows;    /* original C++ signature */
     is_unfrozen_rows: bool  # Set when we got past the frozen row.
     # bool                        IsDefaultSizingPolicy;    /* original C++ signature */
@@ -5444,16 +5889,17 @@ class Table:
     # bool                        HostSkipItems;    /* original C++ signature */
     host_skip_items: bool  # Backup of InnerWindow->SkipItem at the end of BeginTable(), because we will overwrite InnerWindow->SkipItem on a per-column basis
 
-    # ImGuiTable()                { memset((void*)this, 0, sizeof(*this)); LastFrameActive = -1; }    /* original C++ signature */
+    # ImGuiTable();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiTableTempData    /* original C++ signature */
 class TableTempData:
     """Transient data that are only needed between BeginTable() and EndTable(), those buffers are shared (1 per level of stacked table).
     - Accessing those requires chasing an extra pointer so for very frequently used data we leave them in the main table structure.
     - We also leave out of this structure data that tend to be particularly useful for debugging/metrics.
     FIXME-TABLE: more transient data could be stored in a stacked ImGuiTableTempData: e.g. SortSpecs.
-    sizeof() ~ 136 bytes.
+    sizeof() ~ 176 bytes.
     """
 
     # ImGuiID                     WindowID;    /* original C++ signature */
@@ -5464,8 +5910,16 @@ class TableTempData:
     last_time_active: float  # Last timestamp this structure was used
     # float                       AngledHeadersExtraWidth;    /* original C++ signature */
     angled_headers_extra_width: float  # Used in EndTable()
+    # ImRect                      BorderOuterSizes;    /* original C++ signature */
+    border_outer_sizes: ImRect
     # ImVector<ImGuiTableHeaderData> AngledHeadersRequests;    /* original C++ signature */
-    angled_headers_requests: ImVector_TableHeaderData  # Used in TableAngledHeadersRow()
+    angled_headers_requests: (
+        ImVector_TableHeaderData  # Used in TableAngledHeadersRow() // FIXME: Single instance is enough?
+    )
+
+    # Topology change
+    # void*                       OldColumnsRawData;    /* original C++ signature */
+    old_columns_raw_data: Any  # Used in BeginTable() -> TableUpdateLayout() when resizing.
 
     # ImVec2                      UserOuterSize;    /* original C++ signature */
     user_outer_size: ImVec2  # outer_size.x passed to BeginTable()
@@ -5488,18 +5942,21 @@ class TableTempData:
     host_backup_item_width: float  # Backup of OuterWindow->DC.ItemWidth at the end of BeginTable()
     # int                         HostBackupItemWidthStackSize;    /* original C++ signature */
     host_backup_item_width_stack_size: int  # Backup of OuterWindow->DC.ItemWidthStack.Size at the end of BeginTable()
+    # ImGuiLayoutType             HostBackupLayoutType;    /* original C++ signature */
+    host_backup_layout_type: LayoutType  # Backup of InnerWindow->DC.LayoutType at the end of BeginTable()
 
-    # ImGuiTableTempData()        { memset((void*)this, 0, sizeof(*this)); LastTimeActive = -1.0f; }    /* original C++ signature */
+    # ImGuiTableTempData();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiTableColumnSettings    /* original C++ signature */
 class TableColumnSettings:
     """sizeof() ~ 16"""
 
     # float                   WidthOrWeight;    /* original C++ signature */
     width_or_weight: float
-    # ImGuiID                 UserID;    /* original C++ signature */
-    user_id: ID
+    # ImGuiID                 ID;    /* original C++ signature */
+    id_: ID
     # ImGuiTableColumnIdx     Index;    /* original C++ signature */
     index: TableColumnIdx
     # ImGuiTableColumnIdx     DisplayOrder;    /* original C++ signature */
@@ -5507,19 +5964,11 @@ class TableColumnSettings:
     # ImGuiTableColumnIdx     SortOrder;    /* original C++ signature */
     sort_order: TableColumnIdx
 
-    # ImGuiTableColumnSettings()    /* original C++ signature */
-    #     {
-    #         WidthOrWeight = 0.0f;
-    #         UserID = 0;
-    #         Index = -1;
-    #         DisplayOrder = SortOrder = -1;
-    #         SortDirection = ImGuiSortDirection_None;
-    #         IsEnabled = -1;
-    #         IsStretch = 0;
-    #     }
+    # ImGuiTableColumnSettings();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiTableSettings    /* original C++ signature */
 class TableSettings:
     """This is designed to be stored in a single ImChunkStream (1 header followed by N ImGuiTableColumnSettings, etc.)"""
 
@@ -5533,18 +5982,318 @@ class TableSettings:
     columns_count: TableColumnIdx
     # ImGuiTableColumnIdx         ColumnsCountMax;    /* original C++ signature */
     columns_count_max: TableColumnIdx  # Maximum number of columns this settings instance can store, we can recycle a settings instance with lower number of columns but not higher
-    # bool                        WantApply;    /* original C++ signature */
-    want_apply: (
-        bool  # Set when loaded from .ini data (to enable merging/loading .ini data into an already running context)
-    )
+    # ImGuiPackedDate             LastUsedDate;    /* original C++ signature */
+    last_used_date: PackedDate
 
-    # ImGuiTableSettings()        { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImGuiTableSettings();    /* original C++ signature */
     def __init__(self) -> None:
         pass
-    # ImGuiTableColumnSettings*   GetColumnSettings()     { return (ImGuiTableColumnSettings*)(this + 1); }    /* original C++ signature */
+    # ImGuiTableColumnSettings*   GetColumnSettings();    /* original C++ signature */
     def get_column_settings(self) -> TableColumnSettings:
         """(private API)"""
         pass
+
+# Tables: Candidates for public API
+# IMGUI_API void          TableOpenContextMenu(int column_n = -1);    /* original C++ signature */
+def table_open_context_menu(column_n: int = -1) -> None:
+    pass
+
+# IMGUI_API void          TableSetColumnWidth(int column_n, float width);    /* original C++ signature */
+def table_set_column_width(column_n: int, width: float) -> None:
+    pass
+
+# IMGUI_API void          TableSetColumnSortDirection(int column_n, ImGuiSortDirection sort_direction, bool append_to_sort_specs);    /* original C++ signature */
+def table_set_column_sort_direction(column_n: int, sort_direction: SortDirection, append_to_sort_specs: bool) -> None:
+    pass
+
+# IMGUI_API int           TableGetHoveredRow();           /* original C++ signature */
+def table_get_hovered_row() -> int:
+    """Retrieve *PREVIOUS FRAME* hovered row. This difference with TableGetHoveredColumn() is the reason why this is not public yet."""
+    pass
+
+# IMGUI_API float         TableGetHeaderRowHeight();    /* original C++ signature */
+def table_get_header_row_height() -> float:
+    pass
+
+# IMGUI_API float         TableGetHeaderAngledMaxLabelWidth();    /* original C++ signature */
+def table_get_header_angled_max_label_width() -> float:
+    pass
+
+# IMGUI_API void          TablePushBackgroundChannel();    /* original C++ signature */
+def table_push_background_channel() -> None:
+    pass
+
+# IMGUI_API void          TablePopBackgroundChannel();    /* original C++ signature */
+def table_pop_background_channel() -> None:
+    pass
+
+# IMGUI_API void          TablePushColumnChannel(int column_n);    /* original C++ signature */
+def table_push_column_channel(column_n: int) -> None:
+    pass
+
+# IMGUI_API void          TablePopColumnChannel();    /* original C++ signature */
+def table_pop_column_channel() -> None:
+    pass
+
+# inline    ImGuiTable*   GetCurrentTable();    /* original C++ signature */
+def get_current_table() -> Table:
+    """Tables: Internals
+    (private API)
+    """
+    pass
+
+# IMGUI_API ImGuiTable*   TableFindByID(ImGuiID id);    /* original C++ signature */
+def table_find_by_id(id_: ID) -> Table:
+    pass
+
+# IMGUI_API bool          BeginTableEx(const char* name, ImGuiID id, int columns_count, ImGuiTableFlags flags = 0, const ImVec2& outer_size = ImVec2(0, 0), float inner_width = 0.0f);    /* original C++ signature */
+def begin_table_ex(
+    name: str,
+    id_: ID,
+    columns_count: int,
+    flags: TableFlags = 0,
+    outer_size: Optional[ImVec2Like] = None,
+    inner_width: float = 0.0,
+) -> bool:
+    """Python bindings defaults:
+    If outer_size is None, then its default value will be: ImVec2(0, 0)
+    """
+    pass
+
+# IMGUI_API void          TableBeginInitMemory(ImGuiTable* table, int columns_count);    /* original C++ signature */
+def table_begin_init_memory(table: Table, columns_count: int) -> None:
+    pass
+
+# IMGUI_API void          TableApplyQueuedRequests(ImGuiTable* table);    /* original C++ signature */
+def table_apply_queued_requests(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableSetupDrawChannels(ImGuiTable* table);    /* original C++ signature */
+def table_setup_draw_channels(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableReconcileColumns(ImGuiTable* table);    /* original C++ signature */
+def table_reconcile_columns(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableUpdateLayout(ImGuiTable* table);    /* original C++ signature */
+def table_update_layout(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableUpdateBorders(ImGuiTable* table);    /* original C++ signature */
+def table_update_borders(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableUpdateColumnsWeightFromWidth(ImGuiTable* table);    /* original C++ signature */
+def table_update_columns_weight_from_width(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableApplyExternalUnclipRect(ImGuiTable* table, ImRect& rect);    /* original C++ signature */
+def table_apply_external_unclip_rect(table: Table, rect: ImRect) -> None:
+    pass
+
+# IMGUI_API void          TableDrawBorders(ImGuiTable* table);    /* original C++ signature */
+def table_draw_borders(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableDrawDefaultContextMenu(ImGuiTable* table, ImGuiTableFlags flags_for_section_to_display);    /* original C++ signature */
+def table_draw_default_context_menu(table: Table, flags_for_section_to_display: TableFlags) -> None:
+    pass
+
+# IMGUI_API bool          TableBeginContextMenuPopup(ImGuiTable* table);    /* original C++ signature */
+def table_begin_context_menu_popup(table: Table) -> bool:
+    pass
+
+# IMGUI_API void          TableMergeDrawChannels(ImGuiTable* table);    /* original C++ signature */
+def table_merge_draw_channels(table: Table) -> None:
+    pass
+
+# inline ImGuiTableInstanceData*  TableGetInstanceData(ImGuiTable* table, int instance_no);    /* original C++ signature */
+def table_get_instance_data(table: Table, instance_no: int) -> TableInstanceData:
+    """(private API)"""
+    pass
+
+# inline ImGuiID                  TableGetInstanceID(ImGuiTable* table, int instance_no);    /* original C++ signature */
+def table_get_instance_id(table: Table, instance_no: int) -> ID:
+    """(private API)"""
+    pass
+
+# IMGUI_API void          TableFixDisplayOrder(ImGuiTable* table);    /* original C++ signature */
+def table_fix_display_order(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableSortSpecsSanitize(ImGuiTable* table);    /* original C++ signature */
+def table_sort_specs_sanitize(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableSortSpecsBuild(ImGuiTable* table);    /* original C++ signature */
+def table_sort_specs_build(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableInitColumnDefaults(ImGuiTable* table, ImGuiTableColumn* column, ImGuiTableColumnFlags init_mask);    /* original C++ signature */
+def table_init_column_defaults(table: Table, column: TableColumn, init_mask: TableColumnFlags) -> None:
+    pass
+
+# IMGUI_API ImGuiSortDirection TableGetColumnNextSortDirection(ImGuiTableColumn* column);    /* original C++ signature */
+def table_get_column_next_sort_direction(column: TableColumn) -> SortDirection:
+    pass
+
+# IMGUI_API void          TableFixColumnSortDirection(ImGuiTable* table, ImGuiTableColumn* column);    /* original C++ signature */
+def table_fix_column_sort_direction(table: Table, column: TableColumn) -> None:
+    pass
+
+# IMGUI_API float         TableGetColumnWidthAuto(ImGuiTable* table, ImGuiTableColumn* column);    /* original C++ signature */
+def table_get_column_width_auto(table: Table, column: TableColumn) -> float:
+    pass
+
+# IMGUI_API void          TableBeginRow(ImGuiTable* table);    /* original C++ signature */
+def table_begin_row(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableEndRow(ImGuiTable* table);    /* original C++ signature */
+def table_end_row(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableBeginCell(ImGuiTable* table, int column_n);    /* original C++ signature */
+def table_begin_cell(table: Table, column_n: int) -> None:
+    pass
+
+# IMGUI_API void          TableEndCell(ImGuiTable* table);    /* original C++ signature */
+def table_end_cell(table: Table) -> None:
+    pass
+
+# IMGUI_API ImRect        TableGetCellBgRect(const ImGuiTable* table, int column_n);    /* original C++ signature */
+def table_get_cell_bg_rect(table: Table, column_n: int) -> ImRect:
+    pass
+
+# IMGUI_API const char*   TableGetColumnName(const ImGuiTable* table, int column_n);    /* original C++ signature */
+def table_get_column_name(table: Table, column_n: int) -> str:
+    pass
+
+# IMGUI_API ImGuiID       TableGetColumnResizeID(ImGuiTable* table, int column_n, int instance_no = 0);    /* original C++ signature */
+def table_get_column_resize_id(table: Table, column_n: int, instance_no: int = 0) -> ID:
+    pass
+
+# IMGUI_API float         TableCalcMaxColumnWidth(const ImGuiTable* table, int column_n);    /* original C++ signature */
+def table_calc_max_column_width(table: Table, column_n: int) -> float:
+    pass
+
+# IMGUI_API void          TableSetColumnWidthAutoSingle(ImGuiTable* table, int column_n);    /* original C++ signature */
+def table_set_column_width_auto_single(table: Table, column_n: int) -> None:
+    pass
+
+# IMGUI_API void          TableSetColumnWidthAutoAll(ImGuiTable* table);    /* original C++ signature */
+def table_set_column_width_auto_all(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableSetColumnDisplayOrder(ImGuiTable* table, int column_n, int dst_order);    /* original C++ signature */
+def table_set_column_display_order(table: Table, column_n: int, dst_order: int) -> None:
+    pass
+
+# IMGUI_API void          TableQueueSetColumnDisplayOrder(ImGuiTable* table, int column_n, int dst_order);    /* original C++ signature */
+def table_queue_set_column_display_order(table: Table, column_n: int, dst_order: int) -> None:
+    pass
+
+# IMGUI_API void          TableRemove(ImGuiTable* table);    /* original C++ signature */
+def table_remove(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableGcCompactTransientBuffers(ImGuiTable* table);    /* original C++ signature */
+@overload
+def table_gc_compact_transient_buffers(table: Table) -> None:
+    pass
+
+# IMGUI_API void          TableGcCompactTransientBuffers(ImGuiTableTempData* table);    /* original C++ signature */
+@overload
+def table_gc_compact_transient_buffers(table: TableTempData) -> None:
+    pass
+
+# IMGUI_API void          TableGcCompactSettings();    /* original C++ signature */
+def table_gc_compact_settings() -> None:
+    pass
+
+# Tables: Settings
+# IMGUI_API void                  TableLoadSettings(ImGuiTable* table);    /* original C++ signature */
+def table_load_settings(table: Table) -> None:
+    pass
+
+# IMGUI_API void                  TableLoadSettingsForColumns(ImGuiTable* table);    /* original C++ signature */
+def table_load_settings_for_columns(table: Table) -> None:
+    pass
+
+# IMGUI_API void                  TableLoadSettingsForColumn(ImGuiTableColumn* column, ImGuiTableColumnSettings* column_settings, ImGuiTableFlags load_flags);    /* original C++ signature */
+def table_load_settings_for_column(
+    column: TableColumn, column_settings: TableColumnSettings, load_flags: TableFlags
+) -> None:
+    pass
+
+# IMGUI_API void                  TableSaveSettings(ImGuiTable* table);    /* original C++ signature */
+def table_save_settings(table: Table) -> None:
+    pass
+
+# IMGUI_API void                  TableResetSettings(ImGuiTable* table);    /* original C++ signature */
+def table_reset_settings(table: Table) -> None:
+    pass
+
+# IMGUI_API ImGuiTableSettings*   TableGetBoundSettings(ImGuiTable* table);    /* original C++ signature */
+def table_get_bound_settings(table: Table) -> TableSettings:
+    pass
+
+# IMGUI_API void                  TableSettingsAddSettingsHandler();    /* original C++ signature */
+def table_settings_add_settings_handler() -> None:
+    pass
+
+# IMGUI_API ImGuiTableSettings*   TableSettingsCreate(ImGuiID id, int columns_count);    /* original C++ signature */
+def table_settings_create(id_: ID, columns_count: int) -> TableSettings:
+    pass
+
+# IMGUI_API ImGuiTableSettings*   TableSettingsFindByID(ImGuiID id);    /* original C++ signature */
+def table_settings_find_by_id(id_: ID) -> TableSettings:
+    pass
+
+# Legacy Columns API (this is not exposed because we will encourage transitioning to the Tables API)
+# IMGUI_API void          SetWindowClipRectBeforeSetChannel(ImGuiWindow* window, const ImRect& clip_rect);    /* original C++ signature */
+def set_window_clip_rect_before_set_channel(window: Window, clip_rect: ImRect) -> None:
+    pass
+
+# IMGUI_API void          BeginColumns(const char* str_id, int count, ImGuiOldColumnFlags flags = 0);     /* original C++ signature */
+def begin_columns(str_id: str, count: int, flags: OldColumnFlags = 0) -> None:
+    """setup number of columns. use an identifier to distinguish multiple column sets. close with EndColumns()."""
+    pass
+
+# IMGUI_API void          EndColumns();                                                                   /* original C++ signature */
+def end_columns() -> None:
+    """close columns"""
+    pass
+
+# IMGUI_API void          PushColumnClipRect(int column_index);    /* original C++ signature */
+def push_column_clip_rect(column_index: int) -> None:
+    pass
+
+# IMGUI_API void          PushColumnsBackground();    /* original C++ signature */
+def push_columns_background() -> None:
+    pass
+
+# IMGUI_API void          PopColumnsBackground();    /* original C++ signature */
+def pop_columns_background() -> None:
+    pass
+
+# IMGUI_API ImGuiID       GetColumnsID(const char* str_id, int count);    /* original C++ signature */
+def get_columns_id(str_id: str, count: int) -> ID:
+    pass
+
+# IMGUI_API ImGuiOldColumns* FindOrCreateColumns(ImGuiWindow* window, ImGuiID id);    /* original C++ signature */
+def find_or_create_columns(window: Window, id_: ID) -> OldColumns:
+    pass
+
+# IMGUI_API float         GetColumnOffsetFromNorm(const ImGuiOldColumns* columns, float offset_norm);    /* original C++ signature */
+def get_column_offset_from_norm(columns: OldColumns, offset_norm: float) -> float:
+    pass
+
+# IMGUI_API float         GetColumnNormFromOffset(const ImGuiOldColumns* columns, float offset);    /* original C++ signature */
+# }
+def get_column_norm_from_offset(columns: OldColumns, offset: float) -> float:
+    pass
 
 # -----------------------------------------------------------------------------
 # [SECTION] ImGui internal API
@@ -5564,34 +6313,17 @@ def get_io(ctx: Context) -> IO:
 def get_platform_io(ctx: Context) -> PlatformIO:
     pass
 
-# inline    float         GetScale()                  { ImGuiContext& g = *GImGui; return g.Style._MainScale; }     /* original C++ signature */
+# inline    float         GetScale();    /* original C++ signature */
 def get_scale() -> float:
     """(private API)
 
-    FIXME-DPI: I don't want to formalize this just yet. Because reasons. Please don't use.
+    FIXME-DPI: PLEASE DO NOT USE. I don't want to formalize this just yet. Because reasons.
     """
     pass
 
-# inline    ImGuiWindow*  GetCurrentWindowRead()      { ImGuiContext& g = *GImGui; return g.CurrentWindow; }    /* original C++ signature */
+# inline    ImGuiWindow*  GetCurrentWindowRead();    /* original C++ signature */
 def get_current_window_read() -> Window:
     """(private API)"""
-    pass
-
-# IMGUI_API ImGuiWindow*  GetCurrentWindow()    /* original C++ signature */
-#     {
-#         #ifdef IMGUI_BUNDLE_PYTHON_API
-#         // Help python users, because otherwise, this leads to an un-debuggable segfault
-#         IM_ASSERT(GImGui != NULL && "ImGui::GetCurrentWindow() -> ImGuiContext is NULL. This is likely because you are calling ImGui functions even before ImGui::CreateContext().");
-#         #endif
-#         ImGuiContext& g = *GImGui;
-#         #ifdef IMGUI_BUNDLE_PYTHON_API
-#         // Help python users, because otherwise, this leads to an un-debuggable segfault
-#         IM_ASSERT(g.CurrentWindow != NULL && "ImGui::GetCurrentWindow() -> CurrentWindow is NULL. This is likely because you are calling ImGui functions after ImGui::EndFrame()/ImGui::Render() and before the next ImGui::NewFrame().");
-#         #endif
-#         g.CurrentWindow->WriteAccessed = true;
-#         return g.CurrentWindow;
-#     }
-def get_current_window() -> Window:
     pass
 
 # IMGUI_API ImGuiWindow*  FindWindowByID(ImGuiID id);    /* original C++ signature */
@@ -5599,7 +6331,7 @@ def find_window_by_id(id_: ID) -> Window:
     pass
 
 # IMGUI_API ImGuiWindow*  FindWindowByName(const char* name);    /* original C++ signature */
-def find_window_by_name(name: str) -> Window:
+def find_window_by_name(name: str) -> Optional[Window]:
     pass
 
 # IMGUI_API void          UpdateWindowParentAndRootLinks(ImGuiWindow* window, ImGuiWindowFlags flags, ImGuiWindow* parent_window);    /* original C++ signature */
@@ -5654,7 +6386,7 @@ def set_window_hit_test_hole(window: Window, pos: ImVec2Like, size: ImVec2Like) 
 def set_window_hidden_and_skip_items_for_current_frame(window: Window) -> None:
     pass
 
-# inline void             SetWindowParentWindowForFocusRoute(ImGuiWindow* window, ImGuiWindow* parent_window) { window->ParentWindowForFocusRoute = parent_window; }     /* original C++ signature */
+# inline void             SetWindowParentWindowForFocusRoute(ImGuiWindow* window, ImGuiWindow* parent_window);    /* original C++ signature */
 def set_window_parent_window_for_focus_route(window: Window, parent_window: Window) -> None:
     """(private API)
 
@@ -5662,29 +6394,37 @@ def set_window_parent_window_for_focus_route(window: Window, parent_window: Wind
     """
     pass
 
-# inline ImRect           WindowRectAbsToRel(ImGuiWindow* window, const ImRect& r) { ImVec2 off = window->DC.CursorStartPos; return ImRect(r.Min.x - off.x, r.Min.y - off.y, r.Max.x - off.x, r.Max.y - off.y); }    /* original C++ signature */
+# inline ImRect           WindowRectAbsToRel(ImGuiWindow* window, const ImRect& r);    /* original C++ signature */
 def window_rect_abs_to_rel(window: Window, r: ImRect) -> ImRect:
     """(private API)"""
     pass
 
-# inline ImRect           WindowRectRelToAbs(ImGuiWindow* window, const ImRect& r) { ImVec2 off = window->DC.CursorStartPos; return ImRect(r.Min.x + off.x, r.Min.y + off.y, r.Max.x + off.x, r.Max.y + off.y); }    /* original C++ signature */
+# inline ImRect           WindowRectRelToAbs(ImGuiWindow* window, const ImRect& r);    /* original C++ signature */
 def window_rect_rel_to_abs(window: Window, r: ImRect) -> ImRect:
     """(private API)"""
     pass
 
-# inline ImVec2           WindowPosAbsToRel(ImGuiWindow* window, const ImVec2& p)  { ImVec2 off = window->DC.CursorStartPos; return ImVec2(p.x - off.x, p.y - off.y); }    /* original C++ signature */
+# inline ImVec2           WindowPosAbsToRel(ImGuiWindow* window, const ImVec2& p);    /* original C++ signature */
 def window_pos_abs_to_rel(window: Window, p: ImVec2Like) -> ImVec2:
     """(private API)"""
     pass
 
-# inline ImVec2           WindowPosRelToAbs(ImGuiWindow* window, const ImVec2& p)  { ImVec2 off = window->DC.CursorStartPos; return ImVec2(p.x + off.x, p.y + off.y); }    /* original C++ signature */
+# inline ImVec2           WindowPosRelToAbs(ImGuiWindow* window, const ImVec2& p);    /* original C++ signature */
 def window_pos_rel_to_abs(window: Window, p: ImVec2Like) -> ImVec2:
     """(private API)"""
     pass
 
+# IMGUI_API void          SetNextWindowFlags(ImGuiWindowFlags flags, bool enabled);    /* original C++ signature */
+def set_next_window_flags(flags: WindowFlags, enabled: bool) -> None:
+    pass
+
+# IMGUI_API void          SetNextWindowChildFlags(ImGuiChildFlags flags, bool enabled);    /* original C++ signature */
+def set_next_window_child_flags(flags: ChildFlags, enabled: bool) -> None:
+    pass
+
 # Windows: Display Order and Focus Order
 # IMGUI_API void          FocusWindow(ImGuiWindow* window, ImGuiFocusRequestFlags flags = 0);    /* original C++ signature */
-def focus_window(window: Window, flags: FocusRequestFlags = 0) -> None:
+def focus_window(window: Optional[Window], flags: FocusRequestFlags = 0) -> None:
     pass
 
 # IMGUI_API void          FocusTopMostWindowUnderOne(ImGuiWindow* under_this_window, ImGuiWindow* ignore_window, ImGuiViewport* filter_viewport, ImGuiFocusRequestFlags flags);    /* original C++ signature */
@@ -5725,7 +6465,7 @@ def set_next_window_refresh_policy(flags: WindowRefreshFlags) -> None:
 # Fonts, drawing
 # IMGUI_API void          RegisterUserTexture(ImTextureData* tex);     /* original C++ signature */
 def register_user_texture(tex: ImTextureData) -> None:
-    """Register external texture. EXPERIMENTAL: DO NOT USE YET."""
+    """Register external texture. EXPERIMENTAL."""
     pass
 
 # IMGUI_API void          UnregisterUserTexture(ImTextureData* tex);    /* original C++ signature */
@@ -5748,16 +6488,17 @@ def set_current_font(font: ImFont, font_size_before_scaling: float, font_size_af
 def update_current_font_size(restore_font_size_after_scaling: float) -> None:
     pass
 
-# IMGUI_API void          SetFontRasterizerDensity(float rasterizer_density);    /* original C++ signature */
-def set_font_rasterizer_density(rasterizer_density: float) -> None:
+# IMGUI_API void          SetPixelDensity(float pixel_density);     /* original C++ signature */
+def set_pixel_density(pixel_density: float) -> None:
+    """was SetFontRasterizerDensity()"""
     pass
 
-# inline float            GetFontRasterizerDensity() { return GImGui->FontRasterizerDensity; }    /* original C++ signature */
-def get_font_rasterizer_density() -> float:
+# inline float            GetPixelDensity();    /* original C++ signature */
+def get_pixel_density() -> float:
     """(private API)"""
     pass
 
-# inline float            GetRoundedFontSize(float size) { return IM_ROUND(size); }    /* original C++ signature */
+# inline float            GetRoundedFontSize(float size);    /* original C++ signature */
 def get_rounded_font_size(size: float) -> float:
     """(private API)"""
     pass
@@ -5774,7 +6515,7 @@ def push_password_font() -> None:
 def pop_password_font() -> None:
     pass
 
-# inline ImDrawList*      GetForegroundDrawList(ImGuiWindow* window) { return GetForegroundDrawList(window->Viewport); }    /* original C++ signature */
+# inline ImDrawList*      GetForegroundDrawList(ImGuiWindow* window);    /* original C++ signature */
 def get_foreground_draw_list(window: Window) -> ImDrawList:
     """(private API)"""
     pass
@@ -5841,6 +6582,10 @@ def update_mouse_moving_window_new_frame() -> None:
 def update_mouse_moving_window_end_frame() -> None:
     pass
 
+# IMGUI_API ImGuiInputEvent* FindLatestInputEvent(ImGuiContext* ctx, ImGuiInputEventType type, int arg = -1);    /* original C++ signature */
+def find_latest_input_event(ctx: Context, type: InputEventType, arg: int = -1) -> InputEvent:
+    pass
+
 # Viewports
 # IMGUI_API void          TranslateWindowsInViewport(ImGuiViewportP* viewport, const ImVec2& old_pos, const ImVec2& new_pos, const ImVec2& old_size, const ImVec2& new_size);    /* original C++ signature */
 def translate_windows_in_viewport(
@@ -5887,6 +6632,11 @@ def mark_ini_settings_dirty(window: Window) -> None:
 def clear_ini_settings() -> None:
     pass
 
+# IMGUI_API void                  CleanupIniSettings(ImGuiSettingsCleanupArgs* args);     /* original C++ signature */
+def cleanup_ini_settings(args: SettingsCleanupArgs) -> None:
+    """[BETA] Expected to turn into a public API. Please report if you are using this!"""
+    pass
+
 # IMGUI_API void                  AddSettingsHandler(const ImGuiSettingsHandler* handler);    /* original C++ signature */
 def add_settings_handler(handler: SettingsHandler) -> None:
     pass
@@ -5921,7 +6671,7 @@ def localize_register_entries(entries: LocEntry, count: int) -> None:
     """Localization"""
     pass
 
-# inline const char*      LocalizeGetMsg(ImGuiLocKey key) { ImGuiContext& g = *GImGui; const char* msg = g.LocalizationTable[key]; return msg ? msg : "*Missing Text*"; }    /* original C++ signature */
+# inline const char*      LocalizeGetMsg(ImGuiLocKey key);    /* original C++ signature */
 def localize_get_msg(key: LocKey) -> str:
     """(private API)"""
     pass
@@ -5956,7 +6706,7 @@ def scroll_to_rect(window: Window, rect: ImRect, flags: ScrollFlags = 0) -> None
 def scroll_to_rect_ex(window: Window, rect: ImRect, flags: ScrollFlags = 0) -> ImVec2:
     pass
 
-# inline void             ScrollToBringRectIntoView(ImGuiWindow* window, const ImRect& rect) { ScrollToRect(window, rect, ImGuiScrollFlags_KeepVisibleEdgeY); }    /* original C++ signature */
+# inline void             ScrollToBringRectIntoView(ImGuiWindow* window, const ImRect& rect);    /* original C++ signature */
 def scroll_to_bring_rect_into_view(window: Window, rect: ImRect) -> None:
     """#ifndef IMGUI_DISABLE_OBSOLETE_FUNCTIONS
     (private API)
@@ -5966,17 +6716,17 @@ def scroll_to_bring_rect_into_view(window: Window, rect: ImRect) -> None:
 ##endif
 
 # Basic Accessors
-# inline ImGuiItemStatusFlags GetItemStatusFlags() { ImGuiContext& g = *GImGui; return g.LastItemData.StatusFlags; }    /* original C++ signature */
+# inline ImGuiItemStatusFlags GetItemStatusFlags();    /* original C++ signature */
 def get_item_status_flags() -> ItemStatusFlags:
     """(private API)"""
     pass
 
-# inline ImGuiID          GetActiveID()   { ImGuiContext& g = *GImGui; return g.ActiveId; }    /* original C++ signature */
+# inline ImGuiID          GetActiveID();    /* original C++ signature */
 def get_active_id() -> ID:
     """(private API)"""
     pass
 
-# inline ImGuiID          GetFocusID()    { ImGuiContext& g = *GImGui; return g.NavId; }    /* original C++ signature */
+# inline ImGuiID          GetFocusID();    /* original C++ signature */
 def get_focus_id() -> ID:
     """(private API)"""
     pass
@@ -6017,7 +6767,7 @@ def push_override_id(id_: ID) -> None:
 
 # IMGUI_API ImGuiID       GetIDWithSeed(const char* str_id_begin, const char* str_id_end, ImGuiID seed);    /* original C++ signature */
 @overload
-def get_id_with_seed(str_id_begin: str, str_id_end: str, seed: ID) -> ID:
+def get_id_with_seed(str_id_begin: str, seed: ID) -> ID:
     pass
 
 # IMGUI_API ImGuiID       GetIDWithSeed(int n, ImGuiID seed);    /* original C++ signature */
@@ -6031,7 +6781,7 @@ def item_size(size: ImVec2Like, text_baseline_y: float = -1.0) -> None:
     """Basic Helpers for widget code"""
     pass
 
-# inline void             ItemSize(const ImRect& bb, float text_baseline_y = -1.0f) { ItemSize(bb.GetSize(), text_baseline_y); }     /* original C++ signature */
+# inline void             ItemSize(const ImRect& bb, float text_baseline_y = -1.0f);    /* original C++ signature */
 @overload
 def item_size(bb: ImRect, text_baseline_y: float = -1.0) -> None:
     """(private API)
@@ -6107,18 +6857,22 @@ def log_to_buffer(auto_open_depth: int = -1) -> None:
     pass
 
 # IMGUI_API void          LogRenderedText(const ImVec2* ref_pos, const char* text, const char* text_end = NULL);    /* original C++ signature */
-def log_rendered_text(ref_pos: ImVec2Like, text: str, text_end: Optional[str] = None) -> None:
+def log_rendered_text(ref_pos: ImVec2Like, text: str) -> None:
     pass
 
 # IMGUI_API void          LogSetNextTextDecoration(const char* prefix, const char* suffix);    /* original C++ signature */
 def log_set_next_text_decoration(prefix: str, suffix: str) -> None:
     pass
 
+# Childs
 # IMGUI_API bool          BeginChildEx(const char* name, ImGuiID id, const ImVec2& size_arg, ImGuiChildFlags child_flags, ImGuiWindowFlags window_flags);    /* original C++ signature */
 def begin_child_ex(
     name: str, id_: ID, size_arg: ImVec2Like, child_flags: ChildFlags, window_flags: WindowFlags
 ) -> bool:
-    """Childs"""
+    pass
+
+# IMGUI_API ImGuiWindow*  FindFrontMostVisibleChildWindow(ImGuiWindow* window);    /* original C++ signature */
+def find_front_most_visible_child_window(window: Window) -> Window:
     pass
 
 # Popups, Modals
@@ -6130,8 +6884,8 @@ def begin_popup_ex(id_: ID, extra_window_flags: WindowFlags) -> bool:
 def begin_popup_menu_ex(id_: ID, label: str, extra_window_flags: WindowFlags) -> bool:
     pass
 
-# IMGUI_API void          OpenPopupEx(ImGuiID id, ImGuiPopupFlags popup_flags = ImGuiPopupFlags_None);    /* original C++ signature */
-def open_popup_ex(id_: ID, popup_flags: PopupFlags = PopupFlags_None) -> None:
+# IMGUI_API bool          OpenPopupEx(ImGuiID id, ImGuiPopupFlags popup_flags = ImGuiPopupFlags_None);    /* original C++ signature */
+def open_popup_ex(id_: ID, popup_flags: PopupFlags = PopupFlags_None) -> bool:
     pass
 
 # IMGUI_API void          ClosePopupToLevel(int remaining, bool restore_focus_to_window_under_popup);    /* original C++ signature */
@@ -6217,8 +6971,9 @@ def menu_item_ex(
 def begin_combo_popup(popup_id: ID, bb: ImRect, flags: ComboFlags) -> bool:
     pass
 
-# IMGUI_API bool          BeginComboPreview();    /* original C++ signature */
+# IMGUI_API bool          BeginComboPreview();     /* original C++ signature */
 def begin_combo_preview() -> bool:
+    """Submit preview contents a combo. Call this after EndCombo() to display contents that's more than just a text label."""
     pass
 
 # IMGUI_API void          EndComboPreview();    /* original C++ signature */
@@ -6283,7 +7038,7 @@ def nav_update_current_window_is_scroll_pushable_x() -> None:
     pass
 
 # IMGUI_API void          SetNavWindow(ImGuiWindow* window);    /* original C++ signature */
-def set_nav_window(window: Window) -> None:
+def set_nav_window(window: Optional[Window]) -> None:
     pass
 
 # IMGUI_API void          SetNavID(ImGuiID id, ImGuiNavLayer nav_layer, ImGuiID focus_scope_id, const ImRect& rect_rel);    /* original C++ signature */
@@ -6309,42 +7064,42 @@ def activate_item_by_id(id_: ID) -> None:
 
 # Inputs
 # FIXME: Eventually we should aim to move e.g. IsActiveIdUsingKey() into IsKeyXXX functions.
-# inline bool             IsNamedKey(ImGuiKey key)                    { return key >= ImGuiKey_NamedKey_BEGIN && key < ImGuiKey_NamedKey_END; }    /* original C++ signature */
+# inline bool             IsNamedKey(ImGuiKey key);    /* original C++ signature */
 def is_named_key(key: Key) -> bool:
     """(private API)"""
     pass
 
-# inline bool             IsNamedKeyOrMod(ImGuiKey key)               { return (key >= ImGuiKey_NamedKey_BEGIN && key < ImGuiKey_NamedKey_END) || key == ImGuiMod_Ctrl || key == ImGuiMod_Shift || key == ImGuiMod_Alt || key == ImGuiMod_Super; }    /* original C++ signature */
+# inline bool             IsNamedKeyOrMod(ImGuiKey key);    /* original C++ signature */
 def is_named_key_or_mod(key: Key) -> bool:
     """(private API)"""
     pass
 
-# inline bool             IsLegacyKey(ImGuiKey key)                   { return key >= ImGuiKey_LegacyNativeKey_BEGIN && key < ImGuiKey_LegacyNativeKey_END; }    /* original C++ signature */
+# inline bool             IsLegacyKey(ImGuiKey key);    /* original C++ signature */
 def is_legacy_key(key: Key) -> bool:
     """(private API)"""
     pass
 
-# inline bool             IsKeyboardKey(ImGuiKey key)                 { return key >= ImGuiKey_Keyboard_BEGIN && key < ImGuiKey_Keyboard_END; }    /* original C++ signature */
+# inline bool             IsKeyboardKey(ImGuiKey key);    /* original C++ signature */
 def is_keyboard_key(key: Key) -> bool:
     """(private API)"""
     pass
 
-# inline bool             IsGamepadKey(ImGuiKey key)                  { return key >= ImGuiKey_Gamepad_BEGIN && key < ImGuiKey_Gamepad_END; }    /* original C++ signature */
+# inline bool             IsGamepadKey(ImGuiKey key);    /* original C++ signature */
 def is_gamepad_key(key: Key) -> bool:
     """(private API)"""
     pass
 
-# inline bool             IsMouseKey(ImGuiKey key)                    { return key >= ImGuiKey_Mouse_BEGIN && key < ImGuiKey_Mouse_END; }    /* original C++ signature */
+# inline bool             IsMouseKey(ImGuiKey key);    /* original C++ signature */
 def is_mouse_key(key: Key) -> bool:
     """(private API)"""
     pass
 
-# inline bool             IsAliasKey(ImGuiKey key)                    { return key >= ImGuiKey_Aliases_BEGIN && key < ImGuiKey_Aliases_END; }    /* original C++ signature */
+# inline bool             IsAliasKey(ImGuiKey key);    /* original C++ signature */
 def is_alias_key(key: Key) -> bool:
     """(private API)"""
     pass
 
-# inline bool             IsLRModKey(ImGuiKey key)                    { return key >= ImGuiKey_LeftCtrl && key <= ImGuiKey_RightSuper; }    /* original C++ signature */
+# inline bool             IsLRModKey(ImGuiKey key);    /* original C++ signature */
 def is_lr_mod_key(key: Key) -> bool:
     """(private API)"""
     pass
@@ -6354,14 +7109,7 @@ def fixup_key_chord(key_chord: KeyChord) -> KeyChord:
     """(private API)"""
     pass
 
-# inline ImGuiKey         ConvertSingleModFlagToKey(ImGuiKey key)    /* original C++ signature */
-#     {
-#         if (key == ImGuiMod_Ctrl) return ImGuiKey_ReservedForModCtrl;
-#         if (key == ImGuiMod_Shift) return ImGuiKey_ReservedForModShift;
-#         if (key == ImGuiMod_Alt) return ImGuiKey_ReservedForModAlt;
-#         if (key == ImGuiMod_Super) return ImGuiKey_ReservedForModSuper;
-#         return key;
-#     }
+# inline ImGuiKey         ConvertSingleModFlagToKey(ImGuiKey key);    /* original C++ signature */
 def convert_single_mod_flag_to_key(key: Key) -> Key:
     """(private API)"""
     pass
@@ -6371,13 +7119,13 @@ def convert_single_mod_flag_to_key(key: Key) -> Key:
 def get_key_data(ctx: Context, key: Key) -> KeyData:
     pass
 
-# inline ImGuiKeyData*    GetKeyData(ImGuiKey key)                                    { ImGuiContext& g = *GImGui; return GetKeyData(&g, key); }    /* original C++ signature */
+# inline ImGuiKeyData*    GetKeyData(ImGuiKey key);    /* original C++ signature */
 @overload
 def get_key_data(key: Key) -> KeyData:
     """(private API)"""
     pass
 
-# inline ImGuiKey         MouseButtonToKey(ImGuiMouseButton button)                   { IM_ASSERT(button >= 0 && button < ImGuiMouseButton_COUNT); return (ImGuiKey)(ImGuiKey_MouseLeft + button); }    /* original C++ signature */
+# inline ImGuiKey         MouseButtonToKey(ImGuiMouseButton button);    /* original C++ signature */
 def mouse_button_to_key(button: MouseButton) -> Key:
     """(private API)"""
     pass
@@ -6410,7 +7158,7 @@ def teleport_mouse_pos(pos: ImVec2Like) -> None:
 def set_active_id_using_all_keyboard_keys() -> None:
     pass
 
-# inline bool             IsActiveIdUsingNavDir(ImGuiDir dir)                         { ImGuiContext& g = *GImGui; return (g.ActiveIdUsingNavDirMask & (1 << dir)) != 0; }    /* original C++ signature */
+# inline bool             IsActiveIdUsingNavDir(ImGuiDir dir);    /* original C++ signature */
 def is_active_id_using_nav_dir(dir: Dir) -> bool:
     """(private API)"""
     pass
@@ -6438,9 +7186,8 @@ def set_key_owner(key: Key, owner_id: ID, flags: InputFlags = 0) -> None:
 def set_key_owners_for_key_chord(key: KeyChord, owner_id: ID, flags: InputFlags = 0) -> None:
     pass
 
-# IMGUI_API void          SetItemKeyOwner(ImGuiKey key, ImGuiInputFlags flags);           /* original C++ signature */
-def set_item_key_owner(key: Key, flags: InputFlags) -> None:
-    """Set key owner to last item if it is hovered or active. Equivalent to 'if (IsItemHovered() || IsItemActive()) { SetKeyOwner(key, GetItemID());'."""
+# IMGUI_API bool          SetItemKeyOwner(ImGuiKey key, ImGuiInputFlags flags);    /* original C++ signature */
+def set_item_key_owner(key: Key, flags: InputFlags) -> bool:
     pass
 
 # IMGUI_API bool          TestKeyOwner(ImGuiKey key, ImGuiID owner_id);                   /* original C++ signature */
@@ -6448,7 +7195,7 @@ def test_key_owner(key: Key, owner_id: ID) -> bool:
     """Test that key is either not owned, either owned by 'owner_id'"""
     pass
 
-# inline ImGuiKeyOwnerData* GetKeyOwnerData(ImGuiContext* ctx, ImGuiKey key)          { if (key & ImGuiMod_Mask_) key = ConvertSingleModFlagToKey(key); IM_ASSERT(IsNamedKey(key)); return &ctx->KeysOwnerData[key - ImGuiKey_NamedKey_BEGIN]; }    /* original C++ signature */
+# inline ImGuiKeyOwnerData* GetKeyOwnerData(ImGuiContext* ctx, ImGuiKey key);    /* original C++ signature */
 def get_key_owner_data(ctx: Context, key: Key) -> KeyOwnerData:
     """(private API)"""
     pass
@@ -6614,27 +7361,27 @@ def dock_node_begin_amend_tab_bar(node: DockNode) -> bool:
 def dock_node_end_amend_tab_bar() -> None:
     pass
 
-# inline ImGuiDockNode*   DockNodeGetRootNode(ImGuiDockNode* node)                 { while (node->ParentNode) node = node->ParentNode; return node; }    /* original C++ signature */
+# inline ImGuiDockNode*   DockNodeGetRootNode(ImGuiDockNode* node);    /* original C++ signature */
 def dock_node_get_root_node(node: DockNode) -> DockNode:
     """(private API)"""
     pass
 
-# inline bool             DockNodeIsInHierarchyOf(ImGuiDockNode* node, ImGuiDockNode* parent) { while (node) { if (node == parent) return true; node = node->ParentNode; } return false; }    /* original C++ signature */
+# inline bool             DockNodeIsInHierarchyOf(ImGuiDockNode* node, ImGuiDockNode* parent);    /* original C++ signature */
 def dock_node_is_in_hierarchy_of(node: DockNode, parent: DockNode) -> bool:
     """(private API)"""
     pass
 
-# inline int              DockNodeGetDepth(const ImGuiDockNode* node)              { int depth = 0; while (node->ParentNode) { node = node->ParentNode; depth++; } return depth; }    /* original C++ signature */
+# inline int              DockNodeGetDepth(const ImGuiDockNode* node);    /* original C++ signature */
 def dock_node_get_depth(node: DockNode) -> int:
     """(private API)"""
     pass
 
-# inline ImGuiID          DockNodeGetWindowMenuButtonId(const ImGuiDockNode* node) { return ImHashStr("#COLLAPSE", 0, node->ID); }    /* original C++ signature */
+# inline ImGuiID          DockNodeGetWindowMenuButtonId(const ImGuiDockNode* node);    /* original C++ signature */
 def dock_node_get_window_menu_button_id(node: DockNode) -> ID:
     """(private API)"""
     pass
 
-# inline ImGuiDockNode*   GetWindowDockNode()                                      { ImGuiContext& g = *GImGui; return g.CurrentWindow->DockNode; }    /* original C++ signature */
+# inline ImGuiDockNode*   GetWindowDockNode();    /* original C++ signature */
 def get_window_dock_node() -> DockNode:
     """(private API)"""
     pass
@@ -6676,7 +7423,7 @@ def dock_builder_dock_window(window_name: str, node_id: ID) -> None:
 def dock_builder_get_node(node_id: ID) -> DockNode:
     pass
 
-# inline ImGuiDockNode*   DockBuilderGetCentralNode(ImGuiID node_id)              { ImGuiDockNode* node = DockBuilderGetNode(node_id); if (!node) return NULL; return DockNodeGetRootNode(node)->CentralNode; }    /* original C++ signature */
+# inline ImGuiDockNode*   DockBuilderGetCentralNode(ImGuiID node_id);    /* original C++ signature */
 def dock_builder_get_central_node(node_id: ID) -> DockNode:
     """(private API)"""
     pass
@@ -6707,29 +7454,6 @@ def dock_builder_set_node_pos(node_id: ID, pos: ImVec2Like) -> None:
 def dock_builder_set_node_size(node_id: ID, size: ImVec2Like) -> None:
     pass
 
-# #ifdef IMGUI_BUNDLE_PYTHON_API
-#
-class DockBuilderSplitNodeResult:
-    # ImGuiID id_at_dir;    /* original C++ signature */
-    id_at_dir: ID
-    # ImGuiID id_at_opposite_dir;    /* original C++ signature */
-    id_at_opposite_dir: ID
-    # DockBuilderSplitNodeResult(ImGuiID id_at_dir = ImGuiID(), ImGuiID id_at_opposite_dir = ImGuiID());    /* original C++ signature */
-    def __init__(self, id_at_dir: ID = ID(), id_at_opposite_dir: ID = ID()) -> None:
-        """Auto-generated default constructor with named params"""
-        pass
-
-# IMGUI_API DockBuilderSplitNodeResult DockBuilderSplitNode(    /* original C++ signature */
-#         ImGuiID node_id,
-#         ImGuiDir split_dir,
-#         float size_ratio_for_node_at_dir);
-def dock_builder_split_node(
-    node_id: ID, split_dir: Dir, size_ratio_for_node_at_dir: float
-) -> DockBuilderSplitNodeResult:
-    pass
-
-# #endif
-#
 # IMGUI_API void          DockBuilderCopyNode(ImGuiID src_node_id, ImGuiID dst_node_id, ImVector<ImGuiID>* out_node_remap_pairs);    /* original C++ signature */
 def dock_builder_copy_node(src_node_id: ID, dst_node_id: ID, out_node_remap_pairs: ImVector_ID) -> None:
     pass
@@ -6758,7 +7482,11 @@ def push_focus_scope(id_: ID) -> None:
 def pop_focus_scope() -> None:
     pass
 
-# inline ImGuiID          GetCurrentFocusScope() { ImGuiContext& g = *GImGui; return g.CurrentFocusScopeId; }       /* original C++ signature */
+# IMGUI_API bool          IsInNavFocusRoute(ImGuiID focus_scope_id);    /* original C++ signature */
+def is_in_nav_focus_route(focus_scope_id: ID) -> bool:
+    pass
+
+# inline ImGuiID          GetCurrentFocusScope();    /* original C++ signature */
 def get_current_focus_scope() -> ID:
     """(private API)
 
@@ -6791,8 +7519,12 @@ def is_drag_drop_payload_being_accepted() -> bool:
 def render_drag_drop_target_rect_for_item(bb: ImRect) -> None:
     pass
 
-# IMGUI_API void          RenderDragDropTargetRectEx(ImDrawList* draw_list, const ImRect& bb);    /* original C++ signature */
-def render_drag_drop_target_rect_ex(draw_list: ImDrawList, bb: ImRect) -> None:
+# IMGUI_API void          RenderDragDropTargetRectForViewport(ImGuiID viewport_id, const ImRect& bb);    /* original C++ signature */
+def render_drag_drop_target_rect_for_viewport(viewport_id: ID, bb: ImRect) -> None:
+    pass
+
+# IMGUI_API void          RenderDragDropTargetRectEx(ImDrawList* draw_list, const ImRect& bb, float rounding);    /* original C++ signature */
+def render_drag_drop_target_rect_ex(draw_list: ImDrawList, bb: ImRect, rounding: float) -> None:
     pass
 
 # Typing-Select API
@@ -6816,8 +7548,10 @@ def end_box_select(scope_rect: ImRect, ms_flags: MultiSelectFlags) -> None:
 def multi_select_item_header(id_: ID, p_selected: bool, p_button_flags: ButtonFlags) -> bool:
     pass
 
-# IMGUI_API void          MultiSelectItemFooter(ImGuiID id, bool* p_selected, bool* p_pressed);    /* original C++ signature */
-def multi_select_item_footer(id_: ID, p_selected: bool, p_pressed: bool) -> Tuple[bool, bool]:
+# IMGUI_API void          MultiSelectItemFooter(ImGuiID id, bool* p_selected, bool* p_pressed, ImGuiMultiSelectFlags extra_flags = 0);    /* original C++ signature */
+def multi_select_item_footer(
+    id_: ID, p_selected: bool, p_pressed: bool, extra_flags: MultiSelectFlags = 0
+) -> Tuple[bool, bool]:
     pass
 
 # IMGUI_API void          MultiSelectAddSetAll(ImGuiMultiSelectTempData* ms, bool selected);    /* original C++ signature */
@@ -6830,302 +7564,17 @@ def multi_select_add_set_range(
 ) -> None:
     pass
 
-# inline ImGuiBoxSelectState*     GetBoxSelectState(ImGuiID id)   { ImGuiContext& g = *GImGui; return (id != 0 && g.BoxSelectState.ID == id && g.BoxSelectState.IsActive) ? &g.BoxSelectState : NULL; }    /* original C++ signature */
+# inline ImGuiBoxSelectState*     GetBoxSelectState(ImGuiID id);    /* original C++ signature */
 def get_box_select_state(id_: ID) -> BoxSelectState:
     """(private API)"""
     pass
 
-# inline ImGuiMultiSelectState*   GetMultiSelectState(ImGuiID id) { ImGuiContext& g = *GImGui; return g.MultiSelectStorage.GetByKey(id); }    /* original C++ signature */
+# inline ImGuiMultiSelectState*   GetMultiSelectState(ImGuiID id);    /* original C++ signature */
 def get_multi_select_state(id_: ID) -> MultiSelectState:
     """(private API)"""
     pass
 
-# Internal Columns API (this is not exposed because we will encourage transitioning to the Tables API)
-# IMGUI_API void          SetWindowClipRectBeforeSetChannel(ImGuiWindow* window, const ImRect& clip_rect);    /* original C++ signature */
-def set_window_clip_rect_before_set_channel(window: Window, clip_rect: ImRect) -> None:
-    pass
-
-# IMGUI_API void          BeginColumns(const char* str_id, int count, ImGuiOldColumnFlags flags = 0);     /* original C++ signature */
-def begin_columns(str_id: str, count: int, flags: OldColumnFlags = 0) -> None:
-    """setup number of columns. use an identifier to distinguish multiple column sets. close with EndColumns()."""
-    pass
-
-# IMGUI_API void          EndColumns();                                                                   /* original C++ signature */
-def end_columns() -> None:
-    """close columns"""
-    pass
-
-# IMGUI_API void          PushColumnClipRect(int column_index);    /* original C++ signature */
-def push_column_clip_rect(column_index: int) -> None:
-    pass
-
-# IMGUI_API void          PushColumnsBackground();    /* original C++ signature */
-def push_columns_background() -> None:
-    pass
-
-# IMGUI_API void          PopColumnsBackground();    /* original C++ signature */
-def pop_columns_background() -> None:
-    pass
-
-# IMGUI_API ImGuiID       GetColumnsID(const char* str_id, int count);    /* original C++ signature */
-def get_columns_id(str_id: str, count: int) -> ID:
-    pass
-
-# IMGUI_API ImGuiOldColumns* FindOrCreateColumns(ImGuiWindow* window, ImGuiID id);    /* original C++ signature */
-def find_or_create_columns(window: Window, id_: ID) -> OldColumns:
-    pass
-
-# IMGUI_API float         GetColumnOffsetFromNorm(const ImGuiOldColumns* columns, float offset_norm);    /* original C++ signature */
-def get_column_offset_from_norm(columns: OldColumns, offset_norm: float) -> float:
-    pass
-
-# IMGUI_API float         GetColumnNormFromOffset(const ImGuiOldColumns* columns, float offset);    /* original C++ signature */
-def get_column_norm_from_offset(columns: OldColumns, offset: float) -> float:
-    pass
-
-# Tables: Candidates for public API
-# IMGUI_API void          TableOpenContextMenu(int column_n = -1);    /* original C++ signature */
-def table_open_context_menu(column_n: int = -1) -> None:
-    pass
-
-# IMGUI_API void          TableSetColumnWidth(int column_n, float width);    /* original C++ signature */
-def table_set_column_width(column_n: int, width: float) -> None:
-    pass
-
-# IMGUI_API void          TableSetColumnSortDirection(int column_n, ImGuiSortDirection sort_direction, bool append_to_sort_specs);    /* original C++ signature */
-def table_set_column_sort_direction(column_n: int, sort_direction: SortDirection, append_to_sort_specs: bool) -> None:
-    pass
-
-# IMGUI_API int           TableGetHoveredRow();           /* original C++ signature */
-def table_get_hovered_row() -> int:
-    """Retrieve *PREVIOUS FRAME* hovered row. This difference with TableGetHoveredColumn() is the reason why this is not public yet."""
-    pass
-
-# IMGUI_API float         TableGetHeaderRowHeight();    /* original C++ signature */
-def table_get_header_row_height() -> float:
-    pass
-
-# IMGUI_API float         TableGetHeaderAngledMaxLabelWidth();    /* original C++ signature */
-def table_get_header_angled_max_label_width() -> float:
-    pass
-
-# IMGUI_API void          TablePushBackgroundChannel();    /* original C++ signature */
-def table_push_background_channel() -> None:
-    pass
-
-# IMGUI_API void          TablePopBackgroundChannel();    /* original C++ signature */
-def table_pop_background_channel() -> None:
-    pass
-
-# IMGUI_API void          TablePushColumnChannel(int column_n);    /* original C++ signature */
-def table_push_column_channel(column_n: int) -> None:
-    pass
-
-# IMGUI_API void          TablePopColumnChannel();    /* original C++ signature */
-def table_pop_column_channel() -> None:
-    pass
-
-# IMGUI_API void          TableAngledHeadersRowEx(ImGuiID row_id, float angle, float max_label_width, const ImGuiTableHeaderData* data, int data_count);    /* original C++ signature */
-def table_angled_headers_row_ex(
-    row_id: ID, angle: float, max_label_width: float, data: TableHeaderData, data_count: int
-) -> None:
-    pass
-
-# inline    ImGuiTable*   GetCurrentTable() { ImGuiContext& g = *GImGui; return g.CurrentTable; }    /* original C++ signature */
-def get_current_table() -> Table:
-    """Tables: Internals
-    (private API)
-    """
-    pass
-
-# IMGUI_API ImGuiTable*   TableFindByID(ImGuiID id);    /* original C++ signature */
-def table_find_by_id(id_: ID) -> Table:
-    pass
-
-# IMGUI_API bool          BeginTableEx(const char* name, ImGuiID id, int columns_count, ImGuiTableFlags flags = 0, const ImVec2& outer_size = ImVec2(0, 0), float inner_width = 0.0f);    /* original C++ signature */
-def begin_table_ex(
-    name: str,
-    id_: ID,
-    columns_count: int,
-    flags: TableFlags = 0,
-    outer_size: Optional[ImVec2Like] = None,
-    inner_width: float = 0.0,
-) -> bool:
-    """Python bindings defaults:
-    If outer_size is None, then its default value will be: ImVec2(0, 0)
-    """
-    pass
-
-# IMGUI_API void          TableBeginInitMemory(ImGuiTable* table, int columns_count);    /* original C++ signature */
-def table_begin_init_memory(table: Table, columns_count: int) -> None:
-    pass
-
-# IMGUI_API void          TableBeginApplyRequests(ImGuiTable* table);    /* original C++ signature */
-def table_begin_apply_requests(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableSetupDrawChannels(ImGuiTable* table);    /* original C++ signature */
-def table_setup_draw_channels(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableUpdateLayout(ImGuiTable* table);    /* original C++ signature */
-def table_update_layout(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableUpdateBorders(ImGuiTable* table);    /* original C++ signature */
-def table_update_borders(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableUpdateColumnsWeightFromWidth(ImGuiTable* table);    /* original C++ signature */
-def table_update_columns_weight_from_width(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableDrawBorders(ImGuiTable* table);    /* original C++ signature */
-def table_draw_borders(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableDrawDefaultContextMenu(ImGuiTable* table, ImGuiTableFlags flags_for_section_to_display);    /* original C++ signature */
-def table_draw_default_context_menu(table: Table, flags_for_section_to_display: TableFlags) -> None:
-    pass
-
-# IMGUI_API bool          TableBeginContextMenuPopup(ImGuiTable* table);    /* original C++ signature */
-def table_begin_context_menu_popup(table: Table) -> bool:
-    pass
-
-# IMGUI_API void          TableMergeDrawChannels(ImGuiTable* table);    /* original C++ signature */
-def table_merge_draw_channels(table: Table) -> None:
-    pass
-
-# inline ImGuiTableInstanceData*  TableGetInstanceData(ImGuiTable* table, int instance_no) { if (instance_no == 0) return &table->InstanceDataFirst; return &table->InstanceDataExtra[instance_no - 1]; }    /* original C++ signature */
-def table_get_instance_data(table: Table, instance_no: int) -> TableInstanceData:
-    """(private API)"""
-    pass
-
-# inline ImGuiID                  TableGetInstanceID(ImGuiTable* table, int instance_no)   { return TableGetInstanceData(table, instance_no)->TableInstanceID; }    /* original C++ signature */
-def table_get_instance_id(table: Table, instance_no: int) -> ID:
-    """(private API)"""
-    pass
-
-# IMGUI_API void          TableFixDisplayOrder(ImGuiTable* table);    /* original C++ signature */
-def table_fix_display_order(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableSortSpecsSanitize(ImGuiTable* table);    /* original C++ signature */
-def table_sort_specs_sanitize(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableSortSpecsBuild(ImGuiTable* table);    /* original C++ signature */
-def table_sort_specs_build(table: Table) -> None:
-    pass
-
-# IMGUI_API ImGuiSortDirection TableGetColumnNextSortDirection(ImGuiTableColumn* column);    /* original C++ signature */
-def table_get_column_next_sort_direction(column: TableColumn) -> SortDirection:
-    pass
-
-# IMGUI_API void          TableFixColumnSortDirection(ImGuiTable* table, ImGuiTableColumn* column);    /* original C++ signature */
-def table_fix_column_sort_direction(table: Table, column: TableColumn) -> None:
-    pass
-
-# IMGUI_API float         TableGetColumnWidthAuto(ImGuiTable* table, ImGuiTableColumn* column);    /* original C++ signature */
-def table_get_column_width_auto(table: Table, column: TableColumn) -> float:
-    pass
-
-# IMGUI_API void          TableBeginRow(ImGuiTable* table);    /* original C++ signature */
-def table_begin_row(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableEndRow(ImGuiTable* table);    /* original C++ signature */
-def table_end_row(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableBeginCell(ImGuiTable* table, int column_n);    /* original C++ signature */
-def table_begin_cell(table: Table, column_n: int) -> None:
-    pass
-
-# IMGUI_API void          TableEndCell(ImGuiTable* table);    /* original C++ signature */
-def table_end_cell(table: Table) -> None:
-    pass
-
-# IMGUI_API ImRect        TableGetCellBgRect(const ImGuiTable* table, int column_n);    /* original C++ signature */
-def table_get_cell_bg_rect(table: Table, column_n: int) -> ImRect:
-    pass
-
-# IMGUI_API const char*   TableGetColumnName(const ImGuiTable* table, int column_n);    /* original C++ signature */
-def table_get_column_name(table: Table, column_n: int) -> str:
-    pass
-
-# IMGUI_API ImGuiID       TableGetColumnResizeID(ImGuiTable* table, int column_n, int instance_no = 0);    /* original C++ signature */
-def table_get_column_resize_id(table: Table, column_n: int, instance_no: int = 0) -> ID:
-    pass
-
-# IMGUI_API float         TableCalcMaxColumnWidth(const ImGuiTable* table, int column_n);    /* original C++ signature */
-def table_calc_max_column_width(table: Table, column_n: int) -> float:
-    pass
-
-# IMGUI_API void          TableSetColumnWidthAutoSingle(ImGuiTable* table, int column_n);    /* original C++ signature */
-def table_set_column_width_auto_single(table: Table, column_n: int) -> None:
-    pass
-
-# IMGUI_API void          TableSetColumnWidthAutoAll(ImGuiTable* table);    /* original C++ signature */
-def table_set_column_width_auto_all(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableSetColumnDisplayOrder(ImGuiTable* table, int column_n, int dst_order);    /* original C++ signature */
-def table_set_column_display_order(table: Table, column_n: int, dst_order: int) -> None:
-    pass
-
-# IMGUI_API void          TableQueueSetColumnDisplayOrder(ImGuiTable* table, int column_n, int dst_order);    /* original C++ signature */
-def table_queue_set_column_display_order(table: Table, column_n: int, dst_order: int) -> None:
-    pass
-
-# IMGUI_API void          TableRemove(ImGuiTable* table);    /* original C++ signature */
-def table_remove(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableGcCompactTransientBuffers(ImGuiTable* table);    /* original C++ signature */
-@overload
-def table_gc_compact_transient_buffers(table: Table) -> None:
-    pass
-
-# IMGUI_API void          TableGcCompactTransientBuffers(ImGuiTableTempData* table);    /* original C++ signature */
-@overload
-def table_gc_compact_transient_buffers(table: TableTempData) -> None:
-    pass
-
-# IMGUI_API void          TableGcCompactSettings();    /* original C++ signature */
-def table_gc_compact_settings() -> None:
-    pass
-
-# Tables: Settings
-# IMGUI_API void                  TableLoadSettings(ImGuiTable* table);    /* original C++ signature */
-def table_load_settings(table: Table) -> None:
-    pass
-
-# IMGUI_API void                  TableSaveSettings(ImGuiTable* table);    /* original C++ signature */
-def table_save_settings(table: Table) -> None:
-    pass
-
-# IMGUI_API void                  TableResetSettings(ImGuiTable* table);    /* original C++ signature */
-def table_reset_settings(table: Table) -> None:
-    pass
-
-# IMGUI_API ImGuiTableSettings*   TableGetBoundSettings(ImGuiTable* table);    /* original C++ signature */
-def table_get_bound_settings(table: Table) -> TableSettings:
-    pass
-
-# IMGUI_API void                  TableSettingsAddSettingsHandler();    /* original C++ signature */
-def table_settings_add_settings_handler() -> None:
-    pass
-
-# IMGUI_API ImGuiTableSettings*   TableSettingsCreate(ImGuiID id, int columns_count);    /* original C++ signature */
-def table_settings_create(id_: ID, columns_count: int) -> TableSettings:
-    pass
-
-# IMGUI_API ImGuiTableSettings*   TableSettingsFindByID(ImGuiID id);    /* original C++ signature */
-def table_settings_find_by_id(id_: ID) -> TableSettings:
-    pass
-
-# inline    ImGuiTabBar*  GetCurrentTabBar() { ImGuiContext& g = *GImGui; return g.CurrentTabBar; }    /* original C++ signature */
+# inline    ImGuiTabBar*  GetCurrentTabBar();    /* original C++ signature */
 def get_current_tab_bar() -> TabBar:
     """Tab Bars
     (private API)
@@ -7160,13 +7609,17 @@ def tab_bar_find_most_recently_selected_tab_for_active_window(tab_bar: TabBar) -
 def tab_bar_get_current_tab(tab_bar: TabBar) -> TabItem:
     pass
 
-# inline int              TabBarGetTabOrder(ImGuiTabBar* tab_bar, ImGuiTabItem* tab) { return tab_bar->Tabs.index_from_ptr(tab); }    /* original C++ signature */
+# inline int              TabBarGetTabOrder(ImGuiTabBar* tab_bar, ImGuiTabItem* tab);    /* original C++ signature */
 def tab_bar_get_tab_order(tab_bar: TabBar, tab: TabItem) -> int:
     """(private API)"""
     pass
 
 # IMGUI_API const char*   TabBarGetTabName(ImGuiTabBar* tab_bar, ImGuiTabItem* tab);    /* original C++ signature */
 def tab_bar_get_tab_name(tab_bar: TabBar, tab: TabItem) -> str:
+    pass
+
+# IMGUI_API ImVec2        TabBarGetTabPos(ImGuiTabBar* tab_bar, ImGuiTabItem* tab);    /* original C++ signature */
+def tab_bar_get_tab_pos(tab_bar: TabBar, tab: TabItem) -> ImVec2:
     pass
 
 # IMGUI_API void          TabBarAddTab(ImGuiTabBar* tab_bar, ImGuiTabItemFlags tab_flags, ImGuiWindow* window);    /* original C++ signature */
@@ -7209,6 +7662,10 @@ def tab_item_ex(
 ) -> Tuple[bool, bool]:
     pass
 
+# IMGUI_API bool          TabItemIsContentsAppearing();    /* original C++ signature */
+def tab_item_is_contents_appearing() -> bool:
+    pass
+
 # IMGUI_API void          TabItemSpacing(const char* str_id, ImGuiTabItemFlags flags, float width);    /* original C++ signature */
 def tab_item_spacing(str_id: str, flags: TabItemFlags, width: float) -> None:
     pass
@@ -7246,11 +7703,11 @@ def tab_item_label_and_close_button(
 # AVOID USING OUTSIDE OF IMGUI.CPP! NOT FOR PUBLIC CONSUMPTION. THOSE FUNCTIONS ARE A MESS. THEIR SIGNATURE AND BEHAVIOR WILL CHANGE, THEY NEED TO BE REFACTORED INTO SOMETHING DECENT.
 # NB: All position are in absolute pixels coordinates (we are never using window coordinates internally)
 # IMGUI_API void          RenderText(ImVec2 pos, const char* text, const char* text_end = NULL, bool hide_text_after_hash = true);    /* original C++ signature */
-def render_text(pos: ImVec2Like, text: str, text_end: Optional[str] = None, hide_text_after_hash: bool = True) -> None:
+def render_text(pos: ImVec2Like, text: str, hide_text_after_hash: bool = True) -> None:
     pass
 
 # IMGUI_API void          RenderTextWrapped(ImVec2 pos, const char* text, const char* text_end, float wrap_width);    /* original C++ signature */
-def render_text_wrapped(pos: ImVec2Like, text: str, text_end: str, wrap_width: float) -> None:
+def render_text_wrapped(pos: ImVec2Like, text: str, wrap_width: float) -> None:
     pass
 
 # IMGUI_API void          RenderTextClipped(const ImVec2& pos_min, const ImVec2& pos_max, const char* text, const char* text_end, const ImVec2* text_size_if_known, const ImVec2& align = ImVec2(0, 0), const ImRect* clip_rect = NULL);    /* original C++ signature */
@@ -7258,7 +7715,6 @@ def render_text_clipped(
     pos_min: ImVec2Like,
     pos_max: ImVec2Like,
     text: str,
-    text_end: str,
     text_size_if_known: ImVec2Like,
     align: Optional[ImVec2Like] = None,
     clip_rect: Optional[ImRect] = None,
@@ -7274,7 +7730,6 @@ def render_text_clipped_ex(
     pos_min: ImVec2Like,
     pos_max: ImVec2Like,
     text: str,
-    text_end: str,
     text_size_if_known: ImVec2Like,
     align: Optional[ImVec2Like] = None,
     clip_rect: Optional[ImRect] = None,
@@ -7291,7 +7746,6 @@ def render_text_ellipsis(
     pos_max: ImVec2Like,
     ellipsis_max_x: float,
     text: str,
-    text_end: str,
     text_size_if_known: ImVec2Like,
 ) -> None:
     pass
@@ -7310,12 +7764,13 @@ def render_frame_border(p_min: ImVec2Like, p_max: ImVec2Like, rounding: float = 
 def render_color_component_marker(bb: ImRect, col: ImU32, rounding: float) -> None:
     pass
 
-# IMGUI_API void          RenderColorRectWithAlphaCheckerboard(ImDrawList* draw_list, ImVec2 p_min, ImVec2 p_max, ImU32 fill_col, float grid_step, ImVec2 grid_off, float rounding = 0.0f, ImDrawFlags flags = 0);    /* original C++ signature */
+# IMGUI_API void          RenderColorRectWithAlphaCheckerboard(ImDrawList* draw_list, ImVec2 p_min, ImVec2 p_max, ImU32 col, float alpha, float grid_step, ImVec2 grid_off, float rounding = 0.0f, ImDrawFlags flags = 0);    /* original C++ signature */
 def render_color_rect_with_alpha_checkerboard(
     draw_list: ImDrawList,
     p_min: ImVec2Like,
     p_max: ImVec2Like,
-    fill_col: ImU32,
+    col: ImU32,
+    alpha: float,
     grid_step: float,
     grid_off: ImVec2Like,
     rounding: float = 0.0,
@@ -7323,14 +7778,11 @@ def render_color_rect_with_alpha_checkerboard(
 ) -> None:
     pass
 
-# IMGUI_API void          RenderNavCursor(const ImRect& bb, ImGuiID id, ImGuiNavRenderCursorFlags flags = ImGuiNavRenderCursorFlags_None);     /* original C++ signature */
-def render_nav_cursor(bb: ImRect, id_: ID, flags: NavRenderCursorFlags = NavRenderCursorFlags_None) -> None:
+# IMGUI_API void          RenderNavCursor(const ImRect& bb, ImGuiID id, ImGuiNavRenderCursorFlags flags = ImGuiNavRenderCursorFlags_None, float rounding = -1.0f);     /* original C++ signature */
+def render_nav_cursor(
+    bb: ImRect, id_: ID, flags: NavRenderCursorFlags = NavRenderCursorFlags_None, rounding: float = -1.0
+) -> None:
     """Navigation highlight"""
-    pass
-
-# IMGUI_API const char*   FindRenderedTextEnd(const char* text, const char* text_end = NULL);     /* original C++ signature */
-def find_rendered_text_end(text: str, text_end: Optional[str] = None) -> str:
-    """Find the optional ## from which we stop displaying text."""
     pass
 
 # IMGUI_API void          RenderMouseCursor(ImVec2 pos, float scale, ImGuiMouseCursor mouse_cursor, ImU32 col_fill, ImU32 col_border, ImU32 col_shadow);    /* original C++ signature */
@@ -7344,18 +7796,25 @@ def render_mouse_cursor(
 def render_arrow(draw_list: ImDrawList, pos: ImVec2Like, col: ImU32, dir: Dir, scale: float = 1.0) -> None:
     pass
 
+# IMGUI_API void          RenderArrowEx(ImDrawList* draw_list, ImVec2 pos, ImU32 col, float cos_a, float sin_a, float scale, ImVec2 arrow_sizes, float arrow_th);    /* original C++ signature */
+def render_arrow_ex(
+    draw_list: ImDrawList,
+    pos: ImVec2Like,
+    col: ImU32,
+    cos_a: float,
+    sin_a: float,
+    scale: float,
+    arrow_sizes: ImVec2Like,
+    arrow_th: float,
+) -> None:
+    pass
+
 # IMGUI_API void          RenderBullet(ImDrawList* draw_list, ImVec2 pos, ImU32 col);    /* original C++ signature */
 def render_bullet(draw_list: ImDrawList, pos: ImVec2Like, col: ImU32) -> None:
     pass
 
 # IMGUI_API void          RenderCheckMark(ImDrawList* draw_list, ImVec2 pos, ImU32 col, float sz);    /* original C++ signature */
 def render_check_mark(draw_list: ImDrawList, pos: ImVec2Like, col: ImU32, sz: float) -> None:
-    pass
-
-# IMGUI_API void          RenderArrowPointingAt(ImDrawList* draw_list, ImVec2 pos, ImVec2 half_sz, ImGuiDir direction, ImU32 col);    /* original C++ signature */
-def render_arrow_pointing_at(
-    draw_list: ImDrawList, pos: ImVec2Like, half_sz: ImVec2Like, direction: Dir, col: ImU32
-) -> None:
     pass
 
 # IMGUI_API void          RenderArrowDockMenu(ImDrawList* draw_list, ImVec2 p_min, float sz, ImU32 col);    /* original C++ signature */
@@ -7380,12 +7839,12 @@ def calc_rounding_flags_for_rect_in_rect(r_in: ImRect, r_outer: ImRect, threshol
 
 # Widgets: Text
 # IMGUI_API void          TextEx(const char* text, const char* text_end = NULL, ImGuiTextFlags flags = 0);    /* original C++ signature */
-def text_ex(text: str, text_end: Optional[str] = None, flags: TextFlags = 0) -> None:
+def text_ex(text: str, flags: TextFlags = 0) -> None:
     pass
 
-# IMGUI_API void          TextAligned(float align_x, float size_x, const char* fmt, ...);                   /* original C++ signature */
-def text_aligned(align_x: float, size_x: float, fmt: str) -> None:
-    """FIXME-WIP: Works but API is likely to be reworked. This is designed for 1 item on the line. (#7024)"""
+# IMGUI_API void          TextAligned(float align_x, float width, const char* fmt, ...) ;     /* original C++ signature */
+def text_aligned(align_x: float, width: float, fmt: str) -> None:
+    """FIXME-WIP: Works but API is likely to be reworked."""
     pass
 
 # Widgets
@@ -7415,10 +7874,6 @@ def image_button_ex(
 
 # IMGUI_API void          SeparatorEx(ImGuiSeparatorFlags flags, float thickness = 1.0f);    /* original C++ signature */
 def separator_ex(flags: SeparatorFlags, thickness: float = 1.0) -> None:
-    pass
-
-# IMGUI_API void          SeparatorTextEx(ImGuiID id, const char* label, const char* label_end, float extra_width);    /* original C++ signature */
-def separator_text_ex(id_: ID, label: str, label_end: str, extra_width: float) -> None:
     pass
 
 # IMGUI_API bool          CheckboxFlags(const char* label, ImS64* flags, ImS64 flags_value);    /* original C++ signature */
@@ -7521,7 +7976,7 @@ def splitter_behavior(
 
 # Widgets: Tree Nodes
 # IMGUI_API bool          TreeNodeBehavior(ImGuiID id, ImGuiTreeNodeFlags flags, const char* label, const char* label_end = NULL);    /* original C++ signature */
-def tree_node_behavior(id_: ID, flags: TreeNodeFlags, label: str, label_end: Optional[str] = None) -> bool:
+def tree_node_behavior(id_: ID, flags: TreeNodeFlags, label: str) -> bool:
     pass
 
 # IMGUI_API void          TreeNodeDrawLineToChildNode(const ImVec2& target_pos);    /* original C++ signature */
@@ -7552,32 +8007,16 @@ def tree_node_update_next_open(storage_id: ID, flags: TreeNodeFlags) -> bool:
 # Data type helpers
 
 # InputText
-# [ADAPT_IMGUI_BUNDLE]
-# #ifdef IMGUI_BUNDLE_PYTHON_API
-#
-# IMGUI_API bool          InputTextEx(const char* label, const char* hint, std::string* s, const ImVec2& size_arg, ImGuiInputTextFlags flags, ImGuiInputTextCallback callback = NULL);    /* original C++ signature */
-def input_text_ex(
-    label: str, hint: str, s: str, size_arg: ImVec2Like, flags: InputTextFlags, callback: InputTextCallback = None
-) -> Tuple[bool, str]:
-    pass
-
-# IMGUI_API bool          TempInputText(const ImRect& bb, ImGuiID id, const char* label, std::string* s, ImGuiInputTextFlags flags);    /* original C++ signature */
-def temp_input_text(bb: ImRect, id_: ID, label: str, s: str, flags: InputTextFlags) -> Tuple[bool, str]:
-    pass
-
-# #endif
-#
-# [/ADAPT_IMGUI_BUNDLE]
 # IMGUI_API void          InputTextDeactivateHook(ImGuiID id);    /* original C++ signature */
 def input_text_deactivate_hook(id_: ID) -> None:
     pass
 
-# inline bool             TempInputIsActive(ImGuiID id)       { ImGuiContext& g = *GImGui; return g.ActiveId == id && g.TempInputId == id; }    /* original C++ signature */
+# inline bool             TempInputIsActive(ImGuiID id);    /* original C++ signature */
 def temp_input_is_active(id_: ID) -> bool:
     """(private API)"""
     pass
 
-# inline ImGuiInputTextState* GetInputTextState(ImGuiID id)   { ImGuiContext& g = *GImGui; return (id != 0 && g.InputTextState.ID == id) ? &g.InputTextState : NULL; }     /* original C++ signature */
+# inline ImGuiInputTextState* GetInputTextState(ImGuiID id);    /* original C++ signature */
 def get_input_text_state(id_: ID) -> InputTextState:
     """(private API)
 
@@ -7589,7 +8028,7 @@ def get_input_text_state(id_: ID) -> InputTextState:
 def set_next_item_ref_val(data_type: DataType, p_data: Any) -> None:
     pass
 
-# inline bool             IsItemActiveAsInputText() { ImGuiContext& g = *GImGui; return g.ActiveId != 0 && g.ActiveId == g.LastItemData.ID && g.InputTextState.ID == g.LastItemData.ID; }     /* original C++ signature */
+# inline bool             IsItemActiveAsInputText();    /* original C++ signature */
 def is_item_active_as_input_text() -> bool:
     """(private API)
 
@@ -7602,15 +8041,7 @@ def is_item_active_as_input_text() -> bool:
 def color_tooltip(text: str, col: float, flags: ColorEditFlags) -> None:
     pass
 
-# IMGUI_API void          ColorEditOptionsPopup(const float* col, ImGuiColorEditFlags flags);    /* original C++ signature */
-def color_edit_options_popup(col: float, flags: ColorEditFlags) -> None:
-    pass
-
-# IMGUI_API void          ColorPickerOptionsPopup(const float* ref_col, ImGuiColorEditFlags flags);    /* original C++ signature */
-def color_picker_options_popup(ref_col: float, flags: ColorEditFlags) -> None:
-    pass
-
-# inline void             SetNextItemColorMarker(ImU32 col) { ImGuiContext& g = *GImGui; g.NextItemData.HasFlags |= ImGuiNextItemDataFlags_HasColorMarker; g.NextItemData.ColorMarker = col; }    /* original C++ signature */
+# inline void             SetNextItemColorMarker(ImU32 col);    /* original C++ signature */
 def set_next_item_color_marker(col: ImU32) -> None:
     """(private API)"""
     pass
@@ -7723,7 +8154,7 @@ def debug_draw_item_rect(col: ImU32 = IM_COL32(255, 0, 0, 255)) -> None:
     pass
 
 # IMGUI_API void          DebugTextUnformattedWithLocateItem(const char* line_begin, const char* line_end);    /* original C++ signature */
-def debug_text_unformatted_with_locate_item(line_begin: str, line_end: str) -> None:
+def debug_text_unformatted_with_locate_item(line_begin: str) -> None:
     pass
 
 # IMGUI_API void          DebugLocateItem(ImGuiID target_id);                         /* original C++ signature */
@@ -7811,8 +8242,8 @@ def debug_node_tab_bar(tab_bar: TabBar, label: str) -> None:
 def debug_node_table(table: Table) -> None:
     pass
 
-# IMGUI_API void          DebugNodeTableSettings(ImGuiTableSettings* settings);    /* original C++ signature */
-def debug_node_table_settings(settings: TableSettings) -> None:
+# IMGUI_API void          DebugNodeTableSettings(ImGuiTableSettings* settings, ImGuiTable* table);    /* original C++ signature */
+def debug_node_table_settings(settings: TableSettings, table: Table) -> None:
     pass
 
 # IMGUI_API void          DebugNodeInputTextState(ImGuiInputTextState* state);    /* original C++ signature */
@@ -7861,6 +8292,7 @@ def debug_render_viewport_thumbnail(draw_list: ImDrawList, viewport: ViewportP, 
 # [SECTION] ImFontLoader
 # -----------------------------------------------------------------------------
 
+# struct ImFontLoader    /* original C++ signature */
 class ImFontLoader:
     """Hooks and storage for a given font backend.
     This structure is likely to evolve as we add support for incremental atlas updates.
@@ -7875,7 +8307,7 @@ class ImFontLoader:
     # FIXME: At this point the two other types of buffers may be managed by core to be consistent?
     font_baked_src_loader_data_size: int
 
-    # ImFontLoader()  { memset((void*)this, 0, sizeof(*this)); }    /* original C++ signature */
+    # ImFontLoader();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
@@ -7887,21 +8319,22 @@ class ImFontLoader:
 # (note that _TexID and _TexData are never set simultaneously)
 
 # Refer to ImFontAtlasPackGetRect() to better understand how this works.
-# inline int               ImFontAtlasRectId_GetIndex(ImFontAtlasRectId id)       { return (id & ImFontAtlasRectId_IndexMask_); }    /* original C++ signature */
+# inline int               ImFontAtlasRectId_GetIndex(ImFontAtlasRectId id);    /* original C++ signature */
 def im_font_atlas_rect_id_get_index(id_: ImFontAtlasRectId) -> int:
     """(private API)"""
     pass
 
-# inline unsigned int      ImFontAtlasRectId_GetGeneration(ImFontAtlasRectId id)  { return (unsigned int)(id & ImFontAtlasRectId_GenerationMask_) >> ImFontAtlasRectId_GenerationShift_; }    /* original C++ signature */
+# inline unsigned int      ImFontAtlasRectId_GetGeneration(ImFontAtlasRectId id);    /* original C++ signature */
 def im_font_atlas_rect_id_get_generation(id_: ImFontAtlasRectId) -> int:
     """(private API)"""
     pass
 
-# inline ImFontAtlasRectId ImFontAtlasRectId_Make(int index_idx, int gen_idx)     { IM_ASSERT(index_idx >= 0 && index_idx <= ImFontAtlasRectId_IndexMask_ && gen_idx <= (ImFontAtlasRectId_GenerationMask_ >> ImFontAtlasRectId_GenerationShift_)); return (ImFontAtlasRectId)(index_idx | (gen_idx << ImFontAtlasRectId_GenerationShift_)); }    /* original C++ signature */
+# inline ImFontAtlasRectId ImFontAtlasRectId_Make(int index_idx, int gen_idx);    /* original C++ signature */
 def im_font_atlas_rect_id_make(index_idx: int, gen_idx: int) -> ImFontAtlasRectId:
     """(private API)"""
     pass
 
+# struct ImFontAtlasRectEntry    /* original C++ signature */
 class ImFontAtlasRectEntry:
     """Packed rectangle lookup entry (we need an indirection to allow removing/reordering rectangles)
     User are returned ImFontAtlasRectId values which are meant to be persistent.
@@ -7910,11 +8343,11 @@ class ImFontAtlasRectEntry:
     Having this also makes it easier to e.g. sort rectangles during repack.
     """
 
-    # ImFontAtlasRectEntry();    /* original C++ signature */
     def __init__(self) -> None:
         """Auto-generated default constructor"""
         pass
 
+# struct ImFontAtlasPostProcessData    /* original C++ signature */
 class ImFontAtlasPostProcessData:
     """Data available to potential texture post-processing functions"""
 
@@ -7940,12 +8373,10 @@ class ImFontAtlasPostProcessData:
     width: int
     # int                 Height;    /* original C++ signature */
     height: int
-    # ImFontAtlasPostProcessData(ImTextureFormat Format = ImTextureFormat(), int Pitch = int(), int Width = int(), int Height = int());    /* original C++ signature */
     def __init__(
         self, format: Optional[ImTextureFormat] = None, pitch: int = int(), width: int = int(), height: int = int()
     ) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If Format is None, then its default value will be: ImTextureFormat()
@@ -7953,12 +8384,13 @@ class ImFontAtlasPostProcessData:
         pass
 
 # We avoid dragging imstb_rectpack.h into public header (partly because binding generators are having issues with it)
+# struct stbrp_context_opaque    /* original C++ signature */
 class stbrp_context_opaque:
-    # stbrp_context_opaque();    /* original C++ signature */
     def __init__(self) -> None:
         """Auto-generated default constructor"""
         pass
 
+# struct ImFontAtlasBuilder    /* original C++ signature */
 class ImFontAtlasBuilder:
     """Internal storage for incrementally packing and building a ImFontAtlas"""
 
@@ -7992,6 +8424,8 @@ class ImFontAtlasBuilder:
     preloaded_all_glyphs_ranges: (
         bool  # Set when missing ImGuiBackendFlags_RendererHasTextures features forces atlas to preload everything.
     )
+    # ImS8                        LoadedFontDefaultAsVector;    /* original C++ signature */
+    loaded_font_default_as_vector: ImS8  # -1, or record with 0/1 whereas AddFontDefault() picked bitmap or vector font.
 
     # Cache of all ImFontBaked
     # ImGuiStorage                BakedMap;    /* original C++ signature */
@@ -8006,6 +8440,12 @@ class ImFontAtlasBuilder:
     )
     # ImFontAtlasRectId           PackIdLinesTexData;    /* original C++ signature */
     pack_id_lines_tex_data: ImFontAtlasRectId
+    # ImFontAtlasRectId           PackIdLineFractTexData;    /* original C++ signature */
+    pack_id_line_fract_tex_data: ImFontAtlasRectId
+    # ImFontAtlasRectId           PackIdCornersTexData;    /* original C++ signature */
+    pack_id_corners_tex_data: ImFontAtlasRectId
+
+    # Cached UV coordinates
 
 # IMGUI_API ImTextureData*    ImFontAtlasTextureAdd(ImFontAtlas* atlas, int w, int h);    /* original C++ signature */
 def im_font_atlas_texture_add(atlas: ImFontAtlas, w: int, h: int) -> ImTextureData:
@@ -8117,6 +8557,10 @@ def im_font_atlas_baked_set_font_glyph_bitmap(
 ) -> None:
     pass
 
+# IMGUI_API float             ImFontBaked_BuildLoadGlyphAdvanceX(ImFontBaked* baked, ImWchar codepoint);    /* original C++ signature */
+def im_font_baked_build_load_glyph_advance_x(baked: ImFontBaked, codepoint: ImWchar) -> float:
+    pass
+
 # IMGUI_API void              ImFontAtlasPackInit(ImFontAtlas* atlas);    /* original C++ signature */
 def im_font_atlas_pack_init(atlas: ImFontAtlas) -> None:
     pass
@@ -8159,17 +8603,8 @@ def im_font_atlas_update_draw_lists_textures(atlas: ImFontAtlas, old_tex: ImText
 def im_font_atlas_update_draw_lists_shared_data(atlas: ImFontAtlas) -> None:
     pass
 
-# IMGUI_API void              ImFontAtlasTextureBlockConvert(const uchar* src_pixels, ImTextureFormat src_fmt, int src_pitch, uchar* dst_pixels, ImTextureFormat dst_fmt, int dst_pitch, int w, int h);    /* original C++ signature */
-def im_font_atlas_texture_block_convert(
-    src_pixels: uchar,
-    src_fmt: ImTextureFormat,
-    src_pitch: int,
-    dst_pixels: uchar,
-    dst_fmt: ImTextureFormat,
-    dst_pitch: int,
-    w: int,
-    h: int,
-) -> None:
+# IMGUI_API bool              ImFontAtlasHeuristicShouldUseDefaultVectorFont(ImFontAtlas* atlas);    /* original C++ signature */
+def im_font_atlas_heuristic_should_use_default_vector_font(atlas: ImFontAtlas) -> bool:
     pass
 
 # IMGUI_API void              ImFontAtlasTextureBlockPostProcess(ImFontAtlasPostProcessData* data);    /* original C++ signature */
@@ -8196,6 +8631,14 @@ def im_font_atlas_texture_block_copy(
 def im_font_atlas_texture_block_queue_upload(
     atlas: ImFontAtlas, tex: ImTextureData, x: int, y: int, w: int, h: int
 ) -> None:
+    pass
+
+# IMGUI_API bool              ImTextureDataUpdateNewFrame(ImTextureData* tex);    /* original C++ signature */
+def im_texture_data_update_new_frame(tex: ImTextureData) -> bool:
+    pass
+
+# IMGUI_API void              ImTextureDataQueueUpload(ImTextureData* tex, int x, int y, int w, int h);    /* original C++ signature */
+def im_texture_data_queue_upload(tex: ImTextureData, x: int, y: int, w: int, h: int) -> None:
     pass
 
 # IMGUI_API int               ImTextureDataGetFormatBytesPerPixel(ImTextureFormat format);    /* original C++ signature */
@@ -8238,6 +8681,7 @@ def im_font_atlas_get_mouse_cursor_tex_data(
 # - ImGuiDockContext
 # -----------------------------------------------------------------------------
 
+# enum ImGuiDockRequestType    /* original C++ signature */
 class DockRequestType(enum.IntFlag):
     # ImGuiDockRequestType_None = 0,    /* original C++ signature */
     none = enum.auto()  # (= 0)
@@ -8248,6 +8692,7 @@ class DockRequestType(enum.IntFlag):
     # ImGuiDockRequestType_Split                      /* original C++ signature */
     split = enum.auto()  # (= 3)  # Split is the same as Dock but without a DockPayload
 
+# struct ImGuiDockRequest    /* original C++ signature */
 class DockRequest:
     # ImGuiDockRequestType    Type;    /* original C++ signature */
     type: DockRequestType
@@ -8268,18 +8713,11 @@ class DockRequest:
     # ImGuiDockNode*          UndockTargetNode;    /* original C++ signature */
     undock_target_node: DockNode
 
-    # ImGuiDockRequest()    /* original C++ signature */
-    #     {
-    #         Type = ImGuiDockRequestType_None;
-    #         DockTargetWindow = DockPayload = UndockTargetWindow = NULL;
-    #         DockTargetNode = UndockTargetNode = NULL;
-    #         DockSplitDir = ImGuiDir_None;
-    #         DockSplitRatio = 0.5f;
-    #         DockSplitOuter = false;
-    #     }
+    # ImGuiDockRequest();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiDockPreviewData    /* original C++ signature */
 class DockPreviewData:
     # ImGuiDockNode   FutureNode;    /* original C++ signature */
     future_node: DockNode
@@ -8298,10 +8736,11 @@ class DockPreviewData:
     # float           SplitRatio;    /* original C++ signature */
     split_ratio: float
 
-    # ImGuiDockPreviewData() : FutureNode(0) { IsDropAllowed = IsCenterAvailable = IsSidesAvailable = IsSplitDirExplicit = false; SplitNode = NULL; SplitDir = ImGuiDir_None; SplitRatio = 0.f; for (int n = 0; n < IM_COUNTOF(DropRectsDraw); n++) DropRectsDraw[n] = ImRect(+FLT_MAX, +FLT_MAX, -FLT_MAX, -FLT_MAX); }    /* original C++ signature */
+    # ImGuiDockPreviewData() : FutureNode(0);    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
+# struct ImGuiDockNodeSettings    /* original C++ signature */
 class DockNodeSettings:
     """Persistent Settings data, stored contiguously in SettingsNodes (sizeof() ~32 bytes)"""
 
@@ -8325,7 +8764,7 @@ class DockNodeSettings:
     size: ImVec2ih
     # ImVec2ih            SizeRef;    /* original C++ signature */
     size_ref: ImVec2ih
-    # ImGuiDockNodeSettings() { memset((void*)this, 0, sizeof(*this)); SplitAxis = ImGuiAxis_None; }    /* original C++ signature */
+    # ImGuiDockNodeSettings();    /* original C++ signature */
     def __init__(self) -> None:
         pass
 
@@ -8338,17 +8777,64 @@ class im_stb:  # Proxy class that introduces typings for the *submodule* im_stb
     pass  # (This corresponds to a C++ namespace. All methods are static!)
 
 # </submodule im_stb>
+
+# <custom_bindings>
+def get_current_window() -> Window:
+    pass
+
+def table_angled_headers_row_ex(row_id: ID, angle: float, max_label_width: float, data: list[TableHeaderData]) -> None:
+    """Draws the angled headers row, one TableHeaderData per angled column (its index and colors)."""
+    pass
+
+# </custom_bindings>
 ####################    </generated_from:imgui_internal.h>    ####################
 
 ####################    <generated_from:imgui_internal_pywrappers.h>    ####################
-# Part of ImGui Bundle - MIT License - Copyright (c) 2022-2026 Pascal Thomet - https://github.com/pthom/imgui_bundle
-# Handwritten wrappers around parts of the imgui API, when needed for the python bindings
 
 # IMGUI_API std::tuple<ImGuiID, ImGuiID, ImGuiID>       DockBuilderSplitNode_Py(ImGuiID node_id, ImGuiDir split_dir, float size_ratio_for_node_at_dir);    /* original C++ signature */
-# }
 def dock_builder_split_node_py(node_id: ID, split_dir: Dir, size_ratio_for_node_at_dir: float) -> Tuple[ID, ID, ID]:
     """DockBuilderSplitNode_Py() create 2 child nodes within 1 node. The initial node becomes a parent node.
     This version is an adaptation for the python bindings (the C++ version uses two output parameters for the ID of the child nodes, this version returns a tuple)
+    """
+    pass
+
+# struct DockBuilderSplitNodeResult    /* original C++ signature */
+class DockBuilderSplitNodeResult:
+    """Result of DockBuilderSplitNode() (python version)"""
+
+    # ImGuiID id_at_dir;    /* original C++ signature */
+    id_at_dir: ID
+    # ImGuiID id_at_opposite_dir;    /* original C++ signature */
+    id_at_opposite_dir: ID
+    def __init__(self, id_at_dir: ID = ID(), id_at_opposite_dir: ID = ID()) -> None:
+        """Auto-generated default constructor with named params"""
+        pass
+
+# IMGUI_API DockBuilderSplitNodeResult DockBuilderSplitNode(ImGuiID node_id, ImGuiDir split_dir, float size_ratio_for_node_at_dir);    /* original C++ signature */
+def dock_builder_split_node(
+    node_id: ID, split_dir: Dir, size_ratio_for_node_at_dir: float
+) -> DockBuilderSplitNodeResult:
+    """DockBuilderSplitNode() creates 2 child nodes within 1 node. The initial node becomes a parent node.
+    (python version: the two output parameters of the C++ version are returned in a struct)
+    """
+    pass
+
+# Python versions of InputTextEx() and TempInputText(): the text buffer is a string (returned modified)
+# IMGUI_API bool          InputTextEx(const char* label, const char* hint, std::string* s, const ImVec2& size_arg, ImGuiInputTextFlags flags, ImGuiInputTextCallback callback = NULL);    /* original C++ signature */
+def input_text_ex(
+    label: str, hint: str, s: str, size_arg: ImVec2Like, flags: InputTextFlags, callback: InputTextCallback = None
+) -> Tuple[bool, str]:
+    pass
+
+# IMGUI_API bool          TempInputText(const ImRect& bb, ImGuiID id, const char* label, std::string* s, ImGuiInputTextFlags flags);    /* original C++ signature */
+def temp_input_text(bb: ImRect, id_: ID, label: str, s: str, flags: InputTextFlags) -> Tuple[bool, str]:
+    pass
+
+# IMGUI_API void          SeparatorTextEx(ImGuiID id, const char* label, float extra_width);    /* original C++ signature */
+# }
+def separator_text_ex(id_: ID, label: str, extra_width: float) -> None:
+    """Python version of SeparatorTextEx(): the label is shown up to its "##" (as in SeparatorText()).
+    extra_width reserves room after the label: same_line() then places an item there (e.g. an icon).
     """
     pass
 

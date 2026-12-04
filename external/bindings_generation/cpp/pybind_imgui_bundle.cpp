@@ -19,9 +19,11 @@ void py_init_module_implot3d_internal(nb::module_& m);
 void py_init_module_imgui_color_text_edit(nb::module_& m);
 void py_init_module_imgui_node_editor(nb::module_& m);
 void py_init_module_imgui_knobs(nb::module_& m);
+void py_init_module_imgui_kit(nb::module_& m);
+void py_init_module_imgui_touch(nb::module_& m);
 void py_init_module_im_file_dialog(nb::module_& m);
 void py_init_module_imspinner(nb::module_& m);
-void py_init_module_imgui_md(nb::module_& m);
+void py_init_module_rich_md(nb::module_& m);
 void py_init_module_immvision(nb::module_& m);
 void py_init_module_imgui_backends(nb::module_& m);
 void py_init_module_imguizmo(nb::module_& m);
@@ -34,6 +36,9 @@ void py_init_module_imcoolbar(nb::module_& m);
 void py_init_module_nanovg(nb::module_& m);
 void py_init_module_imanim(nb::module_& m);
 void py_init_module_imgui_explorer(nb::module_& m);
+void py_init_module_imgui_microtex(nb::module_& m);
+void py_init_module_webgl(nb::module_& m);
+void py_init_test_engine_pyodide_coroutine();
 void py_init_module_imgui_bundle(nb::module_& m);
 
 
@@ -88,6 +93,9 @@ void py_init_module_imgui_bundle(nb::module_& m)
     _register_submodule("imgui.test_engine");
     auto module_imgui_test_engine =  module_imgui.def_submodule("test_engine");
     py_init_module_imgui_test_engine(module_imgui_test_engine);
+    #ifdef IMGUI_BUNDLE_BUILD_PYODIDE
+    py_init_test_engine_pyodide_coroutine();
+    #endif
 #else
     _register_submodule("imgui.test_engine", false);
 #endif
@@ -142,6 +150,14 @@ void py_init_module_imgui_bundle(nb::module_& m)
     auto module_imgui_knobs =  m.def_submodule("imgui_knobs");
     py_init_module_imgui_knobs(module_imgui_knobs);
 
+    _register_submodule("imgui_kit");
+    auto module_imgui_kit =  m.def_submodule("imgui_kit");
+    py_init_module_imgui_kit(module_imgui_kit);
+
+    _register_submodule("imgui_touch");
+    auto module_imgui_touch =  m.def_submodule("imgui_touch");
+    py_init_module_imgui_touch(module_imgui_touch);
+
 #ifdef IMGUI_BUNDLE_WITH_IMFILEDIALOG
     _register_submodule("im_file_dialog");
 	auto module_im_file_dialog =  m.def_submodule("im_file_dialog");
@@ -154,12 +170,12 @@ void py_init_module_imgui_bundle(nb::module_& m)
     auto module_imspinner =  m.def_submodule("imspinner");
     py_init_module_imspinner(module_imspinner);
 
-#ifdef IMGUI_BUNDLE_WITH_IMGUI_MD
-    _register_submodule("imgui_md");
-    auto module_imgui_md =  m.def_submodule("imgui_md");
-    py_init_module_imgui_md(module_imgui_md);
+#ifdef IMGUI_BUNDLE_WITH_IMGUI_RICH_MD
+    _register_submodule("rich_md");
+    auto module_rich_md =  m.def_submodule("rich_md");
+    py_init_module_rich_md(module_rich_md);
 #else
-    _register_submodule("imgui_md", false);
+    _register_submodule("rich_md", false);
 #endif
 
 #ifdef IMGUI_BUNDLE_WITH_IMMVISION
@@ -232,6 +248,22 @@ void py_init_module_imgui_bundle(nb::module_& m)
     py_init_module_imgui_explorer(module_imgui_explorer);
 #else
     _register_submodule("imgui_explorer", false);
+#endif
+
+#ifdef IMGUI_BUNDLE_WITH_MICROTEX
+    _register_submodule("imgui_microtex");
+    auto module_imgui_microtex = m.def_submodule("imgui_microtex");
+    py_init_module_imgui_microtex(module_imgui_microtex);
+#else
+    _register_submodule("imgui_microtex", false);
+#endif
+
+#ifdef IMGUI_BUNDLE_BUILD_PYODIDE
+    _register_submodule("webgl");
+    auto module_webgl = m.def_submodule("webgl");
+    py_init_module_webgl(module_webgl);
+#else
+    _register_submodule("webgl", false);
 #endif
 
 #if defined(HELLOIMGUI_USE_GLFW3) && !defined(IMGUI_BUNDLE_DISABLE_HELLO_IMGUI)

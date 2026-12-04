@@ -5,7 +5,6 @@
 [submodule "external/glfw/glfw"]
 	path = external/glfw/glfw
 	url = https://github.com/glfw/glfw.git
-	branch = 3.3-stable
 [submodule "external/hello_imgui/hello_imgui"]
 	path = external/hello_imgui/hello_imgui
 	url = https://github.com/pthom/hello_imgui.git
@@ -22,10 +21,6 @@
 	path = external/imgui-node-editor/imgui-node-editor
 	url = https://github.com/pthom/imgui-node-editor.git
 	branch = imgui_bundle
-[submodule "external/imgui_md/imgui_md"]
-	path = external/imgui_md/imgui_md
-	url = https://github.com/pthom/imgui_md.git
-	branch = imgui_bundle
 [submodule "external/imgui_tex_inspect/imgui_tex_inspect"]
 	path = external/imgui_tex_inspect/imgui_tex_inspect
 	url = https://github.com/pthom/imgui_tex_inspect.git
@@ -34,10 +29,6 @@
 	path = external/imgui_toggle/imgui_toggle
 	url = https://github.com/pthom/imgui_toggle.git
 	branch = imgui_bundle
-[submodule "external/imgui_md/md4c"]
-	path = external/imgui_md/md4c
-	url = https://github.com/mity/md4c
-	branch = master
 [submodule "external/ImGuiColorTextEdit/ImGuiColorTextEdit"]
 	path = external/ImGuiColorTextEdit/ImGuiColorTextEdit
 	url = https://github.com/pthom/ImGuiColorTextEdit.git
@@ -79,3 +70,20 @@
 [submodule "external/ImAnim/ImAnim"]
 	path = external/ImAnim/ImAnim
 	url = https://github.com/pthom/ImAnim.git
+[submodule "external/imgui_microtex/MicroTeX"]
+	path = external/imgui_microtex/MicroTeX
+	url = https://github.com/pthom/MicroTeX.git
+	branch = imgui_bundle
+[submodule "external/imspinner/imspinner"]
+	path = external/imspinner/imspinner
+	url = https://github.com/pthom/imspinner.git
+[submodule "external/imgui_rich_md/imgui_rich_md"]
+	path = external/imgui_rich_md/imgui_rich_md
+	url = https://github.com/pthom/imgui_rich_md.git
+	branch = main
+[submodule "external/imgui_kit/imgui_kit"]
+	path = external/imgui_kit/imgui_kit
+	url = https://github.com/pthom/imgui_kit.git
+[submodule "external/imgui_touch/imgui_touch"]
+	path = external/imgui_touch/imgui_touch
+	url = https://github.com/pthom/imgui_touch.git

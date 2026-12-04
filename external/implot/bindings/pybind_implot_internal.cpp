@@ -70,6 +70,11 @@ void py_init_module_implot_internal(nb::module_& m)
         nb::arg("l"), nb::arg("r"),
         " Returns always positive modulo (assumes r != 0)\n(private API)");
 
+    m.def("im_double_bits",
+        ImDoubleBits,
+        nb::arg("val"),
+        " Returns the IEEE-754 bit pattern of val. NaN and infinity are tested on these bits rather than with isnan() or\n comparisons, so the tests need no <cmath>, don't depend on whether isnan is a macro or a function, and keep\n working when -ffast-math (-ffinite-math-only) or /fp:fast lets the compiler assume floats are never NaN or infinite.\n(private API)");
+
     m.def("im_nan",
         ImNan,
         nb::arg("val"),
@@ -109,11 +114,6 @@ void py_init_module_implot_internal(nb::module_& m)
         ImMixU32,
         nb::arg("a"), nb::arg("b"), nb::arg("s"),
         " Mix color a and b by factor s in [0 256]\n(private API)");
-
-    m.def("im_lerp_u32",
-        ImLerpU32,
-        nb::arg("colors"), nb::arg("size"), nb::arg("t"),
-        " Lerp across an array of 32-bit colors given t in [0.0 1.0]\n(private API)");
 
     m.def("im_alpha_u32",
         ImAlphaU32,
@@ -558,6 +558,8 @@ void py_init_module_implot_internal(nb::module_& m)
             &ImPlotAxis::HasGridLines, "(private API)")
         .def("has_tick_labels",
             &ImPlotAxis::HasTickLabels, "(private API)")
+        .def("has_tick_labels_inside",
+            &ImPlotAxis::HasTickLabelsInside, "(private API)")
         .def("has_tick_marks",
             &ImPlotAxis::HasTickMarks, "(private API)")
         .def("will_render",
@@ -862,7 +864,7 @@ void py_init_module_implot_internal(nb::module_& m)
     auto pyClassImPlotContext =
         nb::class_<ImPlotContext>
             (m, "Context", "Holds state information that must persist between calls to BeginPlot()/EndPlot()")
-        .def("__init__", [](ImPlotContext * self, const std::optional<const ImPlotTicker> & CTicker = std::nullopt, const std::optional<const ImPlotAnnotationCollection> & Annotations = std::nullopt, const std::optional<const ImPlotTagCollection> & Tags = std::nullopt, const std::optional<const ImPlotStyle> & Style = std::nullopt, const std::optional<const ImVector<ImGuiColorMod>> & ColorModifiers = std::nullopt, const std::optional<const ImVector<ImGuiStyleMod>> & StyleModifiers = std::nullopt, const std::optional<const ImPlotColormapData> & ColormapData = std::nullopt, const std::optional<const ImVector<int>> & TempInt1 = std::nullopt, int DigitalPlotItemCnt = int(), int DigitalPlotOffset = int(), const std::optional<const ImPlotNextPlotData> & NextPlotData = std::nullopt, const std::optional<const ImPlotNextItemData> & NextItemData = std::nullopt, const std::optional<const ImPlotInputMap> & InputMap = std::nullopt, bool OpenContextThisFrame = bool(), const std::optional<const ImGuiTextBuffer> & MousePosStringBuilder = std::nullopt, bool CanDragPlotInNodeEditor = false)
+        .def("__init__", [](ImPlotContext * self, const std::optional<const ImPlotTicker> & CTicker = std::nullopt, const std::optional<const ImPlotAnnotationCollection> & Annotations = std::nullopt, const std::optional<const ImPlotTagCollection> & Tags = std::nullopt, const std::optional<const ImPlotStyle> & Style = std::nullopt, const std::optional<const ImVector<ImGuiColorMod>> & ColorModifiers = std::nullopt, const std::optional<const ImVector<ImGuiStyleMod>> & StyleModifiers = std::nullopt, const std::optional<const ImPlotColormapData> & ColormapData = std::nullopt, const std::optional<const ImVector<int>> & TempInt1 = std::nullopt, const std::optional<const ImVector<ImRect>> & TempRect1 = std::nullopt, int DigitalPlotItemCnt = int(), int DigitalPlotOffset = int(), const std::optional<const ImPlotNextPlotData> & NextPlotData = std::nullopt, const std::optional<const ImPlotNextItemData> & NextItemData = std::nullopt, const std::optional<const ImPlotInputMap> & InputMap = std::nullopt, bool OpenContextThisFrame = bool(), const std::optional<const ImGuiTextBuffer> & MousePosStringBuilder = std::nullopt, bool CanDragPlotInNodeEditor = false)
         {
             new (self) ImPlotContext();  // placement new
             auto r_ctor_ = self;
@@ -898,6 +900,10 @@ void py_init_module_implot_internal(nb::module_& m)
                 r_ctor_->TempInt1 = TempInt1.value();
             else
                 r_ctor_->TempInt1 = ImVector<int>();
+            if (TempRect1.has_value())
+                r_ctor_->TempRect1 = TempRect1.value();
+            else
+                r_ctor_->TempRect1 = ImVector<ImRect>();
             r_ctor_->DigitalPlotItemCnt = DigitalPlotItemCnt;
             r_ctor_->DigitalPlotOffset = DigitalPlotOffset;
             if (NextPlotData.has_value())
@@ -919,7 +925,7 @@ void py_init_module_implot_internal(nb::module_& m)
                 r_ctor_->MousePosStringBuilder = ImGuiTextBuffer();
             r_ctor_->CanDragPlotInNodeEditor = CanDragPlotInNodeEditor;
         },
-        nb::arg("c_ticker").none() = nb::none(), nb::arg("annotations").none() = nb::none(), nb::arg("tags").none() = nb::none(), nb::arg("style").none() = nb::none(), nb::arg("color_modifiers").none() = nb::none(), nb::arg("style_modifiers").none() = nb::none(), nb::arg("colormap_data").none() = nb::none(), nb::arg("temp_int1").none() = nb::none(), nb::arg("digital_plot_item_cnt") = int(), nb::arg("digital_plot_offset") = int(), nb::arg("next_plot_data").none() = nb::none(), nb::arg("next_item_data").none() = nb::none(), nb::arg("input_map").none() = nb::none(), nb::arg("open_context_this_frame") = bool(), nb::arg("mouse_pos_string_builder").none() = nb::none(), nb::arg("can_drag_plot_in_node_editor") = false
+        nb::arg("c_ticker").none() = nb::none(), nb::arg("annotations").none() = nb::none(), nb::arg("tags").none() = nb::none(), nb::arg("style").none() = nb::none(), nb::arg("color_modifiers").none() = nb::none(), nb::arg("style_modifiers").none() = nb::none(), nb::arg("colormap_data").none() = nb::none(), nb::arg("temp_int1").none() = nb::none(), nb::arg("temp_rect1").none() = nb::none(), nb::arg("digital_plot_item_cnt") = int(), nb::arg("digital_plot_offset") = int(), nb::arg("next_plot_data").none() = nb::none(), nb::arg("next_item_data").none() = nb::none(), nb::arg("input_map").none() = nb::none(), nb::arg("open_context_this_frame") = bool(), nb::arg("mouse_pos_string_builder").none() = nb::none(), nb::arg("can_drag_plot_in_node_editor") = false
         )
         .def_rw("current_plot", &ImPlotContext::CurrentPlot, "")
         .def_rw("current_subplot", &ImPlotContext::CurrentSubplot, "")
@@ -934,6 +940,7 @@ void py_init_module_implot_internal(nb::module_& m)
         .def_rw("style_modifiers", &ImPlotContext::StyleModifiers, "")
         .def_rw("colormap_data", &ImPlotContext::ColormapData, "")
         .def_rw("temp_int1", &ImPlotContext::TempInt1, "")
+        .def_rw("temp_rect1", &ImPlotContext::TempRect1, "")
         .def_rw("digital_plot_item_cnt", &ImPlotContext::DigitalPlotItemCnt, "")
         .def_rw("digital_plot_offset", &ImPlotContext::DigitalPlotOffset, "")
         .def_rw("next_plot_data", &ImPlotContext::NextPlotData, "")
@@ -1032,7 +1039,7 @@ void py_init_module_implot_internal(nb::module_& m)
             return BeginItem_adapt_mutable_param_with_default_value(label_id, spec, item_col, item_mkr);
         },
         nb::arg("label_id"), nb::arg("spec").none() = nb::none(), nb::arg("item_col").none() = nb::none(), nb::arg("item_mkr").none() = nb::none(),
-        " Begins a new item. Returns False if the item should not be plotted. Pushes PlotClipRect.\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * spec: Spec()\n        * item_col: IMPLOT_AUTO_COL\n        * item_mkr: Marker_Invalid");
+        " Begins a new item. Returns False if the item should not be plotted. Pushes PlotClipRect.\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * spec: Spec()\n        * item_col: IMPLOT_AUTO_COL\n        * item_mkr: Marker_Invalid");
 
     m.def("end_item",
         ImPlot::EndItem, "Ends an item (call only if BeginItem returns True). Pops PlotClipRect.");
@@ -1138,7 +1145,7 @@ void py_init_module_implot_internal(nb::module_& m)
             return GetLocationPos_adapt_mutable_param_with_default_value(outer_rect, inner_size, location, pad);
         },
         nb::arg("outer_rect"), nb::arg("inner_size"), nb::arg("location"), nb::arg("pad").none() = nb::none(),
-        " Gets the position of an inner rect that is located inside of an outer rect according to an ImPlotLocation and padding amount.\n\n\nPython bindings defaults:\n    If pad is None, then its default value will be: ImVec2(0,0)");
+        " Gets the position of an inner rect that is located inside of an outer rect according to an ImPlotLocation and padding amount.\n\nPython bindings defaults:\n    If pad is None, then its default value will be: ImVec2(0,0)");
 
     m.def("calc_legend_size",
         ImPlot::CalcLegendSize,
@@ -1174,7 +1181,7 @@ void py_init_module_implot_internal(nb::module_& m)
             ShowAltLegend_adapt_mutable_param_with_default_value(title_id, vertical, size, interactable);
         },
         nb::arg("title_id"), nb::arg("vertical") = true, nb::arg("size").none() = nb::none(), nb::arg("interactable") = true,
-        " Shows an alternate legend for the plot identified by #title_id, outside of the plot frame (can be called before or after of Begin/EndPlot but must occur in the same ImGui window! This is not thoroughly tested nor scrollable!).\n\n\nPython bindings defaults:\n    If size is None, then its default value will be: ImVec2(0,0)");
+        " Shows an alternate legend for the plot identified by #title_id, outside of the plot frame (can be called before or after of Begin/EndPlot but must occur in the same ImGui window! This is not thoroughly tested nor scrollable!).\n\nPython bindings defaults:\n    If size is None, then its default value will be: ImVec2(0,0)");
 
     m.def("show_legend_context_menu",
         ImPlot::ShowLegendContextMenu,
@@ -1212,37 +1219,29 @@ void py_init_module_implot_internal(nb::module_& m)
         "(private API)");
 
     m.def("add_text_vertical",
-        [](ImDrawList * DrawList, ImVec2 pos, ImU32 col, const char * text_begin, std::optional<std::string> text_end = std::nullopt)
+        [](ImDrawList * DrawList, ImVec2 pos, ImU32 col, const char * text_begin)
         {
-            auto AddTextVertical_adapt_const_char_pointer_with_default_null = [](ImDrawList * DrawList, ImVec2 pos, ImU32 col, const char * text_begin, std::optional<std::string> text_end = std::nullopt)
+            auto AddTextVertical_adapt_text_end_params = [](ImDrawList * DrawList, ImVec2 pos, ImU32 col, const char * text_begin)
             {
-                const char * text_end_adapt_default_null = nullptr;
-                if (text_end.has_value())
-                    text_end_adapt_default_null = text_end.value().c_str();
-
-                ImPlot::AddTextVertical(DrawList, pos, col, text_begin, text_end_adapt_default_null);
+                ImPlot::AddTextVertical(DrawList, pos, col, text_begin, nullptr);
             };
 
-            AddTextVertical_adapt_const_char_pointer_with_default_null(DrawList, pos, col, text_begin, text_end);
+            AddTextVertical_adapt_text_end_params(DrawList, pos, col, text_begin);
         },
-        nb::arg("draw_list"), nb::arg("pos"), nb::arg("col"), nb::arg("text_begin"), nb::arg("text_end").none() = nb::none(),
+        nb::arg("draw_list"), nb::arg("pos"), nb::arg("col"), nb::arg("text_begin"),
         "Draws vertical text. The position is the bottom left of the text rect.");
 
     m.def("add_text_centered",
-        [](ImDrawList * DrawList, ImVec2 top_center, ImU32 col, const char * text_begin, std::optional<std::string> text_end = std::nullopt)
+        [](ImDrawList * DrawList, ImVec2 top_center, ImU32 col, const char * text_begin)
         {
-            auto AddTextCentered_adapt_const_char_pointer_with_default_null = [](ImDrawList * DrawList, ImVec2 top_center, ImU32 col, const char * text_begin, std::optional<std::string> text_end = std::nullopt)
+            auto AddTextCentered_adapt_text_end_params = [](ImDrawList * DrawList, ImVec2 top_center, ImU32 col, const char * text_begin)
             {
-                const char * text_end_adapt_default_null = nullptr;
-                if (text_end.has_value())
-                    text_end_adapt_default_null = text_end.value().c_str();
-
-                ImPlot::AddTextCentered(DrawList, top_center, col, text_begin, text_end_adapt_default_null);
+                ImPlot::AddTextCentered(DrawList, top_center, col, text_begin, nullptr);
             };
 
-            AddTextCentered_adapt_const_char_pointer_with_default_null(DrawList, top_center, col, text_begin, text_end);
+            AddTextCentered_adapt_text_end_params(DrawList, top_center, col, text_begin);
         },
-        nb::arg("draw_list"), nb::arg("top_center"), nb::arg("col"), nb::arg("text_begin"), nb::arg("text_end").none() = nb::none(),
+        nb::arg("draw_list"), nb::arg("top_center"), nb::arg("col"), nb::arg("text_begin"),
         "Draws multiline horizontal text centered.");
 
     m.def("calc_text_size_vertical",
@@ -1282,11 +1281,6 @@ void py_init_module_implot_internal(nb::module_& m)
         ImPlot::SampleColormapU32,
         nb::arg("t"), nb::arg("cmap"),
         "Linearly interpolates a color from the current colormap given t between 0 and 1.");
-
-    m.def("render_color_bar",
-        ImPlot::RenderColorBar,
-        nb::arg("colors"), nb::arg("size"), nb::arg("draw_list"), nb::arg("bounds"), nb::arg("vert"), nb::arg("reversed"), nb::arg("continuous"),
-        "Render a colormap bar");
 
     m.def("nice_num",
         ImPlot::NiceNum,

@@ -4,58 +4,107 @@ Dear ImGui Bundle applications can be effortlessly deployed to the web using Pyo
 
 > **Note:** Pyodide cannot use large native packages (like TensorFlow or PyTorch), and initial loading can be slow.
 
-## Pyodide Minimal Example
+## Pyodide Minimal Template
 
 With Pyodide, web deployment is as easy as copying the HTML template below. The Python code is unchanged from what you'd use for desktop.
 
-* [HTML template source](https://traineq.org/imgui_bundle_online/projects/min_bundle_pyodide_app/source.txt)
-* [HTML template (run it)](https://traineq.org/imgui_bundle_online/projects/min_bundle_pyodide_app/demo_heart.html)
+* [HTML template source](https://imgui-bundle.pages.dev/min_pyodide_app/demo_heart.source.txt)
+* [HTML template (run it)](https://imgui-bundle.pages.dev/min_pyodide_app/demo_heart)
 
-**How it works:**
+```{figure} ../images/heart.png
+:alt: Animated heart app running in a web browser using Pyodide
+:width: 300px
+:align: left
+```
 
-1. In HTML, load Pyodide via CDN:
+```{important}
+The HTML file must be served through a local web server (e.g. `python -m http.server`).
+Opening it directly via `file://` prevents package loading.
+```
+
+### How it works
+
+The [template](https://imgui-bundle.pages.dev/min_pyodide_app/demo_heart.source.txt) is organised into four clearly marked parts.
+
+**Part 1 — Load Pyodide from a CDN**
+
+Pyodide is a Python interpreter compiled to WebAssembly; it runs directly in the browser.
 
 ```html
-<script src="https://cdn.jsdelivr.net/pyodide/v0.29.3/full/pyodide.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v314.0.0/full/pyodide.js"></script>
 ```
-(Check [pyodide latest releases](https://github.com/pyodide/pyodide/releases) to see the latest version, and update the URL accordingly)
 
-2. In javaScript, load Pyodide, setup SDL, and load imgui_bundle via micropip:
+Check [pyodide latest releases](https://github.com/pyodide/pyodide/releases) and update the URL accordingly.
+
+**Part 2 — Python application code**
+
+The Python code is embedded in a `<script type="text/python">` block: browsers ignore the unknown type but keep the content as `.textContent` (read from Part 4). No backtick escaping, and IDEs can still syntax-highlight the code.
+
+```html
+<script type="text/python" id="pythonCode">
+from imgui_bundle import imgui, immapp
+
+def gui():
+    imgui.text("Hello from Pyodide!")
+
+if __name__ == "__main__":
+    immapp.run(gui, window_title="Hello!")
+</script>
+```
+
+Alternative: keep the Python in a separate file (e.g. `app.py`) and fetch it at runtime — see Part 4 below.
+
+**Part 3 — Page DOM + styles**
+
+A `<canvas>` (where the ImGui app draws) and a full-screen loader overlay with a pure-CSS spinner (shown while Pyodide and the wheel download).
+
+**Part 4 — JavaScript driver**
+
+Loads Pyodide, wires SDL to the canvas, installs `imgui_bundle` via micropip, then runs the Python code:
 
 ```javascript
-async function main(){
-    // This enables to use right click in the canvas
-    document.addEventListener('contextmenu', event => event.preventDefault());
+async function main() {
+    const sdl2Canvas = document.getElementById("canvas");
+    sdl2Canvas.addEventListener('contextmenu', e => e.preventDefault());
 
     // Load Pyodide
     let pyodide = await loadPyodide();
 
     // Setup SDL, cf https://pyodide.org/en/stable/usage/sdl.html
-    // 1. Set the canvas for SDL2
-    let sdl2Canvas = document.getElementById("canvas");
     pyodide.canvas.setCanvas2D(sdl2Canvas);
-    // 2. SDL requires to enable an opt-in flag :
     pyodide._api._skip_unwind_fatal_error = true;
 
-    // 3. Load imgui_bundle via micropip
+    // Prepare micropip
     await pyodide.loadPackage("micropip");
     const micropip = pyodide.pyimport("micropip");
-    // load a newer wheel from a local url
-    // await micropip.install('imgui_bundle');  // to use the default wheel included with the pyodide CDN
-    await micropip.install('local_wheels/imgui_bundle-1.92.602-cp313-cp313-pyodide_2025_0_wasm32.whl');
+
+    // Install imgui_bundle (two options)
+    // ----------------------------------
+    //
+    //   Option a (default): install from PyPI
+    //      (imgui_bundle publishes browser-compatible wheels on PyPI, cf PEP 783)
+    await micropip.install('imgui-bundle');
+    //
+    //   Option b: use a wheel that is stored on your server, e.g. to pin a
+    //      version or work without PyPI access
+    //      (download a pyemscripten wheel from https://pypi.org/project/imgui-bundle/#files )
+    // await micropip.install('local_wheels/imgui_bundle-1.93.101-cp314-cp314-pyemscripten_2026_0_wasm32.whl');
+
+    // Load additional required packages
+    await micropip.install('numpy');
 
     // Run the Python code
-    pyodide.runPython(yourCodeHere);
+    //   Option a (default): embedded in Part 2
+    pyodide.runPython(document.getElementById("pythonCode").textContent);
+    //   Option b: load from an external file
+    // pyodide.runPython(await (await fetch('app.py')).text());
 }
 main();
 ```
-You may find recent pyodide wheels for imgui_bundle in two places:
-* [Wheel](https://traineq.org/imgui_bundle_online/projects/min_bundle_pyodide_app/local_wheels/) used in the official demo
-* [Nightly builds](https://github.com/pthom/imgui_bundle/actions/workflows/pyodide.yml): download a wheel directly from GitHub Actions
-   
 
+For this, you will need to download the latest imgui-bundle pyodide wheel. Place it beside your html file (or in a `local_wheels/` subfolder, such as in the example).
 
-
+Download the wheel from [https://imgui-bundle.pages.dev/local_wheels/](https://imgui-bundle.pages.dev/local_wheels/)
 
 ## Pyodide API
 
@@ -86,8 +135,12 @@ immapp.run(gui, window_title="My App")
 
 *Note: In Pyodide, `run()` returns immediately. Use `run_async()` if you need to wait for the GUI to exit.*
 
+The frames are rendered by an asyncio task, which waits for each animation frame. An asyncio loop of your own that never waits (`await asyncio.sleep(0)` in a tight loop) competes with the frames and halves the frame rate: wait on a timer or on I/O instead.
 
-### Pattern 2: Async Control with run_async()  
+The [test engine](../core_libs/test_engine.md) runs in the browser too (it needs JSPI: Chrome 137, Firefox 153, Safari 27).
+
+
+### Pattern 2: Async Control with run_async()
 
 _(since v1.92.6)_
 
@@ -113,21 +166,9 @@ asyncio.create_task(main())
 - You're integrating with other async code
 - You want to run sequential GUI sessions
 
-## A more advanced example
-
-* [animated heart](https://traineq.org/imgui_bundle_online/projects/min_bundle_pyodide_app/demo_heart.html),
-* [source code](https://traineq.org/imgui_bundle_online/projects/min_bundle_pyodide_app/demo_heart.source.txt)
-
-```{figure} ../images/heart.png
-:alt: Animated heart app running in a web browser using Pyodide
-:width: 300px
-:align: left
-```
-
-
 ## Online Python playground
 
-With [this online playground](https://traineq.org/imgui_bundle_online/projects/imgui_bundle_playground/), you can edit and run imgui apps in the browser, without installing anything.
+With [this online playground](https://imgui-bundle.pages.dev/playground/), you can edit and run imgui apps in the browser, without installing anything.
 
 ```{figure} ../images/pyodide_playground.jpg
 :alt: A browser window showing the playground: to the right an interactive demo of the butterfly

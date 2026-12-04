@@ -89,7 +89,7 @@ external/ImCoolBar/
 
 ### Step 1-b:  Update python generator manager
 
-**Update external/bindings_generation/all_external_libraries.py**
+**Update external/bindings_generation/bundle_libs_tooling/all_external_libraries.py**
 
 Add a function that returns info about this new library:
 
@@ -231,6 +231,10 @@ It should demo the library, and act as a tutorial, in python and C++.
 
 Some libraries require modifications to work properly with Python bindings. In such cases, you need to fork the library and make adaptations. This section describes common patterns for adapting C++ APIs for Python compatibility.
 
+:::{tip}
+A fork is the last resort. Many adaptations can be done without touching the library: with a litgen option, a wrapper header, or a custom binding. See [Adapting an API for Python: where does the change go?](bindings_forks.md) before forking.
+:::
+
 :::{note}
 When making bundle-specific changes in forked code, bracket them with `// [ADAPT_IMGUI_BUNDLE]` / `// [/ADAPT_IMGUI_BUNDLE]` comment markers, and use a `[Bundle]` prefix in commit messages. This makes it easy to distinguish bundle patches from upstream code. See [Managing external libraries and forks](bindings_forks.md) for full conventions.
 :::
@@ -249,14 +253,22 @@ Some C++ APIs use pointer + count patterns that don't translate well to Python:
 
 ```cpp
 #ifdef IMGUI_BUNDLE_PYTHON_UNSUPPORTED_API
-    // This API is not usable in Python (the combination ImVec2* + int is not easily wrapped)
-    IMGUI_API void  AddPolyline(const ImVec2* points, int num_points, ImU32 col, ImDrawFlags flags, float thickness);
+    // This API is not usable in Python (the combination NodeId* + int is not easily wrapped)
+    IMGUI_NODE_EDITOR_API int GetSelectedNodes(NodeId* nodes, int size);
 #endif
 #ifdef IMGUI_BUNDLE_PYTHON_API
     // So, we replace it with a more Python-friendly version using std::vector
-    IMGUI_API void  AddPolyline(const std::vector<ImVec2>& points, ImU32 col, ImDrawFlags flags, float thickness);
+    IMGUI_NODE_EDITOR_API std::vector<NodeId> GetSelectedNodes();
 #endif
 ```
+
+:::{note}
+This requires a patch inside the library. When the Python version can be written with the public API of the library, prefer a
+**wrapper header** that lives in the bundle: this is what is done for imgui-node-editor, whose fork has no such `#ifdef`
+(the litgen option `fn_exclude_by_name_and_signature` hides the `NodeId* + int` version, and
+`external/imgui-node-editor/imgui_node_editor_pywrappers/` provides the one that returns a `std::vector`).
+See [Adapting an API for Python: where does the change go?](bindings_forks.md).
+:::
 
 ### Step 3-b: Handling function pointer callbacks
 
@@ -326,6 +338,7 @@ marker_callback = Callable[[int, int, float], None]  # inst_id, marker_id, time
 
 ### Summary of library adaptation patterns
 
+0. **First**: check whether a litgen option, a wrapper header or a custom binding is enough (no fork needed)
 1. **Unsupported APIs**: Hide with `#ifdef IMGUI_BUNDLE_PYTHON_UNSUPPORTED_API`
 2. **Python-friendly alternatives**: Provide with `#ifdef IMGUI_BUNDLE_PYTHON_API`
 3. **Function pointers**: Replace with `std::function` under `IMGUI_BUNDLE_PYTHON_API`

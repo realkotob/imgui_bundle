@@ -85,8 +85,8 @@ int main() {
 ## Full demo
 
 For more complete examples, see the test engine demo from the interactive explorer:
-* [Try online](https://traineq.org/ImGuiBundle/emscripten/bin/demo_testengine.html) 
-* [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_immapp/demo_testengine.py) 
+* [Try online](https://imgui-bundle.pages.dev/explorer/demo_testengine.html)
+* [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_immapp/demo_testengine.py)
 * [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_immapp/demo_testengine.cpp)
 
 
@@ -164,6 +164,49 @@ def test_gui_func(ctx: imgui.test_engine.TestContext):
 my_test.gui_func = test_gui_func
 ```
 
+## Driving a GUI and capturing screenshots — `immapp.testing`
+
+ImGui Bundle ships a small testing module that combines the test engine
+with screenshot capture. Use it when you want to script an interaction
+(click, type, expand a header) and grab a PNG at chosen moments: automated tests,
+documentation pictures. It is also how an AI agent sees and drives the app it writes, with
+nobody at the mouse: the bundle's screenshot skills (`.claude/skills/`) are built on it.
+
+- `immapp.testing.run(gui, test_fn, ...)` — Python: runs the GUI and drives
+  it with `test_fn(ctx)`; exits once the test finishes (override with
+  `exit_after_test=False`). An app with its own params:
+  `run(test_function=test_fn, runner_params=params, add_ons_params=add_ons)`.
+- `immapp.testing.capture(ctx, path, window=None, flags=0)` — Python: write
+  a PNG from inside a test. Captures the full framebuffer, or a single
+  window if `window="My Window"`.
+- `immapp.testing.capture_final_frame(gui, path, ...)` — Python one-shot:
+  run the GUI for a few frames, save the final frame. No test engine.
+- `ImmApp::Testing::Capture(ctx, path, {window, flags})` — C++ equivalent
+  of `capture`, from `immapp/testing.h`.
+- `ImmApp::Testing::CaptureFinalFrame(guiFn, path, opts)` — C++ one-shot.
+
+Example:
+
+```python
+from imgui_bundle import imgui
+from imgui_bundle.immapp import testing
+
+def gui():
+    imgui.button("Click me")
+
+def my_test(ctx: imgui.test_engine.TestContext):
+    testing.capture(ctx, "/tmp/00_initial.png")
+    ctx.item_click("//**/Click me")
+    testing.capture(ctx, "/tmp/01_after_click.png")
+
+testing.run(gui, my_test, window_size=(600, 400))
+```
+
+See the full demo in
+[`demo_immapp_testing.py`](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_immapp/demo_immapp_testing.py)
+and
+[`demo_immapp_testing.cpp`](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_immapp/demo_immapp_testing.cpp).
+
 ## Running Tests
 
 When test engine is enabled:
@@ -171,6 +214,14 @@ When test engine is enabled:
 2. Click tests to run them
 3. Watch as actions are automated
 4. Check results (green = pass, red = fail)
+
+## In the browser (Pyodide)
+
+The test engine works in the browser since v1.93, with the same API. Its coroutine, a thread on the desktop, is a WebAssembly stack switch there (JSPI), which needs Chrome 137, Firefox 153 or Safari 27. In an older browser, the app runs without the engine: `use_imgui_test_engine` is turned off, `get_imgui_test_engine()` returns `None`, and a message says so on stderr.
+
+`immapp.testing.run()` cannot block in the browser: it returns at once, the test runs in the frames that follow, the app stays open after it, and the result is printed when the test ends (stderr on failure). The screenshots go to Pyodide's virtual file system, and a "Captures" window shows them when the test ends: click one to enlarge it, or download it.
+
+While the engine runs, Python's automatic garbage collection is replaced by explicit collections at each frame (a workaround for a Pyodide bug with suspended stacks, pyodide#6464): a test that calls `gc.enable()` reopens it.
 
 ## Documentation & Resources
 

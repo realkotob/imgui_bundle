@@ -27,7 +27,7 @@ All 23+ C++ libraries compile into a single `_imgui_bundle` native extension, wi
 
 ## Key Concepts
 
-- **Add-On System**: ImmApp manages automatic context creation for optional libraries via `AddOnsParams` flags (`with_implot`, `with_markdown`, etc.)
+- **Add-On System**: ImmApp manages automatic context creation for optional libraries via `AddOnsParams` flags (`with_implot`, `with_markdown`, `with_latex`, `with_node_editor`, etc.)
 - **Cross-Platform**: Same codebase deploys to desktop (Windows/macOS/Linux), mobile (iOS/Android), and web (Emscripten/Pyodide)
 - **DPI-Aware Sizing**: Helper functions like `EmToVec2()` enable responsive layouts across high-DPI displays
 
@@ -45,7 +45,7 @@ Terms used throughout the developer docs:
 | **srcML**           | XML representation of C++ source code; used internally by litgen to parse headers                                                                                            |
 | **`.pyi` stubs**    | Python type stub files providing IDE autocompletion and type checking for the native extension                                                                               |
 | **pybind**          | Legacy naming seen in generated filenames (`pybind_*.cpp`). These files actually use nanobind, not pybind11 — the name is historical                                         |
-| **ibex**            | Abbreviation fo [Dear ImGui Bundle Explorer](https://traineq.org/imgui_bundle_explorer) — the full demo app showcasing all libraries, used in just recipes (`just ibex_...`) |
+| **ibex**            | Abbreviation fo [Dear ImGui Bundle Explorer](https://imgui-bundle.pages.dev/explorer/) — the full demo app showcasing all libraries, used in just recipes (`just ibex_...`) |
 | **imex**            | Abbreviation for [Dear ImGui Explorer](https://pthom.github.io/imgui_explorer/) - source code in external/imgui_explorer. Used just recipes `just imex_...`                  |
 | **`_imgui_bundle`** | The single compiled native extension (`.so`/`.pyd`) containing all 23+ C++ libraries                                                                                         |
 | **justfile**        | Task runner config at repo root; provides shortcuts like `just libs_bindings`, `just test_pytest`, etc.                                                                      |
@@ -66,5 +66,7 @@ Terms used throughout the developer docs:
 - [Add New Library](bindings_newlib.md) – adding a new library to the bundle
 - [Debug Native C++](bindings_debug.md) – debugging C++ code from Python
 - [PyPI Deployment](pypi_deploy.md) – releasing to PyPI
+- [Release Validation](release_validation.md) – what to check before and after a release
 - [Pyodide Build Guide](Readme_pyodide_bundle.md) – building for Python-in-the-browser
+- [Cloudflare Pages Deploy](cloudflare_deploy.md) – publishing the playground + explorer to imgui-bundle.pages.dev
 - [OpenCV Build Guide](build_opencv_immvision.md) – building with OpenCV / ImmVision

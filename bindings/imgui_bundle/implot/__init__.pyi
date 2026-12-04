@@ -7,7 +7,25 @@
 # It is automatically generated (using https://pthom.github.io/litgen/),
 # and is generally very close to the C++ version. Comments, docs are identical.
 ###############################################################################
+#
+# Note on plotting numpy arrays:
+#   ImPlot's plot functions are templated on a single numeric type, so every numpy array
+#   passed to one plot call must share the same dtype (e.g. do not mix an integer array
+#   with a float array). Convert to a common dtype first, e.g. xs = xs.astype(ys.dtype).
+#   Passing mismatched dtypes raises an explicit error.
+#   See https://github.com/pthom/imgui_bundle/issues/467
+#
 # ruff: noqa: B008, F821, F811
+"""ImPlot: 2D plots for Dear ImGui: lines, scatter, bars, shaded areas, heatmaps, histograms, pie charts, real-time
+data.
+
+A plot lives between `begin_plot()` and `end_plot()`: the `setup_*` functions (axes, limits, legend) come first,
+then the `plot_*` functions. Run the app with `immapp.run(..., with_implot=True)`, which creates ImPlot's context.
+
+In Python, the data are numpy arrays. ImPlot's functions are templated on one numeric type, so the arrays of one
+call must share their dtype: convert them first (`xs = xs.astype(ys.dtype)`). Mismatched dtypes raise an error.
+"""
+
 from typing import Any, Optional, Tuple, List, overload
 import numpy as np
 import enum
@@ -23,8 +41,8 @@ from imgui_bundle.imgui import (
     ImU32,
     DragDropFlags,
     ImDrawList,
-    Cond_,
     ImTextureRef,
+    WindowFlags,
 )
 
 ImGui_Context = imgui.internal.Context
@@ -78,40 +96,73 @@ typedef int ImPlotColormap;           // -> enum ImPlotColormap_
 typedef int ImPlotLocation;           // -> enum ImPlotLocation_
 typedef int ImPlotBin;                // -> enum ImPlotBin_
 """
+# typedef int ImAxis;    /* original C++ signature */
 ImAxis = int  # -> enum ImAxis_
+# typedef int ImPlotFlags;    /* original C++ signature */
 Flags = int  # -> enum Flags_
+# typedef int ImPlotAxisFlags;    /* original C++ signature */
 AxisFlags = int  # -> enum AxisFlags_
+# typedef int ImPlotSubplotFlags;    /* original C++ signature */
 SubplotFlags = int  # -> enum SubplotFlags_
+# typedef int ImPlotLegendFlags;    /* original C++ signature */
 LegendFlags = int  # -> enum LegendFlags_
+# typedef int ImPlotMouseTextFlags;    /* original C++ signature */
 MouseTextFlags = int  # -> enum MouseTextFlags_
+# typedef int ImPlotDragToolFlags;    /* original C++ signature */
 DragToolFlags = int  # -> DragToolFlags_
+# typedef int ImPlotColormapScaleFlags;    /* original C++ signature */
 ColormapScaleFlags = int  # -> ColormapScaleFlags_
 
+# typedef int ImPlotItemFlags;    /* original C++ signature */
 ItemFlags = int  # -> ItemFlags_
+# typedef int ImPlotLineFlags;    /* original C++ signature */
 LineFlags = int  # -> LineFlags_
+# typedef int ImPlotScatterFlags;    /* original C++ signature */
 ScatterFlags = int  # -> ScatterFlags
+# typedef int ImPlotStairsFlags;    /* original C++ signature */
 StairsFlags = int  # -> StairsFlags_
+# typedef int ImPlotShadedFlags;    /* original C++ signature */
 ShadedFlags = int  # -> ShadedFlags_
+# typedef int ImPlotBarsFlags;    /* original C++ signature */
 BarsFlags = int  # -> BarsFlags_
+# typedef int ImPlotBarGroupsFlags;    /* original C++ signature */
 BarGroupsFlags = int  # -> BarGroupsFlags_
+# typedef int ImPlotErrorBarsFlags;    /* original C++ signature */
 ErrorBarsFlags = int  # -> ErrorBarsFlags_
+# typedef int ImPlotStemsFlags;    /* original C++ signature */
 StemsFlags = int  # -> StemsFlags_
+# typedef int ImPlotInfLinesFlags;    /* original C++ signature */
 InfLinesFlags = int  # -> InfLinesFlags_
+# typedef int ImPlotPieChartFlags;    /* original C++ signature */
 PieChartFlags = int  # -> PieChartFlags_
+# typedef int ImPlotHeatmapFlags;    /* original C++ signature */
 HeatmapFlags = int  # -> HeatmapFlags_
+# typedef int ImPlotHistogramFlags;    /* original C++ signature */
 HistogramFlags = int  # -> HistogramFlags_
+# typedef int ImPlotDigitalFlags;    /* original C++ signature */
 DigitalFlags = int  # -> DigitalFlags_
+# typedef int ImPlotImageFlags;    /* original C++ signature */
 ImageFlags = int  # -> ImageFlags_
+# typedef int ImPlotTextFlags;    /* original C++ signature */
 TextFlags = int  # -> TextFlags_
+# typedef int ImPlotDummyFlags;    /* original C++ signature */
 DummyFlags = int  # -> DummyFlags_
 
+# typedef int ImPlotCond;    /* original C++ signature */
 Cond = int  # -> enum Cond_
+# typedef int ImPlotCol;    /* original C++ signature */
 Col = int  # -> enum Col_
+# typedef int ImPlotStyleVar;    /* original C++ signature */
 StyleVar = int  # -> enum StyleVar_
+# typedef int ImPlotScale;    /* original C++ signature */
 Scale = int  # -> enum Scale_
+# typedef int ImPlotMarker;    /* original C++ signature */
 Marker = int  # -> enum Marker_
+# typedef int ImPlotColormap;    /* original C++ signature */
 Colormap = int  # -> enum Colormap_
+# typedef int ImPlotLocation;    /* original C++ signature */
 Location = int  # -> enum Location_
+# typedef int ImPlotBin;    /* original C++ signature */
 Bin = int  # -> enum Bin_
 
 # ImPlotContext is an opaque structure
@@ -127,11 +178,6 @@ version: str
 #
 VoidPtr = Any
 ImTextureID = VoidPtr
-
-Cond_None = Cond_.none
-Cond_Always = Cond_.always
-Cond_Once = imgui.Cond_.once
-
 Bin_Sturges = Bin_.sturges
 
 Marker_None = Marker_.none
@@ -163,7 +209,7 @@ ItemFlags_None = ItemFlags_.none
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-# ImPlot v0.18 WIP
+# ImPlot v1.2 WIP
 
 # Table of Contents:
 #
@@ -193,10 +239,10 @@ ItemFlags_None = ItemFlags_.none
 # IMGUI_BUNDLE_PYTHON_API is defined when building the python bindings.
 # #ifdef IMGUI_BUNDLE_PYTHON_API
 #
+# struct BoxedValue    /* original C++ signature */
 class BoxedValue:
     # double value;    /* original C++ signature */
     value: float
-    # BoxedValue(double value = double());    /* original C++ signature */
     def __init__(self, value: float = float()) -> None:
         """Auto-generated default constructor with named params"""
         pass
@@ -222,6 +268,7 @@ class BoxedValue:
 
 # Enums/Flags
 
+# enum ImAxis_    /* original C++ signature */
 class ImAxis_(enum.IntFlag):
     """Axis indices. The values assigned may change; NEVER hardcode these."""
 
@@ -244,6 +291,7 @@ class ImAxis_(enum.IntFlag):
     # bookkeeping
     count = enum.auto()  # (= 6)
 
+# enum ImPlotProp_    /* original C++ signature */
 class Prop_(enum.IntFlag):
     """Plotting properties. These provide syntactic sugar for creating ImPlotSpecs from (ImPlotProp,value) pairs. See ImPlotSpec documentation."""
 
@@ -251,35 +299,52 @@ class Prop_(enum.IntFlag):
     line_color = (
         enum.auto()
     )  # (= 0)  # line color (applies to lines, bar edges); IMPLOT_AUTO_COL will use next Colormap color or current item color
+    # ImPlotProp_LineColors,          /* original C++ signature */
+    line_colors = enum.auto()  # (= 1)  # array of colors for each line; if None, use LineColor for all lines
     # ImPlotProp_LineWeight,          /* original C++ signature */
-    line_weight = enum.auto()  # (= 1)  # line weight in pixels (applies to lines, bar edges, marker edges)
+    line_weight = enum.auto()  # (= 2)  # line weight in pixels (applies to lines, bar edges, marker edges)
     # ImPlotProp_FillColor,           /* original C++ signature */
     fill_color = (
         enum.auto()
-    )  # (= 2)  # fill color (applies to shaded regions, bar faces); IMPLOT_AUTO_COL will use next Colormap color or current item color
+    )  # (= 3)  # fill color (applies to shaded regions, bar faces); IMPLOT_AUTO_COL will use next Colormap color or current item color
+    # ImPlotProp_FillColors,          /* original C++ signature */
+    fill_colors = enum.auto()  # (= 4)  # array of colors for each fill; if None, use FillColor for all fills
     # ImPlotProp_FillAlpha,           /* original C++ signature */
-    fill_alpha = enum.auto()  # (= 3)  # alpha multiplier (applies to FillColor and MarkerFillColor)
+    fill_alpha = (
+        enum.auto()
+    )  # (= 5)  # alpha multiplier (applies to FillColor, FillColors, MarkerFillColor, and MarkerFillColors)
     # ImPlotProp_Marker,              /* original C++ signature */
-    marker = enum.auto()  # (= 4)  # marker type; specify ImPlotMarker_Auto to use the next unused marker
+    marker = enum.auto()  # (= 6)  # marker type; specify ImPlotMarker_Auto to use the next unused marker
     # ImPlotProp_MarkerSize,          /* original C++ signature */
-    marker_size = enum.auto()  # (= 5)  # size of markers (radius) *in pixels*
+    marker_size = enum.auto()  # (= 7)  # size of markers (radius) *in pixels*
+    # ImPlotProp_MarkerSizes,         /* original C++ signature */
+    marker_sizes = enum.auto()  # (= 8)  # array of sizes for each marker; if None, use MarkerSize for all markers
     # ImPlotProp_MarkerLineColor,     /* original C++ signature */
-    marker_line_color = enum.auto()  # (= 6)  # marker edge color; IMPLOT_AUTO_COL will use LineColor
+    marker_line_color = enum.auto()  # (= 9)  # marker edge color; IMPLOT_AUTO_COL will use LineColor
+    # ImPlotProp_MarkerLineColors,     /* original C++ signature */
+    marker_line_colors = (
+        enum.auto()
+    )  # (= 10)  # array of colors for each marker edge; if None, use MarkerLineColor for all markers
     # ImPlotProp_MarkerFillColor,     /* original C++ signature */
-    marker_fill_color = enum.auto()  # (= 7)  # marker face color; IMPLOT_AUTO_COL will use LineColor
+    marker_fill_color = enum.auto()  # (= 11)  # marker face color; IMPLOT_AUTO_COL will use LineColor
+    # ImPlotProp_MarkerFillColors,     /* original C++ signature */
+    marker_fill_colors = (
+        enum.auto()
+    )  # (= 12)  # array of colors for each marker face; if None, use MarkerFillColor for all markers
     # ImPlotProp_Size,                /* original C++ signature */
-    size = enum.auto()  # (= 8)  # size of error bar whiskers (width or height), and digital bars (height) *in pixels*
+    size = enum.auto()  # (= 13)  # size of error bar whiskers (width or height), and digital bars (height) *in pixels*
     # ImPlotProp_Offset,              /* original C++ signature */
-    offset = enum.auto()  # (= 9)  # data index offset
+    offset = enum.auto()  # (= 14)  # data index offset
     # ImPlotProp_Stride,              /* original C++ signature */
     stride = (
         enum.auto()
-    )  # (= 10)  # data stride in bytes; IMPLOT_AUTO will result in sizeof(T) where T is the type passed to PlotX
+    )  # (= 15)  # data stride in bytes; IMPLOT_AUTO will result in sizeof(T) where T is the type passed to PlotX
     # ImPlotProp_Flags                /* original C++ signature */
     flags = (
         enum.auto()
-    )  # (= 11)  # optional item flags; can be composed from common ImPlotItemFlags and/or specialized ImPlotXFlags
+    )  # (= 16)  # optional item flags; can be composed from common ImPlotItemFlags and/or specialized ImPlotXFlags
 
+# enum ImPlotFlags_    /* original C++ signature */
 class Flags_(enum.IntFlag):
     """Options for plots (see BeginPlot)."""
 
@@ -313,65 +378,71 @@ class Flags_(enum.IntFlag):
         enum.auto()
     )  # (= Flags_NoTitle | Flags_NoLegend | Flags_NoMenus | Flags_NoBoxSelect | Flags_NoMouseText)
 
+# enum ImPlotAxisFlags_    /* original C++ signature */
 class AxisFlags_(enum.IntFlag):
     """Options for plot axes (see SetupAxis)."""
 
-    # ImPlotAxisFlags_None          = 0,           /* original C++ signature */
+    # ImPlotAxisFlags_None             = 0,           /* original C++ signature */
     none = enum.auto()  # (= 0)  # default
-    # ImPlotAxisFlags_NoLabel       = 1 << 0,      /* original C++ signature */
+    # ImPlotAxisFlags_NoLabel          = 1 << 0,      /* original C++ signature */
     no_label = (
         enum.auto()
     )  # (= 1 << 0)  # the axis label will not be displayed (axis labels are also hidden if the supplied string name is None)
-    # ImPlotAxisFlags_NoGridLines   = 1 << 1,      /* original C++ signature */
+    # ImPlotAxisFlags_NoGridLines      = 1 << 1,      /* original C++ signature */
     no_grid_lines = enum.auto()  # (= 1 << 1)  # no grid lines will be displayed
-    # ImPlotAxisFlags_NoTickMarks   = 1 << 2,      /* original C++ signature */
+    # ImPlotAxisFlags_NoTickMarks      = 1 << 2,      /* original C++ signature */
     no_tick_marks = enum.auto()  # (= 1 << 2)  # no tick marks will be displayed
-    # ImPlotAxisFlags_NoTickLabels  = 1 << 3,      /* original C++ signature */
+    # ImPlotAxisFlags_NoTickLabels     = 1 << 3,      /* original C++ signature */
     no_tick_labels = enum.auto()  # (= 1 << 3)  # no text labels will be displayed
-    # ImPlotAxisFlags_NoInitialFit  = 1 << 4,      /* original C++ signature */
+    # ImPlotAxisFlags_NoInitialFit     = 1 << 4,      /* original C++ signature */
     no_initial_fit = (
         enum.auto()
     )  # (= 1 << 4)  # axis will not be initially fit to data extents on the first rendered frame
-    # ImPlotAxisFlags_NoMenus       = 1 << 5,      /* original C++ signature */
+    # ImPlotAxisFlags_NoMenus          = 1 << 5,      /* original C++ signature */
     no_menus = enum.auto()  # (= 1 << 5)  # the user will not be able to open context menus with right-click
-    # ImPlotAxisFlags_NoSideSwitch  = 1 << 6,      /* original C++ signature */
+    # ImPlotAxisFlags_NoSideSwitch     = 1 << 6,      /* original C++ signature */
     no_side_switch = enum.auto()  # (= 1 << 6)  # the user will not be able to switch the axis side by dragging it
-    # ImPlotAxisFlags_NoHighlight   = 1 << 7,      /* original C++ signature */
+    # ImPlotAxisFlags_NoHighlight      = 1 << 7,      /* original C++ signature */
     no_highlight = enum.auto()  # (= 1 << 7)  # the axis will not have its background highlighted when hovered or held
-    # ImPlotAxisFlags_Opposite      = 1 << 8,      /* original C++ signature */
+    # ImPlotAxisFlags_Opposite         = 1 << 8,      /* original C++ signature */
     opposite = (
         enum.auto()
     )  # (= 1 << 8)  # axis ticks and labels will be rendered on the conventionally opposite side (i.e, right or top)
-    # ImPlotAxisFlags_Foreground    = 1 << 9,      /* original C++ signature */
+    # ImPlotAxisFlags_Foreground       = 1 << 9,      /* original C++ signature */
     foreground = (
         enum.auto()
     )  # (= 1 << 9)  # grid lines will be displayed in the foreground (i.e. on top of data) instead of the background
-    # ImPlotAxisFlags_Invert        = 1 << 10,     /* original C++ signature */
+    # ImPlotAxisFlags_Invert           = 1 << 10,     /* original C++ signature */
     invert = enum.auto()  # (= 1 << 10)  # the axis will be inverted
-    # ImPlotAxisFlags_AutoFit       = 1 << 11,     /* original C++ signature */
+    # ImPlotAxisFlags_AutoFit          = 1 << 11,     /* original C++ signature */
     auto_fit = enum.auto()  # (= 1 << 11)  # axis will be auto-fitting to data extents
-    # ImPlotAxisFlags_RangeFit      = 1 << 12,     /* original C++ signature */
+    # ImPlotAxisFlags_RangeFit         = 1 << 12,     /* original C++ signature */
     range_fit = (
         enum.auto()
     )  # (= 1 << 12)  # axis will only fit points if the point is in the visible range of the **orthogonal** axis
-    # ImPlotAxisFlags_PanStretch    = 1 << 13,     /* original C++ signature */
+    # ImPlotAxisFlags_PanStretch       = 1 << 13,     /* original C++ signature */
     pan_stretch = (
         enum.auto()
     )  # (= 1 << 13)  # panning in a locked or constrained state will cause the axis to stretch if possible
-    # ImPlotAxisFlags_LockMin       = 1 << 14,     /* original C++ signature */
+    # ImPlotAxisFlags_LockMin          = 1 << 14,     /* original C++ signature */
     lock_min = enum.auto()  # (= 1 << 14)  # the axis minimum value will be locked when panning/zooming
-    # ImPlotAxisFlags_LockMax       = 1 << 15,     /* original C++ signature */
+    # ImPlotAxisFlags_LockMax          = 1 << 15,     /* original C++ signature */
     lock_max = enum.auto()  # (= 1 << 15)  # the axis maximum value will be locked when panning/zooming
-    # ImPlotAxisFlags_Lock          = ImPlotAxisFlags_LockMin | ImPlotAxisFlags_LockMax,    /* original C++ signature */
+    # ImPlotAxisFlags_TickLabelsInside = 1 << 16,     /* original C++ signature */
+    tick_labels_inside = (
+        enum.auto()
+    )  # (= 1 << 16)  # axis tick labels will be drawn inside the plot area (applies only to the innermost axes)
+    # ImPlotAxisFlags_Lock             = ImPlotAxisFlags_LockMin | ImPlotAxisFlags_LockMax,    /* original C++ signature */
     lock = enum.auto()  # (= AxisFlags_LockMin | AxisFlags_LockMax)
-    # ImPlotAxisFlags_NoDecorations = ImPlotAxisFlags_NoLabel | ImPlotAxisFlags_NoGridLines | ImPlotAxisFlags_NoTickMarks | ImPlotAxisFlags_NoTickLabels,    /* original C++ signature */
+    # ImPlotAxisFlags_NoDecorations    = ImPlotAxisFlags_NoLabel | ImPlotAxisFlags_NoGridLines | ImPlotAxisFlags_NoTickMarks | ImPlotAxisFlags_NoTickLabels,    /* original C++ signature */
     no_decorations = (
         enum.auto()
     )  # (= AxisFlags_NoLabel | AxisFlags_NoGridLines | AxisFlags_NoTickMarks | AxisFlags_NoTickLabels)
-    # ImPlotAxisFlags_AuxDefault    = ImPlotAxisFlags_NoGridLines | ImPlotAxisFlags_Opposite    /* original C++ signature */
+    # ImPlotAxisFlags_AuxDefault       = ImPlotAxisFlags_NoGridLines | ImPlotAxisFlags_Opposite    /* original C++ signature */
     # }
     aux_default = enum.auto()  # (= AxisFlags_NoGridLines | AxisFlags_Opposite)
 
+# enum ImPlotSubplotFlags_    /* original C++ signature */
 class SubplotFlags_(enum.IntFlag):
     """Options for subplots (see BeginSubplot)"""
 
@@ -416,6 +487,7 @@ class SubplotFlags_(enum.IntFlag):
         enum.auto()
     )  # (= 1 << 10)  # subplots are added in column major order instead of the default row major order
 
+# enum ImPlotLegendFlags_    /* original C++ signature */
 class LegendFlags_(enum.IntFlag):
     """Options for legends (see SetupLegend)"""
 
@@ -442,6 +514,7 @@ class LegendFlags_(enum.IntFlag):
     # ImPlotLegendFlags_Reverse         = 1 << 7,     /* original C++ signature */
     reverse = enum.auto()  # (= 1 << 7)  # legend entries will be displayed in reverse order
 
+# enum ImPlotMouseTextFlags_    /* original C++ signature */
 class MouseTextFlags_(enum.IntFlag):
     """Options for mouse hover text (see SetupMouseText)"""
 
@@ -454,6 +527,7 @@ class MouseTextFlags_(enum.IntFlag):
     # ImPlotMouseTextFlags_ShowAlways  = 1 << 2,     /* original C++ signature */
     show_always = enum.auto()  # (= 1 << 2)  # always display mouse position even if plot not hovered
 
+# enum ImPlotDragToolFlags_    /* original C++ signature */
 class DragToolFlags_(enum.IntFlag):
     """Options for DragPoint, DragLine, DragRect"""
 
@@ -469,7 +543,16 @@ class DragToolFlags_(enum.IntFlag):
     delayed = (
         enum.auto()
     )  # (= 1 << 3)  # tool rendering will be delayed one frame; useful when applying position-constraints
+    # ImPlotDragToolFlags_NoMove    = 1 << 4,     /* original C++ signature */
+    no_move = (
+        enum.auto()
+    )  # (= 1 << 4)  # the tool can't be moved; it still catches and reports clicks and hovers, but shows no move cursor
+    # ImPlotDragToolFlags_NoResize  = 1 << 5,     /* original C++ signature */
+    no_resize = (
+        enum.auto()
+    )  # (= 1 << 5)  # DragRect's corners and edges can't resize it; they still catch and report clicks and hovers, but show no resize cursor
 
+# enum ImPlotColormapScaleFlags_    /* original C++ signature */
 class ColormapScaleFlags_(enum.IntFlag):
     """Flags for ColormapScale"""
 
@@ -484,6 +567,7 @@ class ColormapScaleFlags_(enum.IntFlag):
         enum.auto()
     )  # (= 1 << 2)  # invert the colormap bar and axis scale (this only affects rendering; if you only want to reverse the scale mapping, make scale_min > scale_max)
 
+# enum ImPlotItemFlags_    /* original C++ signature */
 class ItemFlags_(enum.IntFlag):
     """Flags for ANY PlotX function. Used by setting ImPlotSpec::Flags."""
 
@@ -494,6 +578,7 @@ class ItemFlags_(enum.IntFlag):
     # ImPlotItemFlags_NoFit    = 1 << 1,     /* original C++ signature */
     no_fit = enum.auto()  # (= 1 << 1)  # the item won't be considered for plot fits
 
+# enum ImPlotLineFlags_    /* original C++ signature */
 class LineFlags_(enum.IntFlag):
     """Flags for PlotLine. Used by setting ImPlotSpec::Flags."""
 
@@ -512,6 +597,7 @@ class LineFlags_(enum.IntFlag):
         enum.auto()
     )  # (= 1 << 14)  # a filled region between the line and horizontal origin will be rendered; use PlotShaded for more advanced cases
 
+# enum ImPlotScatterFlags_    /* original C++ signature */
 class ScatterFlags_(enum.IntFlag):
     """Flags for PlotScatter. Used by setting ImPlotSpec::Flags."""
 
@@ -520,12 +606,14 @@ class ScatterFlags_(enum.IntFlag):
     # ImPlotScatterFlags_NoClip = 1 << 10,     /* original C++ signature */
     no_clip = enum.auto()  # (= 1 << 10)  # markers on the edge of a plot will not be clipped
 
+# enum ImPlotBubblesFlags_    /* original C++ signature */
 class BubblesFlags_(enum.IntFlag):
     """Flags for PlotBubbles. Used by setting ImPlotSpec::Flags."""
 
     # ImPlotBubblesFlags_None = 0,     /* original C++ signature */
     none = enum.auto()  # (= 0)  # default
 
+# enum ImPlotPolygonFlags_    /* original C++ signature */
 class PolygonFlags_(enum.IntFlag):
     """Flags for PlotPolygon. Used by setting ImPlotSpec::Flags."""
 
@@ -534,6 +622,7 @@ class PolygonFlags_(enum.IntFlag):
     # ImPlotPolygonFlags_Concave  = 1 << 10,     /* original C++ signature */
     concave = enum.auto()  # (= 1 << 10)  # use concave polygon filling (slower but supports concave shapes)
 
+# enum ImPlotStairsFlags_    /* original C++ signature */
 class StairsFlags_(enum.IntFlag):
     """Flags for PlotStairs. Used by setting ImPlotSpec::Flags."""
 
@@ -548,12 +637,14 @@ class StairsFlags_(enum.IntFlag):
         enum.auto()
     )  # (= 1 << 11)  # a filled region between the stairs and horizontal origin will be rendered; use PlotShaded for more advanced cases
 
+# enum ImPlotShadedFlags_    /* original C++ signature */
 class ShadedFlags_(enum.IntFlag):
     """Flags for PlotShaded (placeholder). Used by setting ImPlotSpec::Flags."""
 
     # ImPlotShadedFlags_None  = 0     /* original C++ signature */
     none = enum.auto()  # (= 0)  # default
 
+# enum ImPlotBarsFlags_    /* original C++ signature */
 class BarsFlags_(enum.IntFlag):
     """Flags for PlotBars. Used by setting ImPlotSpec::Flags."""
 
@@ -562,6 +653,7 @@ class BarsFlags_(enum.IntFlag):
     # ImPlotBarsFlags_Horizontal   = 1 << 10,     /* original C++ signature */
     horizontal = enum.auto()  # (= 1 << 10)  # bars will be rendered horizontally on the current y-axis
 
+# enum ImPlotBarGroupsFlags_    /* original C++ signature */
 class BarGroupsFlags_(enum.IntFlag):
     """Flags for PlotBarGroups. Used by setting ImPlotSpec::Flags."""
 
@@ -572,6 +664,7 @@ class BarGroupsFlags_(enum.IntFlag):
     # ImPlotBarGroupsFlags_Stacked     = 1 << 11,     /* original C++ signature */
     stacked = enum.auto()  # (= 1 << 11)  # items in a group will be stacked on top of each other
 
+# enum ImPlotErrorBarsFlags_    /* original C++ signature */
 class ErrorBarsFlags_(enum.IntFlag):
     """Flags for PlotErrorBars. Used by setting ImPlotSpec::Flags."""
 
@@ -580,6 +673,7 @@ class ErrorBarsFlags_(enum.IntFlag):
     # ImPlotErrorBarsFlags_Horizontal = 1 << 10,     /* original C++ signature */
     horizontal = enum.auto()  # (= 1 << 10)  # error bars will be rendered horizontally on the current y-axis
 
+# enum ImPlotStemsFlags_    /* original C++ signature */
 class StemsFlags_(enum.IntFlag):
     """Flags for PlotStems. Used by setting ImPlotSpec::Flags."""
 
@@ -588,6 +682,7 @@ class StemsFlags_(enum.IntFlag):
     # ImPlotStemsFlags_Horizontal = 1 << 10,     /* original C++ signature */
     horizontal = enum.auto()  # (= 1 << 10)  # stems will be rendered horizontally on the current y-axis
 
+# enum ImPlotInfLinesFlags_    /* original C++ signature */
 class InfLinesFlags_(enum.IntFlag):
     """Flags for PlotInfLines. Used by setting ImPlotSpec::Flags."""
 
@@ -596,6 +691,7 @@ class InfLinesFlags_(enum.IntFlag):
     # ImPlotInfLinesFlags_Horizontal = 1 << 10     /* original C++ signature */
     horizontal = enum.auto()  # (= 1 << 10)  # lines will be rendered horizontally on the current y-axis
 
+# enum ImPlotPieChartFlags_    /* original C++ signature */
 class PieChartFlags_(enum.IntFlag):
     """Flags for PlotPieChart. Used by setting ImPlotSpec::Flags."""
 
@@ -614,6 +710,7 @@ class PieChartFlags_(enum.IntFlag):
     # ImPlotPieChartFlags_NoSliceBorder = 1 << 13      /* original C++ signature */
     no_slice_border = enum.auto()  # (= 1 << 13)  # do not draw slice borders
 
+# enum ImPlotHeatmapFlags_    /* original C++ signature */
 class HeatmapFlags_(enum.IntFlag):
     """Flags for PlotHeatmap. Used by setting ImPlotSpec::Flags."""
 
@@ -622,6 +719,7 @@ class HeatmapFlags_(enum.IntFlag):
     # ImPlotHeatmapFlags_ColMajor = 1 << 10,     /* original C++ signature */
     col_major = enum.auto()  # (= 1 << 10)  # data will be read in column major order
 
+# enum ImPlotHistogramFlags_    /* original C++ signature */
 class HistogramFlags_(enum.IntFlag):
     """Flags for PlotHistogram and PlotHistogram2D. Used by setting ImPlotSpec::Flags."""
 
@@ -646,18 +744,21 @@ class HistogramFlags_(enum.IntFlag):
     # ImPlotHistogramFlags_ColMajor   = 1 << 14      /* original C++ signature */
     col_major = enum.auto()  # (= 1 << 14)  # data will be read in column major order (not supported by PlotHistogram)
 
+# enum ImPlotDigitalFlags_    /* original C++ signature */
 class DigitalFlags_(enum.IntFlag):
     """Flags for PlotDigital (placeholder). Used by setting ImPlotSpec::Flags."""
 
     # ImPlotDigitalFlags_None = 0     /* original C++ signature */
     none = enum.auto()  # (= 0)  # default
 
+# enum ImPlotImageFlags_    /* original C++ signature */
 class ImageFlags_(enum.IntFlag):
     """Flags for PlotImage (placeholder). Used by setting ImPlotSpec::Flags."""
 
     # ImPlotImageFlags_None = 0     /* original C++ signature */
     none = enum.auto()  # (= 0)  # default
 
+# enum ImPlotTextFlags_    /* original C++ signature */
 class TextFlags_(enum.IntFlag):
     """Flags for PlotText. Used by setting ImPlotSpec::Flags."""
 
@@ -666,12 +767,14 @@ class TextFlags_(enum.IntFlag):
     # ImPlotTextFlags_Vertical = 1 << 10      /* original C++ signature */
     vertical = enum.auto()  # (= 1 << 10)  # text will be rendered vertically
 
+# enum ImPlotDummyFlags_    /* original C++ signature */
 class DummyFlags_(enum.IntFlag):
     """Flags for PlotDummy (placeholder). Used by setting ImPlotSpec::Flags."""
 
     # ImPlotDummyFlags_None = 0     /* original C++ signature */
     none = enum.auto()  # (= 0)  # default
 
+# enum ImPlotCond_    /* original C++ signature */
 class Cond_(enum.IntFlag):
     """Represents a condition for SetupAxisLimits etc. (same as ImGuiCond, but we only support a subset of those enums)"""
 
@@ -682,6 +785,7 @@ class Cond_(enum.IntFlag):
     # ImPlotCond_Once   = ImGuiCond_Once,        /* original C++ signature */
     once = enum.auto()  # (= Cond_Once)  # Set the variable once per runtime session (only the first call will succeed)
 
+# enum ImPlotCol_    /* original C++ signature */
 class Col_(enum.IntFlag):
     """Plot styling colors."""
 
@@ -721,6 +825,7 @@ class Col_(enum.IntFlag):
     # }
     count = enum.auto()  # (= 16)
 
+# enum ImPlotStyleVar_    /* original C++ signature */
 class StyleVar_(enum.IntFlag):
     """Plot styling variables."""
 
@@ -772,6 +877,7 @@ class StyleVar_(enum.IntFlag):
     # }
     count = enum.auto()  # (= 20)
 
+# enum ImPlotScale_    /* original C++ signature */
 class Scale_(enum.IntFlag):
     """Axis scale"""
 
@@ -784,6 +890,7 @@ class Scale_(enum.IntFlag):
     # ImPlotScale_SymLog,         /* original C++ signature */
     sym_log = enum.auto()  # (= 3)  # symmetric log scale
 
+# enum ImPlotMarker_    /* original C++ signature */
 class Marker_(enum.IntFlag):
     """Marker specifications."""
 
@@ -811,10 +918,15 @@ class Marker_(enum.IntFlag):
     plus = enum.auto()  # (= 8)  # a plus marker (not fill-able)
     # ImPlotMarker_Asterisk,      /* original C++ signature */
     asterisk = enum.auto()  # (= 9)  # a asterisk marker (not fill-able)
+    # ImPlotMarker_Vertical,       /* original C++ signature */
+    vertical = enum.auto()  # (= 10)  # a vertical line marker (not fill-able)
+    # ImPlotMarker_Horizontal,     /* original C++ signature */
+    horizontal = enum.auto()  # (= 11)  # a horizontal line marker (not fill-able)
     # ImPlotMarker_COUNT    /* original C++ signature */
     # }
-    count = enum.auto()  # (= 10)
+    count = enum.auto()  # (= 12)
 
+# enum ImPlotColormap_    /* original C++ signature */
 class Colormap_(enum.IntFlag):
     """Built-in colormaps"""
 
@@ -851,6 +963,7 @@ class Colormap_(enum.IntFlag):
     # ImPlotColormap_Greys    = 15,      /* original C++ signature */
     greys = enum.auto()  # (= 15)  # white/black                     (qual=False, n=2 )
 
+# enum ImPlotLocation_    /* original C++ signature */
 class Location_(enum.IntFlag):
     """Used to position items on a plot (e.g. legends, labels, etc.)"""
 
@@ -873,6 +986,7 @@ class Location_(enum.IntFlag):
     # ImPlotLocation_SouthEast = ImPlotLocation_South | ImPlotLocation_East      /* original C++ signature */
     south_east = enum.auto()  # (= Location_South | Location_East)  # bottom-right
 
+# enum ImPlotBin_    /* original C++ signature */
 class Bin_(enum.IntFlag):
     """Enums for different automatic histogram binning methods (k = bin count or w = bin width)"""
 
@@ -885,6 +999,7 @@ class Bin_(enum.IntFlag):
     # ImPlotBin_Scott   = -4,     /* original C++ signature */
     scott = enum.auto()  # (= -4)  # w = 3.49 * sigma / cbrt(n)
 
+# struct ImPlotSpec    /* original C++ signature */
 class Spec:
     """Plot item styling specification. Provide these to PlotX functions to override styling, specify
     offsetting or stride, or set optional flags. This struct can be used in the following ways:
@@ -895,7 +1010,7 @@ class Spec:
        spec.LineColor = ImVec4(1,0,0,1);
        spec.LineWeight = 2.0;
        spec.Marker = ImPlotMarker_Circle;
-       spec.Flags = ImPlotItemFlags_NoLegend | ImPlotLineFlags_Segments;
+       spec.Flags = (ImPlotItemFlags)ImPlotItemFlags_NoLegend | ImPlotLineFlags_Segments;
        ImPlot::PlotLine("MyLine", xs, ys, 100, spec);
 
     2. Inline using (ImPlotProp,value) pairs (order does NOT matter):
@@ -904,7 +1019,7 @@ class Spec:
          ImPlotProp_LineColor, ImVec4(1,0,0,1),
          ImPlotProp_LineWeight, 2.0,
          ImPlotProp_Marker, ImPlotMarker_Circle,
-         ImPlotProp_Flags, ImPlotItemFlags_NoLegend | ImPlotLineFlags_Segments
+         ImPlotProp_Flags, (ImPlotItemFlags)ImPlotItemFlags_NoLegend | ImPlotLineFlags_Segments
        });
     """
 
@@ -919,7 +1034,9 @@ class Spec:
         IMPLOT_AUTO_COL  # fill color (applies to shaded regions, bar faces); IMPLOT_AUTO_COL will use next Colormap color or current item color
     )
     # float           FillAlpha       = 1.0f;    /* original C++ signature */
-    fill_alpha: float = 1.0  # alpha multiplier (applies to FillColor and MarkerFillColor)
+    fill_alpha: float = (
+        1.0  # alpha multiplier (applies to FillColor, FillColors, MarkerFillColor, and MarkerFillColors)
+    )
     # ImPlotMarker    Marker          = ImPlotMarker_None;    /* original C++ signature */
     marker: Marker = Marker_None  # marker type; specify ImPlotMarker_Auto to use the next unused marker
     # float           MarkerSize      = 4;    /* original C++ signature */
@@ -941,7 +1058,6 @@ class Spec:
         ItemFlags_None  # optional item flags; can be composed from common ImPlotItemFlags and/or specialized ImPlotXFlags
     )
 
-    # ImPlotSpec(ImVec4 LineColor = IMPLOT_AUTO_COL, float LineWeight = 1.0f, ImVec4 FillColor = IMPLOT_AUTO_COL, float FillAlpha = 1.0f, ImPlotMarker Marker = ImPlotMarker_None, float MarkerSize = 4, ImVec4 MarkerLineColor = IMPLOT_AUTO_COL, ImVec4 MarkerFillColor = IMPLOT_AUTO_COL, float Size = 4, int Offset = 0, int Stride = IMPLOT_AUTO, ImPlotItemFlags Flags = ImPlotItemFlags_None);    /* original C++ signature */
     def __init__(
         self,
         line_color: Optional[ImVec4Like] = None,
@@ -959,7 +1075,6 @@ class Spec:
     ) -> None:
         """Auto-generated default constructor with named params
 
-
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
                 * LineColor: IMPLOT_AUTO_COL
@@ -969,33 +1084,45 @@ class Spec:
                 * MarkerFillColor: IMPLOT_AUTO_COL
         """
         pass
+    line_colors: Optional[np.ndarray] = (
+        None  # array of colors (np.uint32) for each line. Must have the same length as the data arrays. If None, use LineColor for all lines.
+    )
+    fill_colors: Optional[np.ndarray] = (
+        None  # array of colors (np.uint32) for each fill. Must have the same length as the data arrays. If None, use FillColor for all fills.
+    )
+    marker_line_colors: Optional[np.ndarray] = (
+        None  # array of colors (np.uint32) for each marker edge. Must have the same length as the data arrays. If None, use MarkerLineColor for all markers.
+    )
+    marker_fill_colors: Optional[np.ndarray] = (
+        None  # array of colors (np.uint32) for each marker face. Must have the same length as the data arrays. If None, use MarkerFillColor for all markers.
+    )
+    marker_sizes: Optional[np.ndarray] = (
+        None  # array of sizes (np.float32) for each marker. Must have the same length as the data arrays. If None, use MarkerSize for all markers.
+    )
 
+# struct ImPlotPoint    /* original C++ signature */
 class Point:
     # double x,     /* original C++ signature */
     x: float
     # y;    /* original C++ signature */
     y: float
-    # constexpr ImPlotPoint()                     : x(0.0), y(0.0) { }    /* original C++ signature */
+    # constexpr ImPlotPoint()                     : x(0.0), y(0.0);    /* original C++ signature */
     @overload
     def __init__(self) -> None:
         pass
-    # constexpr ImPlotPoint(double _x, double _y) : x(_x), y(_y) { }    /* original C++ signature */
+    # constexpr ImPlotPoint(double _x, double _y) : x(_x), y(_y);    /* original C++ signature */
     @overload
     def __init__(self, _x: float, _y: float) -> None:
         pass
-    # constexpr ImPlotPoint(const ImVec2& p)      : x((double)p.x), y((double)p.y) { }    /* original C++ signature */
+    # constexpr ImPlotPoint(const ImVec2& p)      : x((double)p.x), y((double)p.y);    /* original C++ signature */
     @overload
     def __init__(self, p: ImVec2Like) -> None:
         pass
-    # IMPLOT_API double& operator[] (size_t idx)             { IM_ASSERT(idx == 0 || idx == 1); return ((double*)(void*)(char*)this)[idx]; }    /* original C++ signature */
-    @overload
-    def __getitem__(self, idx: int) -> float:
-        pass
-    # IMPLOT_API double  operator[] (size_t idx) const       { IM_ASSERT(idx == 0 || idx == 1); return ((const double*)(const void*)(const char*)this)[idx]; }    /* original C++ signature */
-    @overload
+    # IMPLOT_API double& operator[] (size_t idx);    /* original C++ signature */
     def __getitem__(self, idx: int) -> float:
         pass
 
+# struct ImPlotRange    /* original C++ signature */
 class Range:
     """Range defined by a min/max value."""
 
@@ -1003,24 +1130,25 @@ class Range:
     min: float
     # Max;    /* original C++ signature */
     max: float
-    # constexpr ImPlotRange()                         : Min(0.0), Max(0.0) { }    /* original C++ signature */
+    # constexpr ImPlotRange()                         : Min(0.0), Max(0.0);    /* original C++ signature */
     @overload
     def __init__(self) -> None:
         pass
-    # constexpr ImPlotRange(double _min, double _max) : Min(_min), Max(_max) { }    /* original C++ signature */
+    # constexpr ImPlotRange(double _min, double _max) : Min(_min), Max(_max);    /* original C++ signature */
     @overload
     def __init__(self, _min: float, _max: float) -> None:
         pass
-    # IMPLOT_API bool Contains(double value) const               { return value >= Min && value <= Max;                      }    /* original C++ signature */
+    # IMPLOT_API bool Contains(double value) const;    /* original C++ signature */
     def contains(self, value: float) -> bool:
         pass
-    # IMPLOT_API double Size() const                             { return Max - Min;                                         }    /* original C++ signature */
+    # IMPLOT_API double Size() const;    /* original C++ signature */
     def size(self) -> float:
         pass
-    # IMPLOT_API double Clamp(double value) const                { return (value < Min) ? Min : (value > Max) ? Max : value; }    /* original C++ signature */
+    # IMPLOT_API double Clamp(double value) const;    /* original C++ signature */
     def clamp(self, value: float) -> float:
         pass
 
+# struct ImPlotRect    /* original C++ signature */
 class Rect:
     """Combination of two range limits for X and Y axes. Also an AABB defined by Min()/Max()."""
 
@@ -1028,40 +1156,41 @@ class Rect:
     x: Range
     # Y;    /* original C++ signature */
     y: Range
-    # constexpr ImPlotRect()                                                       : X(0.0,0.0), Y(0.0,0.0) { }    /* original C++ signature */
+    # constexpr ImPlotRect()                                                       : X(0.0,0.0), Y(0.0,0.0);    /* original C++ signature */
     @overload
     def __init__(self) -> None:
         pass
-    # constexpr ImPlotRect(double x_min, double x_max, double y_min, double y_max) : X(x_min, x_max), Y(y_min, y_max) { }    /* original C++ signature */
+    # constexpr ImPlotRect(double x_min, double x_max, double y_min, double y_max) : X(x_min, x_max), Y(y_min, y_max);    /* original C++ signature */
     @overload
     def __init__(self, x_min: float, x_max: float, y_min: float, y_max: float) -> None:
         pass
-    # IMPLOT_API bool Contains(const ImPlotPoint& p) const                                    { return Contains(p.x, p.y);                 }    /* original C++ signature */
+    # IMPLOT_API bool Contains(const ImPlotPoint& p) const;    /* original C++ signature */
     @overload
     def contains(self, p: Point) -> bool:
         pass
-    # IMPLOT_API bool Contains(double x, double y) const                                      { return X.Contains(x) && Y.Contains(y);     }    /* original C++ signature */
+    # IMPLOT_API bool Contains(double x, double y) const;    /* original C++ signature */
     @overload
     def contains(self, x: float, y: float) -> bool:
         pass
-    # IMPLOT_API ImPlotPoint Size() const                                                     { return ImPlotPoint(X.Size(), Y.Size());    }    /* original C++ signature */
+    # IMPLOT_API ImPlotPoint Size() const;    /* original C++ signature */
     def size(self) -> Point:
         pass
-    # IMPLOT_API ImPlotPoint Clamp(const ImPlotPoint& p) const                                { return Clamp(p.x, p.y);                    }    /* original C++ signature */
+    # IMPLOT_API ImPlotPoint Clamp(const ImPlotPoint& p) const;    /* original C++ signature */
     @overload
     def clamp(self, p: Point) -> Point:
         pass
-    # IMPLOT_API ImPlotPoint Clamp(double x, double y) const                                  { return ImPlotPoint(X.Clamp(x),Y.Clamp(y)); }    /* original C++ signature */
+    # IMPLOT_API ImPlotPoint Clamp(double x, double y) const;    /* original C++ signature */
     @overload
     def clamp(self, x: float, y: float) -> Point:
         pass
-    # IMPLOT_API ImPlotPoint Min() const                                                      { return ImPlotPoint(X.Min, Y.Min);          }    /* original C++ signature */
+    # IMPLOT_API ImPlotPoint Min() const;    /* original C++ signature */
     def min(self) -> Point:
         pass
-    # IMPLOT_API ImPlotPoint Max() const                                                      { return ImPlotPoint(X.Max, Y.Max);          }    /* original C++ signature */
+    # IMPLOT_API ImPlotPoint Max() const;    /* original C++ signature */
     def max(self) -> Point:
         pass
 
+# struct ImPlotStyle    /* original C++ signature */
 class Style:
     """Plot style structure
     (has support for copy.copy)
@@ -1113,20 +1242,20 @@ class Style:
     digital_spacing: float  # = 4,      digital plot spacing gap in pixels
 
     # [ADAPT_IMGUI_BUNDLE]
-    #                             #ifdef IMGUI_BUNDLE_PYTHON_API
+    # #ifdef IMGUI_BUNDLE_PYTHON_API
     #
     # python adapter for ImPlotStyle::Colors[ImPlotCol_COUNT]
     # You can query and modify those values (0 <= idxColor < implot.Col_.count)
 
-    # inline IMPLOT_API  ImVec4& Color_(size_t idxColor) { IM_ASSERT( (idxColor >=0) && (idxColor < ImPlotCol_COUNT)); return Colors[idxColor]; }    /* original C++ signature */
+    # inline IMPLOT_API  ImVec4& Color_(size_t idxColor);    /* original C++ signature */
     def color_(self, idx_color: int) -> ImVec4:
         """Array of styling colors (index from implot.Col_.xxx)"""
         pass
-    # inline IMPLOT_API  void SetColor_(size_t idxColor, ImVec4 color) { IM_ASSERT( (idxColor >=0) && (idxColor < ImPlotCol_COUNT)); Colors[idxColor] = color; }    /* original C++ signature */
+    # inline IMPLOT_API  void SetColor_(size_t idxColor, ImVec4 color);    /* original C++ signature */
     def set_color_(self, idx_color: int, color: ImVec4Like) -> None:
         """Array of styling colors (index from implot.Col_.xxx)"""
         pass
-    #                             #endif
+    # #endif
     #
     # [/ADAPT_IMGUI_BUNDLE]
 
@@ -1148,6 +1277,7 @@ class Style:
 
 # Support for legacy versions
 
+# struct ImPlotInputMap    /* original C++ signature */
 class InputMap:
     """Input mapping structure. Default values listed. See also MapInputDefault, MapInputReverse."""
 
@@ -1200,12 +1330,12 @@ def destroy_context(ctx: Optional[Context] = None) -> None:
     pass
 
 # IMPLOT_API ImPlotContext* GetCurrentContext();    /* original C++ signature */
-def get_current_context() -> Context:
+def get_current_context() -> Optional[Context]:
     """Returns the current ImPlot context. None if no context has ben set."""
     pass
 
 # IMPLOT_API void SetCurrentContext(ImPlotContext* ctx);    /* original C++ signature */
-def set_current_context(ctx: Context) -> None:
+def set_current_context(ctx: Optional[Context]) -> None:
     """Sets the current ImPlot context."""
     pass
 
@@ -1240,7 +1370,6 @@ def begin_plot(title_id: str, size: Optional[ImVec2Like] = None, flags: Flags = 
        (e.g. "MyPlot##HiddenIdText" or "##NoTitle").
      - #size is the **frame** size of the plot widget, not the plot area. The default
        size of plots (i.e. when ImVec2(0,0)) can be modified in your ImPlotStyle.
-
 
     Python bindings defaults:
         If size is None, then its default value will be: ImVec2(-1,0)
@@ -1306,15 +1435,14 @@ def end_plot() -> None:
 
 # #ifdef IMGUI_BUNDLE_PYTHON_API
 #
+# struct SubplotsRowColRatios    /* original C++ signature */
 class SubplotsRowColRatios:
     # std::vector<float> row_ratios;    /* original C++ signature */
     row_ratios: List[float]
     # std::vector<float> col_ratios;    /* original C++ signature */
     col_ratios: List[float]
-    # SubplotsRowColRatios(std::vector<float> row_ratios = std::vector<float>(), std::vector<float> col_ratios = std::vector<float>());    /* original C++ signature */
     def __init__(self, row_ratios: Optional[List[float]] = None, col_ratios: Optional[List[float]] = None) -> None:
         """Auto-generated default constructor with named params
-
 
         Python bindings defaults:
             If any of the params below is None, then its default value below will be used:
@@ -1328,12 +1456,7 @@ class SubplotsRowColRatios:
 #                               int cols,
 #                               const ImVec2& size,
 #                               ImPlotSubplotFlags flags = 0,
-#                               SubplotsRowColRatios* row_col_ratios = nullptr)
-# {
-#     if (row_col_ratios == nullptr)
-#         return BeginSubplots(title_id, rows, cols, size, flags, nullptr , nullptr);
-#     return BeginSubplots(title_id, rows, cols, size, flags, row_col_ratios->row_ratios.data(), row_col_ratios->col_ratios.data());
-# }
+#                               SubplotsRowColRatios* row_col_ratios = nullptr);
 def begin_subplots(
     title_id: str,
     rows: int,
@@ -1392,7 +1515,6 @@ def setup_axis(axis: ImAxis, label: Optional[str] = None, flags: AxisFlags = 0) 
 def setup_axis_limits(axis: ImAxis, v_min: float, v_max: float, cond: Optional[Cond] = None) -> None:
     """Sets an axis range limits. If ImPlotCond_Always is used, the axes limits will be locked. Inversion with v_min > v_max is not supported; use SetupAxisLimits instead.
 
-
     Python bindings defaults:
         If cond is None, then its default value will be: Cond_Once
     """
@@ -1400,7 +1522,7 @@ def setup_axis_limits(axis: ImAxis, v_min: float, v_max: float, cond: Optional[C
 
 # #ifdef IMGUI_BUNDLE_PYTHON_API
 #
-# IMPLOT_API inline void SetupAxisLinks(ImAxis axis, BoxedValue* link_min, BoxedValue* link_max) { SetupAxisLinks(axis, &link_min->value, &link_max->value); }    /* original C++ signature */
+# IMPLOT_API inline void SetupAxisLinks(ImAxis axis, BoxedValue* link_min, BoxedValue* link_max);    /* original C++ signature */
 def setup_axis_links(axis: ImAxis, link_min: BoxedValue, link_max: BoxedValue) -> None:
     """Links an axis range limits to external values. Use BoxedValue to transmit values (which will be updated after EndPlot)."""
     pass
@@ -1408,13 +1530,11 @@ def setup_axis_links(axis: ImAxis, link_min: BoxedValue, link_max: BoxedValue) -
 # #endif
 #
 # IMPLOT_API void SetupAxisFormat(ImAxis axis, const char* fmt);    /* original C++ signature */
-@overload
 def setup_axis_format(axis: ImAxis, fmt: str) -> None:
     """Sets the format of numeric axis labels via formatter specifier (default="%g"). Formatted values will be double (i.e. use %f)."""
     pass
 
 # IMPLOT_API void SetupAxisScale(ImAxis axis, ImPlotScale scale);    /* original C++ signature */
-@overload
 def setup_axis_scale(axis: ImAxis, scale: Scale) -> None:
     """Sets an axis' scale using built-in options."""
     pass
@@ -1437,7 +1557,6 @@ def setup_axes(x_label: str, y_label: str, x_flags: AxisFlags = 0, y_flags: Axis
 # IMPLOT_API void SetupAxesLimits(double x_min, double x_max, double y_min, double y_max, ImPlotCond cond = ImPlotCond_Once);    /* original C++ signature */
 def setup_axes_limits(x_min: float, x_max: float, y_min: float, y_max: float, cond: Optional[Cond] = None) -> None:
     """Sets the primary X and Y axes range limits. If ImPlotCond_Always is used, the axes limits will be locked (shorthand for two calls to SetupAxisLimits).
-
 
     Python bindings defaults:
         If cond is None, then its default value will be: Cond_Once
@@ -1466,7 +1585,7 @@ def setup_finish() -> None:
 # -----------------------------------------------------------------------------
 
 # Though you should default to the `Setup` API above, there are some scenarios
-# where (re)configuring a plot or axis before `BeginPlot` is needed (e.g. if
+# where (re)configuring a plot or axis before `begin_plot` is needed (e.g. if
 # using a preceding button or slider widget to change the plot limits). In
 # this case, you can use the `SetNext` API below. While this is not as feature
 # rich as the Setup API, most common needs are provided. These functions can be
@@ -1488,7 +1607,6 @@ def setup_finish() -> None:
 def set_next_axis_limits(axis: ImAxis, v_min: float, v_max: float, cond: Optional[Cond] = None) -> None:
     """Sets an upcoming axis range limits. If ImPlotCond_Always is used, the axes limits will be locked.
 
-
     Python bindings defaults:
         If cond is None, then its default value will be: Cond_Once
     """
@@ -1496,7 +1614,7 @@ def set_next_axis_limits(axis: ImAxis, v_min: float, v_max: float, cond: Optiona
 
 # #ifdef IMGUI_BUNDLE_PYTHON_API
 #
-# IMPLOT_API inline void SetNextAxisLinks(ImAxis axis, BoxedValue* link_min, BoxedValue* link_max) { SetNextAxisLinks(axis, &link_min->value, &link_max->value); }    /* original C++ signature */
+# IMPLOT_API inline void SetNextAxisLinks(ImAxis axis, BoxedValue* link_min, BoxedValue* link_max);    /* original C++ signature */
 def set_next_axis_links(axis: ImAxis, link_min: BoxedValue, link_max: BoxedValue) -> None:
     """Links an upcoming axis range limits to external values. Use BoxedValue to transmit values (which will be updated after EndPlot)."""
     pass
@@ -1512,7 +1630,6 @@ def set_next_axis_to_fit(axis: ImAxis) -> None:
 # IMPLOT_API void SetNextAxesLimits(double x_min, double x_max, double y_min, double y_max, ImPlotCond cond = ImPlotCond_Once);    /* original C++ signature */
 def set_next_axes_limits(x_min: float, x_max: float, y_min: float, y_max: float, cond: Optional[Cond] = None) -> None:
     """Sets the upcoming primary X and Y axes range limits. If ImPlotCond_Always is used, the axes limits will be locked (shorthand for two calls to SetupAxisLimits).
-
 
     Python bindings defaults:
         If cond is None, then its default value will be: Cond_Once
@@ -1541,13 +1658,13 @@ def set_next_axes_to_fit() -> None:
 #
 # If you need to plot custom or non-homogenous data you have a few options:
 #
-# 1. If your data is a simple struct/class (e.g. Vector2), you can use striding in your ImPlotSpec.
+# 1. If your data is a simple struct/class (e.g. Vector2f), you can use striding in your ImPlotSpec.
 #    This is the most performant option if applicable.
 #
-#    struct Vector2 { float X, Y; };
+#    struct Vector2f { float X, Y; };
 #    ...
-#    Vector2 data[42];
-#    ImPlot::PlotLine("line", &data[0].x, &data[0].y, 42, {ImPlotProp_Stride, sizeof(Vector2});
+#    Vector2f data[42];
+#    ImPlot::PlotLine("line", &data[0].x, &data[0].y, 42, {ImPlotProp_Stride, sizeof(Vector2f});
 #
 # 2. Write a custom getter C function or C++ lambda and pass it and optionally your data to
 #    an ImPlot function post-fixed with a G (e.g. PlotScatterG). This has a slight performance
@@ -1590,8 +1707,10 @@ def plot_line(
 # IMPLOT_TMP void PlotLine(const char* label_id, const T* xs, const T* ys, int count, const ImPlotSpec& spec=ImPlotSpec());    /* original C++ signature */
 @overload
 def plot_line(label_id: str, xs: np.ndarray, ys: np.ndarray, spec: Optional[Spec] = None) -> None:
-    """Python bindings defaults:
-    If spec is None, then its default value will be: Spec()
+    """Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
+
+    Python bindings defaults:
+        If spec is None, then its default value will be: Spec()
     """
     pass
 
@@ -1609,8 +1728,10 @@ def plot_scatter(
 # IMPLOT_TMP void PlotScatter(const char* label_id, const T* xs, const T* ys, int count, const ImPlotSpec& spec=ImPlotSpec());    /* original C++ signature */
 @overload
 def plot_scatter(label_id: str, xs: np.ndarray, ys: np.ndarray, spec: Optional[Spec] = None) -> None:
-    """Python bindings defaults:
-    If spec is None, then its default value will be: Spec()
+    """Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
+
+    Python bindings defaults:
+        If spec is None, then its default value will be: Spec()
     """
     pass
 
@@ -1625,16 +1746,20 @@ def plot_bubbles(
     xstart: float = 0,
     spec: Optional[Spec] = None,
 ) -> None:
-    """Python bindings defaults:
-    If spec is None, then its default value will be: Spec()
+    """Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
+
+    Python bindings defaults:
+        If spec is None, then its default value will be: Spec()
     """
     pass
 
 # IMPLOT_TMP void PlotBubbles(const char* label_id, const T* xs, const T* ys, const T* szs, int count, const ImPlotSpec& spec=ImPlotSpec());    /* original C++ signature */
 @overload
 def plot_bubbles(label_id: str, xs: np.ndarray, ys: np.ndarray, szs: np.ndarray, spec: Optional[Spec] = None) -> None:
-    """Python bindings defaults:
-    If spec is None, then its default value will be: Spec()
+    """Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
+
+    Python bindings defaults:
+        If spec is None, then its default value will be: Spec()
     """
     pass
 
@@ -1642,6 +1767,7 @@ def plot_bubbles(label_id: str, xs: np.ndarray, ys: np.ndarray, szs: np.ndarray,
 def plot_polygon(label_id: str, xs: np.ndarray, ys: np.ndarray, spec: Optional[Spec] = None) -> None:
     """Plots a polygon. Points are specified in counter-clockwise order. If concave, make sure to set the Concave flag.
 
+    Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
 
     Python bindings defaults:
         If spec is None, then its default value will be: Spec()
@@ -1662,8 +1788,10 @@ def plot_stairs(
 # IMPLOT_TMP void PlotStairs(const char* label_id, const T* xs, const T* ys, int count, const ImPlotSpec& spec=ImPlotSpec());    /* original C++ signature */
 @overload
 def plot_stairs(label_id: str, xs: np.ndarray, ys: np.ndarray, spec: Optional[Spec] = None) -> None:
-    """Python bindings defaults:
-    If spec is None, then its default value will be: Spec()
+    """Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
+
+    Python bindings defaults:
+        If spec is None, then its default value will be: Spec()
     """
     pass
 
@@ -1686,16 +1814,20 @@ def plot_shaded(
 # IMPLOT_TMP void PlotShaded(const char* label_id, const T* xs, const T* ys, int count, double yref=0, const ImPlotSpec& spec=ImPlotSpec());    /* original C++ signature */
 @overload
 def plot_shaded(label_id: str, xs: np.ndarray, ys: np.ndarray, yref: float = 0, spec: Optional[Spec] = None) -> None:
-    """Python bindings defaults:
-    If spec is None, then its default value will be: Spec()
+    """Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
+
+    Python bindings defaults:
+        If spec is None, then its default value will be: Spec()
     """
     pass
 
 # IMPLOT_TMP void PlotShaded(const char* label_id, const T* xs, const T* ys1, const T* ys2, int count, const ImPlotSpec& spec=ImPlotSpec());    /* original C++ signature */
 @overload
 def plot_shaded(label_id: str, xs: np.ndarray, ys1: np.ndarray, ys2: np.ndarray, spec: Optional[Spec] = None) -> None:
-    """Python bindings defaults:
-    If spec is None, then its default value will be: Spec()
+    """Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
+
+    Python bindings defaults:
+        If spec is None, then its default value will be: Spec()
     """
     pass
 
@@ -1713,8 +1845,10 @@ def plot_bars(
 # IMPLOT_TMP void PlotBars(const char* label_id, const T* xs, const T* ys, int count, double bar_size, const ImPlotSpec& spec=ImPlotSpec());    /* original C++ signature */
 @overload
 def plot_bars(label_id: str, xs: np.ndarray, ys: np.ndarray, bar_size: float, spec: Optional[Spec] = None) -> None:
-    """Python bindings defaults:
-    If spec is None, then its default value will be: Spec()
+    """Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
+
+    Python bindings defaults:
+        If spec is None, then its default value will be: Spec()
     """
     pass
 
@@ -1727,7 +1861,6 @@ def plot_bar_groups(
     """Plots a group of bars.
      - values should be a **1 dimension** numpy array of values.
      - label_ids should be a list of strings corresponding to bars labels
-
 
     Python bindings defaults:
         If spec is None, then its default value will be: Spec()
@@ -1743,8 +1876,10 @@ def plot_bar_groups(
 def plot_error_bars(
     label_id: str, xs: np.ndarray, ys: np.ndarray, err: np.ndarray, spec: Optional[Spec] = None
 ) -> None:
-    """Python bindings defaults:
-    If spec is None, then its default value will be: Spec()
+    """Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
+
+    Python bindings defaults:
+        If spec is None, then its default value will be: Spec()
     """
     pass
 
@@ -1753,8 +1888,10 @@ def plot_error_bars(
 def plot_error_bars(
     label_id: str, xs: np.ndarray, ys: np.ndarray, neg: np.ndarray, pos: np.ndarray, spec: Optional[Spec] = None
 ) -> None:
-    """Python bindings defaults:
-    If spec is None, then its default value will be: Spec()
+    """Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
+
+    Python bindings defaults:
+        If spec is None, then its default value will be: Spec()
     """
     pass
 
@@ -1772,15 +1909,16 @@ def plot_stems(
 # IMPLOT_TMP void PlotStems(const char* label_id, const T* xs, const T* ys, int count, double ref=0, const ImPlotSpec& spec=ImPlotSpec());    /* original C++ signature */
 @overload
 def plot_stems(label_id: str, xs: np.ndarray, ys: np.ndarray, ref: float = 0, spec: Optional[Spec] = None) -> None:
-    """Python bindings defaults:
-    If spec is None, then its default value will be: Spec()
+    """Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
+
+    Python bindings defaults:
+        If spec is None, then its default value will be: Spec()
     """
     pass
 
 # IMPLOT_TMP void PlotInfLines(const char* label_id, const T* values, int count, const ImPlotSpec& spec=ImPlotSpec());    /* original C++ signature */
 def plot_inf_lines(label_id: str, values: np.ndarray, spec: Optional[Spec] = None) -> None:
     """Plots infinite vertical or horizontal lines (e.g. for references or asymptotes).
-
 
     Python bindings defaults:
         If spec is None, then its default value will be: Spec()
@@ -1789,14 +1927,13 @@ def plot_inf_lines(label_id: str, values: np.ndarray, spec: Optional[Spec] = Non
 
 # Plots a pie chart. Center and radius are in plot units. #label_fmt can be set to None for no labels.
 # IMPLOT_TMP void PlotPieChart(const char* const label_ids[], const T* values, int count, double x, double y, double radius, const char* label_fmt="%.1f", double angle0=90, const ImPlotSpec& spec=ImPlotSpec());    /* original C++ signature */
-@overload
 def plot_pie_chart(
     label_ids: List[str],
     values: np.ndarray,
     x: float,
     y: float,
     radius: float,
-    label_fmt: str = "%.1",
+    label_fmt: str = "%.1f",
     angle0: float = 90,
     spec: Optional[Spec] = None,
 ) -> None:
@@ -1816,7 +1953,6 @@ def plot_histogram(
 ) -> float:
     """Plots a horizontal histogram. #bins can be a positive integer or an ImPlotBin_ method. If #range is left unspecified, the min/max of #values will be used as the range.
      Otherwise, outlier values outside of the range are not binned. The largest bin count or density is returned.
-
 
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
@@ -1838,6 +1974,7 @@ def plot_histogram_2d(
     """Plots two dimensional, bivariate histogram as a heatmap. #x_bins and #y_bins can be a positive integer or an ImPlotBin. If #range is left unspecified, the min/max of
      #xs an #ys will be used as the ranges. Otherwise, outlier values outside of range are not binned. The largest bin count or density is returned.
 
+    Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
 
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
@@ -1849,8 +1986,10 @@ def plot_histogram_2d(
 # Plots digital data. Digital plots do not respond to y drag or zoom, and are always referenced to the bottom of the plot.
 # IMPLOT_TMP void PlotDigital(const char* label_id, const T* xs, const T* ys, int count, const ImPlotSpec& spec=ImPlotSpec());    /* original C++ signature */
 def plot_digital(label_id: str, xs: np.ndarray, ys: np.ndarray, spec: Optional[Spec] = None) -> None:
-    """Python bindings defaults:
-    If spec is None, then its default value will be: Spec()
+    """Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).
+
+    Python bindings defaults:
+        If spec is None, then its default value will be: Spec()
     """
     pass
 
@@ -1868,7 +2007,6 @@ def plot_image(
     spec: Optional[Spec] = None,
 ) -> None:
     """Plots an axis-aligned image. #bounds_min/bounds_max are in plot coordinates (y-up) and #uv0/uv1 are in texture coordinates (y-down).
-
 
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
@@ -1888,7 +2026,6 @@ def plot_text(
 ) -> None:
     """Plots a centered text label at point x,y with an optional pixel offset. Text color can be changed with ImPlot::PushStyleColor(ImPlotCol_InlayText, ...).
 
-
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
             * pix_offset: ImVec2(0,0)
@@ -1899,7 +2036,6 @@ def plot_text(
 # IMPLOT_API void PlotDummy(const char* label_id, const ImPlotSpec& spec=ImPlotSpec());    /* original C++ signature */
 def plot_dummy(label_id: str, spec: Optional[Spec] = None) -> None:
     """Plots a dummy item (i.e. adds a legend entry colored by ImPlotCol_Line)
-
 
     Python bindings defaults:
         If spec is None, then its default value will be: Spec()
@@ -1912,7 +2048,7 @@ def plot_dummy(label_id: str, spec: Optional[Spec] = None) -> None:
 
 # The following can be used to render interactive elements and/or annotations.
 # Like the item plotting functions above, they apply to the current x and y
-# axes, which can be changed with `SetAxis/SetAxes`. These functions return True
+# axes, which can be changed with `set_axis/set_axes`. These functions return True
 # when user interaction causes the provided coordinates to change. Additional
 # user interactions can be retrieved through the optional output parameters.
 
@@ -2077,7 +2213,6 @@ def get_plot_size() -> ImVec2:
 def get_plot_mouse_pos(x_axis: Optional[ImAxis] = None, y_axis: Optional[ImAxis] = None) -> Point:
     """Returns the mouse position in x,y coordinates of the current plot. Passing IMPLOT_AUTO uses the current axes.
 
-
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
             * x_axis: IMPLOT_AUTO
@@ -2088,7 +2223,6 @@ def get_plot_mouse_pos(x_axis: Optional[ImAxis] = None, y_axis: Optional[ImAxis]
 # IMPLOT_API ImPlotRect GetPlotLimits(ImAxis x_axis = IMPLOT_AUTO, ImAxis y_axis = IMPLOT_AUTO);    /* original C++ signature */
 def get_plot_limits(x_axis: Optional[ImAxis] = None, y_axis: Optional[ImAxis] = None) -> Rect:
     """Returns the current plot axis range.
-
 
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
@@ -2121,7 +2255,6 @@ def is_plot_selected() -> bool:
 def get_plot_selection(x_axis: Optional[ImAxis] = None, y_axis: Optional[ImAxis] = None) -> Rect:
     """Returns the current plot box selection bounds. Passing IMPLOT_AUTO uses the current axes.
 
-
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
             * x_axis: IMPLOT_AUTO
@@ -2139,9 +2272,16 @@ def hide_next_item(hidden: bool = True, cond: Optional[Cond] = None) -> None:
     """Hides or shows the next plot item (i.e. as if it were toggled from the legend).
      Use ImPlotCond_Always if you need to forcefully set this every frame.
 
-
     Python bindings defaults:
         If cond is None, then its default value will be: Cond_Once
+    """
+    pass
+
+# IMPLOT_API bool IsItemHidden(const char* label_id);    /* original C++ signature */
+def is_item_hidden(label_id: str) -> bool:
+    """Returns True if the plot item #label_id in the current plot is hidden (i.e. toggled off from the legend or by HideNextItem).
+    Can be called before the item is submitted (e.g. to skip expensive work for a hidden item), in which case it reports
+    the state from the previous frame. Returns False for items that have never been submitted. See also IsLastItemHidden.
     """
     pass
 
@@ -2293,16 +2433,16 @@ def pop_style_color(count: int = 1) -> None:
     """Undo temporary style color modification(s). Undo multiple pushes at once by increasing count."""
     pass
 
-# IMPLOT_API void PushStyleVar(ImPlotStyleVar idx, float val);    /* original C++ signature */
-@overload
-def push_style_var(idx: StyleVar, val: float) -> None:
-    """Temporarily modify a style variable of float type. Don't forget to call PopStyleVar!"""
-    pass
-
 # IMPLOT_API void PushStyleVar(ImPlotStyleVar idx, int val);    /* original C++ signature */
 @overload
 def push_style_var(idx: StyleVar, val: int) -> None:
     """Temporarily modify a style variable of int type. Don't forget to call PopStyleVar!"""
+    pass
+
+# IMPLOT_API void PushStyleVar(ImPlotStyleVar idx, float val);    /* original C++ signature */
+@overload
+def push_style_var(idx: StyleVar, val: float) -> None:
+    """Temporarily modify a style variable of float type. Don't forget to call PopStyleVar!"""
     pass
 
 # IMPLOT_API void PushStyleVar(ImPlotStyleVar idx, const ImVec2& val);    /* original C++ signature */
@@ -2319,6 +2459,11 @@ def pop_style_var(count: int = 1) -> None:
 # IMPLOT_API ImVec4 GetLastItemColor();    /* original C++ signature */
 def get_last_item_color() -> ImVec4:
     """Gets the last item primary color (i.e. its legend icon color)"""
+    pass
+
+# IMPLOT_API bool IsLastItemHidden();    /* original C++ signature */
+def is_last_item_hidden() -> bool:
+    """Returns True if the last plot item is hidden (i.e. toggled off from the legend or by HideNextItem)."""
     pass
 
 # IMPLOT_API const char* GetStyleColorName(ImPlotCol idx);    /* original C++ signature */
@@ -2402,7 +2547,6 @@ def next_colormap_color() -> ImVec4:
 def get_colormap_size(cmap: Optional[Colormap] = None) -> int:
     """Returns the size of a colormap.
 
-
     Python bindings defaults:
         If cmap is None, then its default value will be: IMPLOT_AUTO
     """
@@ -2412,7 +2556,6 @@ def get_colormap_size(cmap: Optional[Colormap] = None) -> int:
 def get_colormap_color(idx: int, cmap: Optional[Colormap] = None) -> ImVec4:
     """Returns a color from a colormap given an index >= 0 (modulo will be performed).
 
-
     Python bindings defaults:
         If cmap is None, then its default value will be: IMPLOT_AUTO
     """
@@ -2421,7 +2564,6 @@ def get_colormap_color(idx: int, cmap: Optional[Colormap] = None) -> ImVec4:
 # IMPLOT_API ImVec4 SampleColormap(float t, ImPlotColormap cmap = IMPLOT_AUTO);    /* original C++ signature */
 def sample_colormap(t: float, cmap: Optional[Colormap] = None) -> ImVec4:
     """Sample a color from the current colormap given t between 0 and 1.
-
 
     Python bindings defaults:
         If cmap is None, then its default value will be: IMPLOT_AUTO
@@ -2440,7 +2582,6 @@ def colormap_scale(
 ) -> None:
     """Shows a vertical color scale with linear spaced ticks using the specified color map. Use double hashes to hide label (e.g. "##NoLabel"). If scale_min > scale_max, the scale to color mapping will be reversed.
 
-
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
             * size: ImVec2(0,0)
@@ -2454,7 +2595,6 @@ def colormap_slider(
 ) -> Tuple[bool, float]:
     """Shows a horizontal slider with a colormap gradient background. Optionally returns the color sampled at t in [0 1].
 
-
     Python bindings defaults:
         If cmap is None, then its default value will be: IMPLOT_AUTO
     """
@@ -2463,7 +2603,6 @@ def colormap_slider(
 # IMPLOT_API bool ColormapButton(const char* label, const ImVec2& size = ImVec2(0,0), ImPlotColormap cmap = IMPLOT_AUTO);    /* original C++ signature */
 def colormap_button(label: str, size: Optional[ImVec2Like] = None, cmap: Optional[Colormap] = None) -> bool:
     """Shows a button with a colormap gradient background.
-
 
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
@@ -2586,7 +2725,6 @@ def show_demo_window_maybe_docked(
 ) -> Optional[bool]:
     """Bundle: ShowDemoWindow_MaybeDocked is ShowDemoWindow, but can be used without creating an ImGui window.
 
-
     Python bindings defaults:
         If any of the params below is None, then its default value below will be used:
             * window_pos: ImVec2(0, 0)
@@ -2610,7 +2748,7 @@ def show_demo_window_maybe_docked(
 # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  AUTOGENERATED CODE END !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 ###############################################################################
-# MANUAL BINDINGS BELOW
+# Python helpers (manual bindings)
 ###############################################################################
 
 # Add a new colormap. The color data will be copied. The colormap can be used by pushing either the returned index or the
@@ -2635,7 +2773,7 @@ def setup_axis_ticks(
     n_ticks: int,
     labels: List[str] | None = None,
     keep_default: bool = False,
-):
+) -> None:
     pass
 
 # Sets an axis' ticks and optionally the labels for the next plot. To keep the default ticks, set #keep_default=true.
@@ -2646,7 +2784,7 @@ def setup_axis_ticks(
     values: List[float],
     labels: List[str] | None = None,
     keep_default: bool = False,
-):
+) -> None:
     pass
 
 # Plots a 2D heatmap chart. Values are expected to be in row-major order by default. Leave #scale_min and scale_max both at 0 for automatic color scaling, or set them to a predefined range. #label_fmt can be set to NULL for no labels.
@@ -2660,7 +2798,7 @@ def plot_heatmap(
     bounds_min: Point = Point(0, 0),
     bounds_max: Point = Point(1, 1),
     spec: Spec = Spec(),
-):
+) -> None:
     pass
 
 # ============================================================================

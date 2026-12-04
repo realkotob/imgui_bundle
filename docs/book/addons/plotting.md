@@ -78,19 +78,75 @@ In C++, enable ImPlot by setting `withImplot = true` in `ImmApp::AddOnsParams`.
 
 ::::
 
+````{note}
+**Plotting numpy arrays: arrays must share a dtype.**
+ImPlot's plot functions are templated on a single numeric type, so every numpy array
+passed to one plot call must have the same dtype. Mixing, for example, an integer array
+with a float array raises an error:
+
+```python
+xs = np.arange(100)               # int64
+ys = np.random.rand(100)          # float64
+
+# WRONG: int64 xs vs float64 ys -> raises a clear error
+implot.plot_scatter("s", xs, ys)
+
+# RIGHT: convert to a common dtype first
+implot.plot_scatter("s", xs.astype(ys.dtype), ys)
+```
+
+Mismatched dtypes raise an explicit error (naming both dtypes and the fix) instead of
+silently plotting garbage. The constraint is per call: you may use different dtypes
+across different plot calls. It applies to every multi-array function in `implot` and
+`implot3d`. See [issue #467](https://github.com/pthom/imgui_bundle/issues/467).
+````
+
+### Python: context managers (implot_ctx)
+
+In Python, `implot_ctx` provides context managers that pair each
+`implot.begin_*()` / `push_*()` call with its matching `end_*()` / `pop_*()`:
+
+```python
+from imgui_bundle import implot, implot_ctx, immapp
+import numpy as np
+
+x = np.arange(0, 10, 0.1)
+y = np.sin(x)
+
+def gui():
+    with implot_ctx.begin_plot("My Plot") as plot:
+        if plot:  # the plot may be collapsed or clipped: always test it
+            implot.plot_line("sin(x)", x, y)
+
+immapp.run(gui, with_implot=True)
+```
+
+`implot_ctx.begin_plot` and `begin_subplots` return an object that must be
+truth-tested before drawing. The `push_*` context managers
+(`push_style_color`, `push_style_var`, `push_colormap`, `push_plot_clip_rect`)
+need no test: they simply pop automatically.
+
+```{note}
+`imgui_ctx` offers the same facility for the `imgui.begin_*()` functions.
+Both are demonstrated in the explorer's demos (Python specifics):
+*demo_python_context_manager*.
+```
+
 ### Full Demo
 
 ::::{card}
-:link: https://traineq.org/ImGuiBundle/emscripten/bin/demo_implot.html
+:link: https://pthom.github.io/imgui_explorer/?lib=implot
 ```{figure} ../images/implot_demo.webp
 :width: 350
 ImPlot demo showcasing various plot types and features.
 ```
 ::::
 
-- [Try online](https://traineq.org/ImGuiBundle/emscripten/bin/demo_implot.html)
+- [Try online](https://pthom.github.io/imgui_explorer/?lib=implot):
+  the explorer shows each demo running side by side with its code (Python or C++),
+  so it can be used as a reference when writing your own plots.
 
-- Python demo code: [implot_demo.py](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_implot/implot_demo.py)
+- Python demo code: [implot_demo.py](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_imgui_explorer/implot_demo.py)
 - C++ demo code: [implot_demo.cpp](https://github.com/epezent/implot/blob/master/implot_demo.cpp)
 
 ### Documented APIs
@@ -187,11 +243,11 @@ In C++, enable ImPlot3D by setting `withImplot3d = true` in `ImmApp::AddOnsParam
 
 ### Full Demo
 
-The full demo for ImPlot3D is available online together with ImPlot's full demo.
+The full demo for ImPlot3D is available online.
 
-[Try online](https://traineq.org/ImGuiBundle/emscripten/bin/demo_implot.html)
+[Try online](https://pthom.github.io/imgui_explorer/?lib=implot3d)
 
-- Python demo code: [implot3d_demo.py](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_implot3d/implot3d_demo.py)
+- Python demo code: [implot3d_demo.py](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_imgui_explorer/implot3d_demo.py)
 - C++ demo code: [implot3d_demo.cpp](https://github.com/brenocq/implot3d/blob/main/implot3d_demo.cpp)
 
 ### Documented APIs

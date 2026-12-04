@@ -8,6 +8,10 @@ on:
   push:
 
 
+# The token reads only; a job that publishes asks for more
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Automation Test
@@ -20,8 +24,9 @@ jobs:
         # this does not work under macos-latest (may be "Off-screen Mesa" could help)
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          persist-credentials: false
           submodules: recursive
 
       - name: install libglfw3-dev xorg-dev & start Xvfb (ubuntu only)
@@ -30,11 +35,11 @@ jobs:
           sudo apt-get update && sudo apt-get install -y xorg-dev libgl1-mesa-dev libglfw3-dev libglew-dev
           sudo apt-get install -y xvfb
           sudo apt-get install -y libglfw3-dev
-          Xvfb :99 &
+          Xvfb :99 -screen 0 1920x1080x24 &
           echo "DISPLAY=:99.0" >> $GITHUB_ENV
 
       #      - name: Setup interactive tmate session
-      #        uses: mxschmitt/action-tmate@v3
+      #        uses: mxschmitt/action-tmate@35b54afac29c97fb54faba5b513f8fbd1882f113  # v3.9
 
       - name: Build C++ automation app
         shell: bash
@@ -84,3 +89,35 @@ jobs:
         run: |
           cd .github/ci_automation_tests/build
           ./ci_automation_test_app_bundle
+
+      - name: Run imgui-node-editor tests (nixes)
+        shell: bash
+        if: ${{ matrix.platform != 'windows-latest' }}
+        run: |
+          cd .github/ci_automation_tests/build
+          ./ci_node_editor_tests --auto
+
+      # Same tests with multi-viewports (windows and popups that leave the application window become OS windows).
+      # Xvfb runs without a window manager: allowed to fail until it has proved reliable there.
+      - name: Run imgui-node-editor tests with multi-viewports (nixes)
+        shell: bash
+        if: ${{ matrix.platform != 'windows-latest' }}
+        continue-on-error: true
+        run: |
+          cd .github/ci_automation_tests/build
+          ./ci_node_editor_tests --auto --viewports
+
+      - name: Run the wheel claims tests of the zoomable widgets (nixes)
+        shell: bash
+        if: ${{ matrix.platform != 'windows-latest' }}
+        run: |
+          cd .github/ci_automation_tests/build
+          ./ci_wheel_claims_tests
+
+      - name: Upload the screenshots of the imgui-node-editor tests
+        if: ${{ always() && matrix.platform != 'windows-latest' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: node_editor_tests_captures
+          path: .github/ci_automation_tests/build/node_editor_tests_captures
+          if-no-files-found: ignore

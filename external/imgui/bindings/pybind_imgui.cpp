@@ -30,52 +30,78 @@ using uint = unsigned int;
 using uchar = unsigned char;
 
 
-namespace nanobind { namespace detail {
+// ----------------------------------------------------------------------------------------------
+// Python callables for the ImGuiPlatformIO callbacks (clipboard, open in shell)
+// ----------------------------------------------------------------------------------------------
+// These fields are C function pointers, which cannot capture a Python callable. Instead, the
+// Python callable is stored in a static slot, and a fixed trampoline is installed in the field.
+// (single-context by design, like imgui's own clipboard state)
+// The bindings are in litgen_options_imgui.py (custom bindings on ImGuiPlatformIO).
+// The slots are allocated once and never destroyed: a static nb::object would be destroyed at process exit, after
+// Py_Finalize (segfault if it still holds a reference). They are emptied by an atexit handler (see below), and being
+// immortal they stay harmless even if something fills them again after that handler ran.
+static nb::object& g_py_get_clipboard = *new nb::object();   // Callable[[Context], str], or None
+static nb::object& g_py_set_clipboard = *new nb::object();   // Callable[[Context, str], None], or None
+static nb::object& g_py_open_in_shell = *new nb::object();   // Callable[[Context, str], bool], or None
 
-// Publish ImGuiNpBuffer as a 1D numpy array of bytes
-// (only valid from C++ to Python, used to transfer buffers from C++ to Python)
-template <>
-struct type_caster<ImGuiNpBuffer> {
-    NB_TYPE_CASTER(ImGuiNpBuffer, const_name("numpy.array"))
+// Store a Python callable (or None) in one of the slots above.
+// A cleanup registered with Python's atexit empties the slots, so that the callables are released while the interpreter is alive.
+static void PyPlatformIOCallbacks_Set(nb::object& slot, nb::object f)
+{
+    static bool cleanup_registered = false;
+    if (!cleanup_registered)
+    {
+        nb::module_::import_("atexit").attr("register")(nb::cpp_function([]() {
+            g_py_get_clipboard.reset();
+            g_py_set_clipboard.reset();
+            g_py_open_in_shell.reset();
+        }));
+        cleanup_registered = true;
+    }
+    slot = f.is_none() ? nb::object() : f;
+}
 
-    bool from_python(handle /*src*/, uint8_t /*flags*/, cleanup_list * /*cleanup*/) noexcept {
-        // Not supporting Python->C++ conversion for now.
+// imgui is not exception-safe: an exception raised by a Python callback (or by a wrong return type) must not unwind
+// through its frames. It is reported like an exception in a destructor ("Exception ignored in...") and a neutral value is returned.
+template <typename Fn, typename R>
+static R PyPlatformIOCallbacks_Guarded(const char* where, R value_on_error, Fn&& fn)
+{
+    try { return fn(); }
+    catch (nb::python_error& e) { e.discard_as_unraisable(where); }
+    catch (const std::exception& e) { PyErr_SetString(PyExc_TypeError, e.what()); nb::python_error().discard_as_unraisable(where); }
+    return value_on_error;
+}
+
+static const char* PyGetClipboardTextTrampoline(ImGuiContext* ctx)
+{
+    // The returned text is copied by imgui right away; this buffer keeps it alive until then.
+    static std::string buffer;
+    buffer.clear();
+    if (g_py_get_clipboard.is_valid())
+        buffer = PyPlatformIOCallbacks_Guarded("platform_get_clipboard_text_fn", std::string(), [&]() {
+            nb::object r = g_py_get_clipboard(nb::cast(ctx, nb::rv_policy::reference));
+            return r.is_none() ? std::string() : nb::cast<std::string>(r);
+        });
+    return buffer.c_str();
+}
+static void PySetClipboardTextTrampoline(ImGuiContext* ctx, const char* text)
+{
+    if (g_py_set_clipboard.is_valid())
+        PyPlatformIOCallbacks_Guarded("platform_set_clipboard_text_fn", 0, [&]() {
+            g_py_set_clipboard(nb::cast(ctx, nb::rv_policy::reference), text ? text : "");
+            return 0;
+        });
+}
+static bool PyOpenInShellTrampoline(ImGuiContext* ctx, const char* path)
+{
+    if (!g_py_open_in_shell.is_valid())
         return false;
-    }
+    return PyPlatformIOCallbacks_Guarded("platform_open_in_shell_fn", false, [&]() {
+        nb::object r = g_py_open_in_shell(nb::cast(ctx, nb::rv_policy::reference), path ? path : "");
+        return r.is_none() ? true : nb::cast<bool>(r);  // a callback without a return statement is taken as a success
+    });
+}
 
-    static handle from_cpp(const ImGuiNpBuffer &buf, rv_policy policy, cleanup_list *cleanup) noexcept {
-        try {
-            // Only allow reference policies since memory is owned by C++
-            if (policy != rv_policy::reference
-                && policy != rv_policy::reference_internal
-                && policy != rv_policy::automatic
-                && policy != rv_policy::automatic_reference
-                )
-            {
-                throw std::runtime_error("ImGuiNpBuffer only supports reference policies since memory is owned by C++");
-            }
-
-            nb::handle no_owner = {};
-
-            nb::ndarray<uint8_t> array = nb::ndarray<uint8_t>(
-                buf.Data,
-                {(size_t)buf.Size},
-                no_owner,  // no owner, as lifetime is managed on C++
-                {(int64_t)1},
-                nb::dtype<uint8_t>(),
-                0, 0, 'C'
-            );
-
-            return nb::detail::ndarray_export(array.handle(), nb::numpy::value, policy, cleanup);
-        }
-        catch (const std::exception& e) {
-            PyErr_WarnFormat(PyExc_Warning, 1, "ImGuiNpBuffer caster from_cpp exception: %s", e.what());
-            return {};
-        }
-    }
-};
-
-}} // namespace nanobind::detail
 
 // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  AUTOGENERATED CODE !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 // <litgen_glue_code>  // Autogenerated code below! Do not edit!
@@ -119,25 +145,6 @@ void py_init_module_imgui_main(nb::module_& m)
         .def(nb::init<>())
         .def(nb::init<float, float>(),
             nb::arg("_x"), nb::arg("_y"))
-        .def("__getitem__",
-            nb::overload_cast<size_t>(&ImVec2::operator[]),
-            nb::arg("idx"),
-            "(private API)\n\n We very rarely use this [] operator, so the assert overhead is fine.",
-            nb::rv_policy::reference)
-        .def("__getitem__",
-            nb::overload_cast<size_t>(&ImVec2::operator[], nb::const_),
-            nb::arg("idx"),
-            "(private API)")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("to_dict",
-            &ImVec2::to_dict, "(private API)")
-        .def_static("from_dict",
-            &ImVec2::from_dict,
-            nb::arg("d"),
-            "(private API)")
-        // #endif
-        //
         .def("__copy__",  [](const ImVec2 &self) {
             return ImVec2(self);
         })    ;
@@ -152,6 +159,17 @@ void py_init_module_imgui_main(nb::module_& m)
         else if (idx == 1) self.y = value;
         else throw std::out_of_range("Index out of range for ImVec2");
     });
+    pyClassImVec2.def("to_dict",
+        [](const ImVec2& self) -> std::map<std::string, float> { return {{"x", self.x}, {"y", self.y}}; },
+        "Convert to a dict with keys x, y");
+    pyClassImVec2.def_static("from_dict",
+        [](const std::map<std::string, float>& d) -> ImVec2 {
+            for (const char* k : {"x", "y"})
+                if (d.find(k) == d.end())
+                    throw std::invalid_argument(std::string("ImVec2.from_dict: missing key ") + k);
+            return ImVec2(d.at("x"), d.at("y"));
+        },
+        nb::arg("d"), "Create from a dict with keys x, y");
 
 
 
@@ -166,16 +184,6 @@ void py_init_module_imgui_main(nb::module_& m)
         .def(nb::init<>())
         .def(nb::init<float, float, float, float>(),
             nb::arg("_x"), nb::arg("_y"), nb::arg("_z"), nb::arg("_w"))
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("to_dict",
-            &ImVec4::to_dict, "(private API)")
-        .def_static("from_dict",
-            &ImVec4::from_dict,
-            nb::arg("d"),
-            "(private API)")
-        // #endif
-        //
         .def("__copy__",  [](const ImVec4 &self) {
             return ImVec4(self);
         })    ;
@@ -194,6 +202,17 @@ void py_init_module_imgui_main(nb::module_& m)
         else if (idx == 3) self.w = value;
         else throw std::out_of_range("Index out of range for ImVec4");
     });
+    pyClassImVec4.def("to_dict",
+        [](const ImVec4& self) -> std::map<std::string, float> { return {{"x", self.x}, {"y", self.y}, {"z", self.z}, {"w", self.w}}; },
+        "Convert to a dict with keys x, y, z, w");
+    pyClassImVec4.def_static("from_dict",
+        [](const std::map<std::string, float>& d) -> ImVec4 {
+            for (const char* k : {"x", "y", "z", "w"})
+                if (d.find(k) == d.end())
+                    throw std::invalid_argument(std::string("ImVec4.from_dict: missing key ") + k);
+            return ImVec4(d.at("x"), d.at("y"), d.at("z"), d.at("w"));
+        },
+        nb::arg("d"), "Create from a dict with keys x, y, z, w");
 
 
 
@@ -225,7 +244,7 @@ void py_init_module_imgui_main(nb::module_& m)
         ImGui::GetCurrentContext, nb::rv_policy::reference);
 
     m.def("set_current_context",
-        ImGui::SetCurrentContext, nb::arg("ctx"));
+        ImGui::SetCurrentContext, nb::arg("ctx").none());
 
     m.def("get_io",
         nb::overload_cast<>(ImGui::GetIO),
@@ -435,7 +454,9 @@ void py_init_module_imgui_main(nb::module_& m)
             };
 
             return Begin_adapt_modifiable_immutable_to_return(name, p_open, flags);
-        },     nb::arg("name"), nb::arg("p_open").none() = nb::none(), nb::arg("flags") = 0);
+        },
+        nb::arg("name"), nb::arg("p_open").none() = nb::none(), nb::arg("flags") = 0,
+        "Python: returns (expanded, p_open): p_open becomes False when the close button is clicked. Without a close button, `begin_simple()` returns expanded alone.");
 
     m.def("end",
         ImGui::End);
@@ -592,31 +613,15 @@ void py_init_module_imgui_main(nb::module_& m)
         nb::arg("pos"), nb::arg("cond") = 0,
         "(not recommended) set current window position - call within Begin()/End(). prefer using SetNextWindowPos(), as this may incur tearing and side-effects.");
 
-    m.def("set_window_size",
-        nb::overload_cast<const ImVec2 &, ImGuiCond>(ImGui::SetWindowSize),
-        nb::arg("size"), nb::arg("cond") = 0,
-        "(not recommended) set current window size - call within Begin()/End(). set to ImVec2(0, 0) to force an auto-fit. prefer using SetNextWindowSize(), as this may incur tearing and minor side-effects.");
-
-    m.def("set_window_collapsed",
-        nb::overload_cast<bool, ImGuiCond>(ImGui::SetWindowCollapsed),
-        nb::arg("collapsed"), nb::arg("cond") = 0,
-        "(not recommended) set current window collapsed state. prefer using SetNextWindowCollapsed().");
-
-    m.def("set_window_focus",
-        []()
-        {
-            auto SetWindowFocus_adapt_force_lambda = []()
-            {
-                ImGui::SetWindowFocus();
-            };
-
-            SetWindowFocus_adapt_force_lambda();
-        },     "(not recommended) set current window to be focused / top-most. prefer using SetNextWindowFocus().");
-
     m.def("set_window_pos",
         nb::overload_cast<const char *, const ImVec2 &, ImGuiCond>(ImGui::SetWindowPos),
         nb::arg("name"), nb::arg("pos"), nb::arg("cond") = 0,
         "set named window position.");
+
+    m.def("set_window_size",
+        nb::overload_cast<const ImVec2 &, ImGuiCond>(ImGui::SetWindowSize),
+        nb::arg("size"), nb::arg("cond") = 0,
+        "(not recommended) set current window size - call within Begin()/End(). set to ImVec2(0, 0) to force an auto-fit. prefer using SetNextWindowSize(), as this may incur tearing and minor side-effects.");
 
     m.def("set_window_size",
         nb::overload_cast<const char *, const ImVec2 &, ImGuiCond>(ImGui::SetWindowSize),
@@ -624,26 +629,14 @@ void py_init_module_imgui_main(nb::module_& m)
         "set named window size. set axis to 0.0 to force an auto-fit on this axis.");
 
     m.def("set_window_collapsed",
+        nb::overload_cast<bool, ImGuiCond>(ImGui::SetWindowCollapsed),
+        nb::arg("collapsed"), nb::arg("cond") = 0,
+        "(not recommended) set current window collapsed state. prefer using SetNextWindowCollapsed().");
+
+    m.def("set_window_collapsed",
         nb::overload_cast<const char *, bool, ImGuiCond>(ImGui::SetWindowCollapsed),
         nb::arg("name"), nb::arg("collapsed"), nb::arg("cond") = 0,
         "set named window collapsed state");
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
-    //
-
-    m.def("set_window_focus",
-        [](std::optional<std::string> name)
-        {
-            auto SetWindowFocus_adapt_force_lambda = [](std::optional<std::string> name)
-            {
-                ImGui::SetWindowFocus(name);
-            };
-
-            SetWindowFocus_adapt_force_lambda(name);
-        },
-        nb::arg("name").none(),
-        "// set named window to be focused / top-most. use None to remove focus.");
-    // #endif
-    //
 
     m.def("get_scroll_x",
         ImGui::GetScrollX, "get scrolling amount [0 .. GetScrollMaxX()]");
@@ -686,15 +679,11 @@ void py_init_module_imgui_main(nb::module_& m)
         nb::overload_cast<float, float>(ImGui::SetScrollFromPosY),
         nb::arg("local_y"), nb::arg("center_y_ratio") = 0.5f,
         "adjust scrolling amount to make given position visible. Generally GetCursorStartPos() + offset to compute a valid position.");
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
-    //
 
     m.def("push_font",
-        nb::overload_cast<std::optional<ImFont*>, float>(ImGui::PushFont),
+        nb::overload_cast<ImFont *, float>(ImGui::PushFont),
         nb::arg("font").none(), nb::arg("font_size_base_unscaled"),
         "Use None as a shortcut to keep current font. Use 0.0 to keep current size.");
-    // #endif
-    //
 
     m.def("pop_font",
         ImGui::PopFont);
@@ -890,11 +879,6 @@ void py_init_module_imgui_main(nb::module_& m)
         "push string into the ID stack (will hash string).");
 
     m.def("push_id",
-        nb::overload_cast<const char *, const char *>(ImGui::PushID),
-        nb::arg("str_id_begin"), nb::arg("str_id_end"),
-        "push string into the ID stack (will hash string).");
-
-    m.def("push_id",
         nb::overload_cast<const void *>(ImGui::PushID),
         nb::arg("ptr_id"),
         "push pointer into the ID stack (will hash pointer).");
@@ -913,30 +897,23 @@ void py_init_module_imgui_main(nb::module_& m)
         "calculate unique ID (hash of whole ID stack + given parameter). e.g. if you want to query into ImGuiStorage yourself");
 
     m.def("get_id",
-        nb::overload_cast<const char *, const char *>(ImGui::GetID), nb::arg("str_id_begin"), nb::arg("str_id_end"));
-
-    m.def("get_id",
         nb::overload_cast<const void *>(ImGui::GetID), nb::arg("ptr_id"));
 
     m.def("get_id",
         nb::overload_cast<int>(ImGui::GetID), nb::arg("int_id"));
 
     m.def("text_unformatted",
-        [](const char * text, std::optional<std::string> text_end = std::nullopt)
+        [](const char * text)
         {
-            auto TextUnformatted_adapt_const_char_pointer_with_default_null = [](const char * text, std::optional<std::string> text_end = std::nullopt)
+            auto TextUnformatted_adapt_text_end_params = [](const char * text)
             {
-                const char * text_end_adapt_default_null = nullptr;
-                if (text_end.has_value())
-                    text_end_adapt_default_null = text_end.value().c_str();
-
-                ImGui::TextUnformatted(text, text_end_adapt_default_null);
+                ImGui::TextUnformatted(text, NULL);
             };
 
-            TextUnformatted_adapt_const_char_pointer_with_default_null(text, text_end);
+            TextUnformatted_adapt_text_end_params(text);
         },
-        nb::arg("text"), nb::arg("text_end").none() = nb::none(),
-        "raw text without formatting. Roughly equivalent to Text(\"%s\", text) but: A) doesn't require null terminated string if 'text_end' is specified, B) it's faster, no memory copy is done, no buffer size limits, recommended for long chunks of text.");
+        nb::arg("text"),
+        "raw text without formatting. Practically equivalent to 'Text(\"%s\", text)' but doesn't require null terminated string if 'text_end' is specified.");
 
     m.def("text",
         [](const char * fmt)
@@ -1548,27 +1525,6 @@ void py_init_module_imgui_main(nb::module_& m)
         nb::arg("label"), nb::arg("v"), nb::arg("v_min"), nb::arg("v_max"), nb::arg("format") = "%.3f", nb::arg("flags") = 0,
         "adjust format to decorate the value with a prefix or a suffix for in-slider labels or unit display.");
 
-    m.def("slider_float2",
-        [](const char * label, std::array<float, 2> v, float v_min, float v_max, const char * format = "%.3f", ImGuiSliderFlags flags = 0) -> std::tuple<bool, std::array<float, 2>>
-        {
-            auto SliderFloat2_adapt_modifiable_immutable_to_return = [](const char * label, std::array<float, 2> v, float v_min, float v_max, const char * format = "%.3f", ImGuiSliderFlags flags = 0) -> std::tuple<bool, std::array<float, 2>>
-            {
-                float * v_adapt_modifiable = v.data();
-
-                bool r = ImGui::SliderFloat2(label, v_adapt_modifiable, v_min, v_max, format, flags);
-                return std::make_tuple(r, v);
-            };
-
-            return SliderFloat2_adapt_modifiable_immutable_to_return(label, v, v_min, v_max, format, flags);
-        },     nb::arg("label"), nb::arg("v"), nb::arg("v_min"), nb::arg("v_max"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
-    //
-
-    m.def("slider_float2",
-        nb::overload_cast<const char *, ImVec2, float, float, const char *, ImGuiSliderFlags>(ImGui::SliderFloat2), nb::arg("label"), nb::arg("v"), nb::arg("v_min"), nb::arg("v_max"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
-    // #endif
-    //
-
     m.def("slider_float3",
         [](const char * label, std::array<float, 3> v, float v_min, float v_max, const char * format = "%.3f", ImGuiSliderFlags flags = 0) -> std::tuple<bool, std::array<float, 3>>
         {
@@ -1582,27 +1538,6 @@ void py_init_module_imgui_main(nb::module_& m)
 
             return SliderFloat3_adapt_modifiable_immutable_to_return(label, v, v_min, v_max, format, flags);
         },     nb::arg("label"), nb::arg("v"), nb::arg("v_min"), nb::arg("v_max"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
-
-    m.def("slider_float4",
-        [](const char * label, std::array<float, 4> v, float v_min, float v_max, const char * format = "%.3f", ImGuiSliderFlags flags = 0) -> std::tuple<bool, std::array<float, 4>>
-        {
-            auto SliderFloat4_adapt_modifiable_immutable_to_return = [](const char * label, std::array<float, 4> v, float v_min, float v_max, const char * format = "%.3f", ImGuiSliderFlags flags = 0) -> std::tuple<bool, std::array<float, 4>>
-            {
-                float * v_adapt_modifiable = v.data();
-
-                bool r = ImGui::SliderFloat4(label, v_adapt_modifiable, v_min, v_max, format, flags);
-                return std::make_tuple(r, v);
-            };
-
-            return SliderFloat4_adapt_modifiable_immutable_to_return(label, v, v_min, v_max, format, flags);
-        },     nb::arg("label"), nb::arg("v"), nb::arg("v_min"), nb::arg("v_max"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
-    //
-
-    m.def("slider_float4",
-        nb::overload_cast<const char *, ImVec4, float, float, const char *, ImGuiSliderFlags>(ImGui::SliderFloat4), nb::arg("label"), nb::arg("v"), nb::arg("v_min"), nb::arg("v_max"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
-    // #endif
-    //
 
     m.def("slider_angle",
         [](const char * label, float v_rad, float v_degrees_min = -360.0f, float v_degrees_max = +360.0f, const char * format = "%.0f deg", ImGuiSliderFlags flags = 0) -> std::tuple<bool, float>
@@ -1764,27 +1699,6 @@ void py_init_module_imgui_main(nb::module_& m)
             return InputFloat_adapt_modifiable_immutable_to_return(label, v, step, step_fast, format, flags);
         },     nb::arg("label"), nb::arg("v"), nb::arg("step") = 0.0f, nb::arg("step_fast") = 0.0f, nb::arg("format") = "%.3f", nb::arg("flags") = 0);
 
-    m.def("input_float2",
-        [](const char * label, std::array<float, 2> v, const char * format = "%.3f", ImGuiInputTextFlags flags = 0) -> std::tuple<bool, std::array<float, 2>>
-        {
-            auto InputFloat2_adapt_modifiable_immutable_to_return = [](const char * label, std::array<float, 2> v, const char * format = "%.3f", ImGuiInputTextFlags flags = 0) -> std::tuple<bool, std::array<float, 2>>
-            {
-                float * v_adapt_modifiable = v.data();
-
-                bool r = ImGui::InputFloat2(label, v_adapt_modifiable, format, flags);
-                return std::make_tuple(r, v);
-            };
-
-            return InputFloat2_adapt_modifiable_immutable_to_return(label, v, format, flags);
-        },     nb::arg("label"), nb::arg("v"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
-    //
-
-    m.def("input_float2",
-        nb::overload_cast<const char *, ImVec2, const char *, ImGuiInputTextFlags>(ImGui::InputFloat2), nb::arg("label"), nb::arg("v"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
-    // #endif
-    //
-
     m.def("input_float3",
         [](const char * label, std::array<float, 3> v, const char * format = "%.3f", ImGuiInputTextFlags flags = 0) -> std::tuple<bool, std::array<float, 3>>
         {
@@ -1798,27 +1712,6 @@ void py_init_module_imgui_main(nb::module_& m)
 
             return InputFloat3_adapt_modifiable_immutable_to_return(label, v, format, flags);
         },     nb::arg("label"), nb::arg("v"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
-
-    m.def("input_float4",
-        [](const char * label, std::array<float, 4> v, const char * format = "%.3f", ImGuiInputTextFlags flags = 0) -> std::tuple<bool, std::array<float, 4>>
-        {
-            auto InputFloat4_adapt_modifiable_immutable_to_return = [](const char * label, std::array<float, 4> v, const char * format = "%.3f", ImGuiInputTextFlags flags = 0) -> std::tuple<bool, std::array<float, 4>>
-            {
-                float * v_adapt_modifiable = v.data();
-
-                bool r = ImGui::InputFloat4(label, v_adapt_modifiable, format, flags);
-                return std::make_tuple(r, v);
-            };
-
-            return InputFloat4_adapt_modifiable_immutable_to_return(label, v, format, flags);
-        },     nb::arg("label"), nb::arg("v"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
-    //
-
-    m.def("input_float4",
-        nb::overload_cast<const char *, ImVec4, const char *, ImGuiInputTextFlags>(ImGui::InputFloat4), nb::arg("label"), nb::arg("v"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
-    // #endif
-    //
 
     m.def("input_int",
         [](const char * label, int v, int step = 1, int step_fast = 100, ImGuiInputTextFlags flags = 0) -> std::tuple<bool, int>
@@ -1922,82 +1815,6 @@ void py_init_module_imgui_main(nb::module_& m)
             return InputScalarN_adapt_const_char_pointer_with_default_null(label, data_type, p_data, components, p_step, p_step_fast, format, flags);
         },     nb::arg("label"), nb::arg("data_type"), nb::arg("p_data"), nb::arg("components"), nb::arg("p_step") = nb::none(), nb::arg("p_step_fast") = nb::none(), nb::arg("format").none() = nb::none(), nb::arg("flags") = 0);
 
-    m.def("color_edit3",
-        [](const char * label, std::array<float, 3> col, ImGuiColorEditFlags flags = 0) -> std::tuple<bool, std::array<float, 3>>
-        {
-            auto ColorEdit3_adapt_modifiable_immutable_to_return = [](const char * label, std::array<float, 3> col, ImGuiColorEditFlags flags = 0) -> std::tuple<bool, std::array<float, 3>>
-            {
-                float * col_adapt_modifiable = col.data();
-
-                bool r = ImGui::ColorEdit3(label, col_adapt_modifiable, flags);
-                return std::make_tuple(r, col);
-            };
-
-            return ColorEdit3_adapt_modifiable_immutable_to_return(label, col, flags);
-        },     nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0);
-
-    m.def("color_edit4",
-        [](const char * label, std::array<float, 4> col, ImGuiColorEditFlags flags = 0) -> std::tuple<bool, std::array<float, 4>>
-        {
-            auto ColorEdit4_adapt_modifiable_immutable_to_return = [](const char * label, std::array<float, 4> col, ImGuiColorEditFlags flags = 0) -> std::tuple<bool, std::array<float, 4>>
-            {
-                float * col_adapt_modifiable = col.data();
-
-                bool r = ImGui::ColorEdit4(label, col_adapt_modifiable, flags);
-                return std::make_tuple(r, col);
-            };
-
-            return ColorEdit4_adapt_modifiable_immutable_to_return(label, col, flags);
-        },     nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0);
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
-    //
-
-    m.def("color_edit4",
-        nb::overload_cast<const std::string &, ImVec4, ImGuiColorEditFlags>(ImGui::ColorEdit4), nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0);
-
-    m.def("color_edit3",
-        nb::overload_cast<const std::string &, ImVec4, ImGuiColorEditFlags>(ImGui::ColorEdit3), nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0);
-    // #endif
-    //
-
-    m.def("color_picker3",
-        [](const char * label, std::array<float, 3> col, ImGuiColorEditFlags flags = 0) -> std::tuple<bool, std::array<float, 3>>
-        {
-            auto ColorPicker3_adapt_modifiable_immutable_to_return = [](const char * label, std::array<float, 3> col, ImGuiColorEditFlags flags = 0) -> std::tuple<bool, std::array<float, 3>>
-            {
-                float * col_adapt_modifiable = col.data();
-
-                bool r = ImGui::ColorPicker3(label, col_adapt_modifiable, flags);
-                return std::make_tuple(r, col);
-            };
-
-            return ColorPicker3_adapt_modifiable_immutable_to_return(label, col, flags);
-        },     nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0);
-
-    m.def("color_picker4",
-        [](const char * label, std::array<float, 4> col, ImGuiColorEditFlags flags = 0, const float * ref_col = NULL) -> std::tuple<bool, std::array<float, 4>>
-        {
-            auto ColorPicker4_adapt_modifiable_immutable_to_return = [](const char * label, std::array<float, 4> col, ImGuiColorEditFlags flags = 0, const float * ref_col = NULL) -> std::tuple<bool, std::array<float, 4>>
-            {
-                float * col_adapt_modifiable = col.data();
-
-                bool r = ImGui::ColorPicker4(label, col_adapt_modifiable, flags, ref_col);
-                return std::make_tuple(r, col);
-            };
-
-            return ColorPicker4_adapt_modifiable_immutable_to_return(label, col, flags, ref_col);
-        },     nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0, nb::arg("ref_col") = nb::none());
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
-    //
-
-    m.def("color_picker3",
-        nb::overload_cast<const char *, ImVec4, ImGuiColorEditFlags>(ImGui::ColorPicker3), nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0);
-
-    m.def("color_picker4",
-        nb::overload_cast<const std::string &, ImVec4, ImGuiColorEditFlags, std::optional<ImVec4>>(ImGui::ColorPicker4), nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0, nb::arg("ref_col").none() = nb::none());
-    // #endif
-    //
-
     m.def("color_button",
         [](const char * desc_id, const ImVec4 & col, ImGuiColorEditFlags flags = 0, const std::optional<const ImVec2> & size = std::nullopt) -> bool
         {
@@ -2019,11 +1836,6 @@ void py_init_module_imgui_main(nb::module_& m)
         },
         nb::arg("desc_id"), nb::arg("col"), nb::arg("flags") = 0, nb::arg("size").none() = nb::none(),
         "Python bindings defaults:\n    If size is None, then its default value will be: ImVec2(0, 0)\n\n display a color square/button, hover for details, return True when pressed.");
-
-    m.def("set_color_edit_options",
-        ImGui::SetColorEditOptions,
-        nb::arg("flags"),
-        "initialize current options (generally on application startup) if you want to select a default format, picker type, etc. User will be able to change many settings, unless you pass the _NoOptions flag to your calls.");
 
     m.def("tree_node",
         nb::overload_cast<const char *>(ImGui::TreeNode), nb::arg("label"));
@@ -2132,7 +1944,7 @@ void py_init_module_imgui_main(nb::module_& m)
 
     m.def("tree_node_get_open",
         ImGui::TreeNodeGetOpen,
-        nb::arg("storage_id"),
+        nb::arg("storage_id"), nb::arg("flags") = 0,
         "retrieve tree node open/close state.");
 
     m.def("selectable",
@@ -2234,7 +2046,7 @@ void py_init_module_imgui_main(nb::module_& m)
             auto PlotLines_adapt_c_buffers = [](const char * label, nb::ndarray<nb::ro> & values, int values_offset = 0, const char * overlay_text = NULL, float scale_min = FLT_MAX, float scale_max = FLT_MAX, ImVec2 graph_size = ImVec2(0, 0), int stride = -1)
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2295,7 +2107,7 @@ void py_init_module_imgui_main(nb::module_& m)
             auto PlotHistogram_adapt_c_buffers = [](const char * label, nb::ndarray<nb::ro> & values, int values_offset = 0, const char * overlay_text = NULL, float scale_min = FLT_MAX, float scale_max = FLT_MAX, ImVec2 graph_size = ImVec2(0, 0), int stride = -1)
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2393,28 +2205,6 @@ void py_init_module_imgui_main(nb::module_& m)
 
     m.def("end_menu",
         ImGui::EndMenu, "only call EndMenu() if BeginMenu() returns True!");
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
-    //
-
-    m.def("menu_item_simple",
-        [](const char * label, std::optional<std::string> shortcut = std::nullopt, bool selected = false, bool enabled = true) -> bool
-        {
-            auto MenuItemSimple_adapt_const_char_pointer_with_default_null = [](const char * label, std::optional<std::string> shortcut = std::nullopt, bool selected = false, bool enabled = true) -> bool
-            {
-                const char * shortcut_adapt_default_null = nullptr;
-                if (shortcut.has_value())
-                    shortcut_adapt_default_null = shortcut.value().c_str();
-
-                auto lambda_result = ImGui::MenuItemSimple(label, shortcut_adapt_default_null, selected, enabled);
-                return lambda_result;
-            };
-
-            return MenuItemSimple_adapt_const_char_pointer_with_default_null(label, shortcut, selected, enabled);
-        },
-        nb::arg("label"), nb::arg("shortcut").none() = nb::none(), nb::arg("selected") = false, nb::arg("enabled") = true,
-        "(private API)");
-    // #endif
-    //
 
     m.def("menu_item",
         [](const char * label, const char * shortcut, bool p_selected, bool enabled = true) -> std::tuple<bool, bool>
@@ -2430,7 +2220,7 @@ void py_init_module_imgui_main(nb::module_& m)
             return MenuItem_adapt_modifiable_immutable_to_return(label, shortcut, p_selected, enabled);
         },
         nb::arg("label"), nb::arg("shortcut"), nb::arg("p_selected"), nb::arg("enabled") = true,
-        "return True when activated + toggle (*p_selected) if p_selected != None");
+        " return True when activated + toggle (*p_selected) if p_selected != None\nPython: returns (activated, p_selected): p_selected toggles when activated. `menu_item_simple()` returns activated alone.");
 
     m.def("begin_tooltip",
         ImGui::BeginTooltip, "begin/append a tooltip window.");
@@ -2504,18 +2294,19 @@ void py_init_module_imgui_main(nb::module_& m)
         "id overload to facilitate calling from nested stacks");
 
     m.def("open_popup_on_item_click",
-        [](std::optional<std::string> str_id = std::nullopt, ImGuiPopupFlags popup_flags = 0)
+        [](std::optional<std::string> str_id = std::nullopt, ImGuiPopupFlags popup_flags = 0) -> bool
         {
-            auto OpenPopupOnItemClick_adapt_const_char_pointer_with_default_null = [](std::optional<std::string> str_id = std::nullopt, ImGuiPopupFlags popup_flags = 0)
+            auto OpenPopupOnItemClick_adapt_const_char_pointer_with_default_null = [](std::optional<std::string> str_id = std::nullopt, ImGuiPopupFlags popup_flags = 0) -> bool
             {
                 const char * str_id_adapt_default_null = nullptr;
                 if (str_id.has_value())
                     str_id_adapt_default_null = str_id.value().c_str();
 
-                ImGui::OpenPopupOnItemClick(str_id_adapt_default_null, popup_flags);
+                auto lambda_result = ImGui::OpenPopupOnItemClick(str_id_adapt_default_null, popup_flags);
+                return lambda_result;
             };
 
-            OpenPopupOnItemClick_adapt_const_char_pointer_with_default_null(str_id, popup_flags);
+            return OpenPopupOnItemClick_adapt_const_char_pointer_with_default_null(str_id, popup_flags);
         },
         nb::arg("str_id").none() = nb::none(), nb::arg("popup_flags") = 0,
         "helper to open popup when clicked on last item. Default to ImGuiPopupFlags_MouseButtonRight == 1. (note: actually triggers on the mouse _released_ event to be consistent with popup behaviors)");
@@ -2621,7 +2412,7 @@ void py_init_module_imgui_main(nb::module_& m)
         "append into the specified column. Return True when column is visible.");
 
     m.def("table_setup_column",
-        nb::overload_cast<const char *, ImGuiTableColumnFlags, float, ImGuiID>(ImGui::TableSetupColumn), nb::arg("label"), nb::arg("flags") = 0, nb::arg("init_width_or_weight") = 0.0f, nb::arg("user_id") = 0);
+        nb::overload_cast<const char *, ImGuiTableColumnFlags, float, ImGuiID>(ImGui::TableSetupColumn), nb::arg("label"), nb::arg("flags") = 0, nb::arg("init_width_or_weight") = 0.0f, nb::arg("user_data") = 0);
 
     m.def("table_setup_scroll_freeze",
         nb::overload_cast<int, int>(ImGui::TableSetupScrollFreeze),
@@ -2745,16 +2536,7 @@ void py_init_module_imgui_main(nb::module_& m)
             return BeginTabItem_adapt_modifiable_immutable_to_return(label, p_open, flags);
         },
         nb::arg("label"), nb::arg("p_open").none() = nb::none(), nb::arg("flags") = 0,
-        "create a Tab. Returns True if the Tab is selected.");
-    // #ifdef IMGUI_BUNDLE_PYTHON_API
-    //
-
-    m.def("begin_tab_item_simple",
-        ImGui::BeginTabItemSimple,
-        nb::arg("label"), nb::arg("flags") = 0,
-        "create a Tab (non-closable). Returns True if the Tab is selected.");
-    // #endif
-    //
+        " create a Tab. Returns True if the Tab is selected.\nPython: returns (selected, p_open): p_open becomes False when the close button is clicked. Without a close button, `begin_tab_item_simple()` returns selected alone.");
 
     m.def("end_tab_item",
         ImGui::EndTabItem, "only call EndTabItem() if BeginTabItem() returns True!");
@@ -2861,11 +2643,6 @@ void py_init_module_imgui_main(nb::module_& m)
         nb::arg("flags") = 0,
         "call after submitting an item which may be dragged. when this return True, you can call SetDragDropPayload() + EndDragDropSource()");
 
-    m.def("set_drag_drop_payload",
-        ImGui::SetDragDropPayload,
-        nb::arg("type"), nb::arg("data"), nb::arg("sz"), nb::arg("cond") = 0,
-        "type is a user defined string of maximum 32 characters. Strings starting with '_' are reserved for dear imgui internal types. Data is copied and held by imgui. Return True when payload has been accepted.");
-
     m.def("end_drag_drop_source",
         ImGui::EndDragDropSource, "only call EndDragDropSource() if BeginDragDropSource() returns True!");
 
@@ -2914,6 +2691,9 @@ void py_init_module_imgui_main(nb::module_& m)
     m.def("is_item_focused",
         ImGui::IsItemFocused, "is the last item focused for keyboard/gamepad navigation?");
 
+    m.def("is_item_disabled",
+        ImGui::IsItemDisabled, "is the last item disabled? (e.g. typically in a BeginDisabled()/EndDisabled() block)");
+
     m.def("is_item_clicked",
         ImGui::IsItemClicked,
         nb::arg("mouse_button") = 0,
@@ -2961,6 +2741,11 @@ void py_init_module_imgui_main(nb::module_& m)
     m.def("get_item_flags",
         ImGui::GetItemFlags, "get generic flags of last item");
 
+    m.def("get_item_clicked_count_with_single_click_delay",
+        ImGui::GetItemClickedCountWithSingleClickDelay,
+        nb::arg("mouse_button") = 0, nb::arg("delay") = -1.0f,
+        "[BETA] building block for disambiguation between single-click and double-click. Returns 1 on single-click but delayed by io.MouseSingleClickDelay after mouse release. Returns 2+ on double-click or repeated clicks.");
+
     m.def("get_main_viewport",
         ImGui::GetMainViewport,
         "return primary/default viewport. This can never be None.",
@@ -3007,28 +2792,24 @@ void py_init_module_imgui_main(nb::module_& m)
 
     m.def("set_state_storage",
         ImGui::SetStateStorage,
-        nb::arg("storage"),
+        nb::arg("storage").none(),
         "replace current window storage with our own (if you want to manipulate it yourself, typically clear subsection of it)");
 
     m.def("get_state_storage",
         ImGui::GetStateStorage, nb::rv_policy::reference);
 
     m.def("calc_text_size",
-        [](const char * text, std::optional<std::string> text_end = std::nullopt, bool hide_text_after_double_hash = false, float wrap_width = -1.0f) -> ImVec2
+        [](const char * text, bool hide_text_after_double_hash = false, float wrap_width = -1.0f) -> ImVec2
         {
-            auto CalcTextSize_adapt_const_char_pointer_with_default_null = [](const char * text, std::optional<std::string> text_end = std::nullopt, bool hide_text_after_double_hash = false, float wrap_width = -1.0f) -> ImVec2
+            auto CalcTextSize_adapt_text_end_params = [](const char * text, bool hide_text_after_double_hash = false, float wrap_width = -1.0f) -> ImVec2
             {
-                const char * text_end_adapt_default_null = nullptr;
-                if (text_end.has_value())
-                    text_end_adapt_default_null = text_end.value().c_str();
-
-                auto lambda_result = ImGui::CalcTextSize(text, text_end_adapt_default_null, hide_text_after_double_hash, wrap_width);
+                auto lambda_result = ImGui::CalcTextSize(text, NULL, hide_text_after_double_hash, wrap_width);
                 return lambda_result;
             };
 
-            return CalcTextSize_adapt_const_char_pointer_with_default_null(text, text_end, hide_text_after_double_hash, wrap_width);
+            return CalcTextSize_adapt_text_end_params(text, hide_text_after_double_hash, wrap_width);
         },
-        nb::arg("text"), nb::arg("text_end").none() = nb::none(), nb::arg("hide_text_after_double_hash") = false, nb::arg("wrap_width") = -1.0f,
+        nb::arg("text"), nb::arg("hide_text_after_double_hash") = false, nb::arg("wrap_width") = -1.0f,
         "Text Utilities");
 
     m.def("color_convert_u32_to_float4",
@@ -3082,7 +2863,7 @@ void py_init_module_imgui_main(nb::module_& m)
     m.def("set_item_key_owner",
         nb::overload_cast<ImGuiKey>(ImGui::SetItemKeyOwner),
         nb::arg("key"),
-        "Set key owner to last item ID if it is hovered or active. Equivalent to 'if (IsItemHovered() || IsItemActive()) { SetKeyOwner(key, GetItemID());'.");
+        "Set key owner to last item ID if it is hovered or active. Return True when ownership has been set. Roughly equivalent to 'if (TestKeyOwner(key, GetItemID()) && (IsItemHovered() || IsItemActive())) { SetKeyOwner(key, GetItemID());'.");
 
     m.def("is_mouse_down",
         nb::overload_cast<ImGuiMouseButton>(ImGui::IsMouseDown),
@@ -3106,8 +2887,8 @@ void py_init_module_imgui_main(nb::module_& m)
 
     m.def("is_mouse_released_with_delay",
         nb::overload_cast<ImGuiMouseButton, float>(ImGui::IsMouseReleasedWithDelay),
-        nb::arg("button"), nb::arg("delay"),
-        "delayed mouse release (use very sparingly!). Generally used with 'delay >= io.MouseDoubleClickTime' + combined with a 'io.MouseClickedLastCount==1' test. This is a very rarely used UI idiom, but some apps use this: e.g. MS Explorer single click on an icon to rename.");
+        nb::arg("button"), nb::arg("delay") = -1.f,
+        "delayed mouse release. Use sparingly. Prefer higher-level helper GetItemClickedCountWithSingleClickDelay(). Generally used with 'delay >= io.MouseDoubleClickTime' + combined with a 'io.MouseClickedLastCount==1' test.");
 
     m.def("get_mouse_clicked_count",
         ImGui::GetMouseClickedCount,
@@ -3158,9 +2939,6 @@ void py_init_module_imgui_main(nb::module_& m)
         ImGui::SetNextFrameWantCaptureMouse,
         nb::arg("want_capture_mouse"),
         "Override io.WantCaptureMouse flag next frame (said flag is left for your application to handle, typical when True it instructs your app to ignore inputs). This is equivalent to setting \"io.WantCaptureMouse = want_capture_mouse;\" after the next NewFrame() call.");
-
-    m.def("get_clipboard_text",
-        ImGui::GetClipboardText, nb::rv_policy::reference);
 
     m.def("set_clipboard_text",
         ImGui::SetClipboardText, nb::arg("text"));
@@ -3282,14 +3060,18 @@ void py_init_module_imgui_main(nb::module_& m)
 
     auto pyEnumItemFlags_ =
         nb::enum_<ImGuiItemFlags_>(m, "ItemFlags_", nb::is_arithmetic(), nb::is_flag(), " Flags for ImGui::PushItemFlag()\n (Those are shared by all submitted items)")
-            .value("none", ImGuiItemFlags_None, "(Default)")
+            .value("none", ImGuiItemFlags_None, "Default:")
             .value("no_tab_stop", ImGuiItemFlags_NoTabStop, "False    // Disable keyboard tabbing. This is a \"lighter\" version of ImGuiItemFlags_NoNav.")
-            .value("no_nav", ImGuiItemFlags_NoNav, "False    // Disable any form of focusing (keyboard/gamepad directional navigation and SetKeyboardFocusHere() calls).")
+            .value("no_nav", ImGuiItemFlags_NoNav, "False    // Disable any form of focusing: keyboard/gamepad directional navigation and SetKeyboardFocusHere() calls.")
             .value("no_nav_default_focus", ImGuiItemFlags_NoNavDefaultFocus, "False    // Disable item being a candidate for default focus (e.g. used by title bar items).")
             .value("button_repeat", ImGuiItemFlags_ButtonRepeat, "False    // Any button-like behavior will have repeat mode enabled (based on io.KeyRepeatDelay and io.KeyRepeatRate values). Note that you can also call IsItemActive() after any button to tell if it is being held.")
             .value("auto_close_popups", ImGuiItemFlags_AutoClosePopups, "True     // MenuItem()/Selectable() automatically close their parent popup window.")
             .value("allow_duplicate_id", ImGuiItemFlags_AllowDuplicateId, "False    // Allow submitting an item with the same identifier as an item already submitted this frame without triggering a warning tooltip if io.ConfigDebugHighlightIdConflicts is set.")
-            .value("disabled", ImGuiItemFlags_Disabled, "False    // [Internal] Disable interactions. DOES NOT affect visuals. This is used by BeginDisabled()/EndDisabled() and only provided here so you can read back via GetItemFlags().");
+            .value("disabled", ImGuiItemFlags_Disabled, "False    // [Internal] Disable interactions. DOES NOT affect visuals. This is used by BeginDisabled()/EndDisabled() and only provided here so you can read back via GetItemFlags().")
+            .value("live_edit_on_input_text", ImGuiItemFlags_LiveEditOnInputText, "True     // InputText: apply keyboard edits to backing value while typing. Otherwise, edits are applied when validating, tabbing out or losing focus.")
+            .value("live_edit_on_input_scalar", ImGuiItemFlags_LiveEditOnInputScalar, "False    // DragXXX, SliderXXX, InputScalar: apply keyboard edits to backing value while typing. Otherwise, edits are applied when validating, tabbing out or losing focus.")
+            .value("live_edit_on_input", ImGuiItemFlags_LiveEditOnInput, "")
+            .value("mixed_value", ImGuiItemFlags_MixedValue, "False    // [BETA] Represent a mixed/indeterminate value. Replace value label with \"-\" and apply edits on validation.");
 
 
     auto pyEnumInputTextFlags_ =
@@ -3301,7 +3083,7 @@ void py_init_module_imgui_main(nb::module_& m)
             .value("chars_uppercase", ImGuiInputTextFlags_CharsUppercase, "Turn a..z into A..Z")
             .value("chars_no_blank", ImGuiInputTextFlags_CharsNoBlank, "Filter out spaces, tabs")
             .value("allow_tab_input", ImGuiInputTextFlags_AllowTabInput, "Pressing TAB input a '\t' character into the text field")
-            .value("enter_returns_true", ImGuiInputTextFlags_EnterReturnsTrue, "Return 'True' when Enter is pressed (as opposed to every time the value was modified). Consider using IsItemDeactivatedAfterEdit() instead!")
+            .value("enter_returns_true", ImGuiInputTextFlags_EnterReturnsTrue, "Return 'True' when Enter is pressed (as opposed to every time the value was modified). Consider disabling LiveEdit! or using IsItemDeactivatedAfterEdit() instead!")
             .value("escape_clears_all", ImGuiInputTextFlags_EscapeClearsAll, "Escape key clears content if not empty, and deactivate otherwise (contrast to default behavior of Escape to revert)")
             .value("ctrl_enter_for_new_line", ImGuiInputTextFlags_CtrlEnterForNewLine, "In multi-line mode: validate with Enter, add new line with Ctrl+Enter (default is opposite: validate with Ctrl+Enter, add line with Enter). Note that Shift+Enter always enter a new line either way.")
             .value("read_only", ImGuiInputTextFlags_ReadOnly, "Read-only mode")
@@ -3401,7 +3183,7 @@ void py_init_module_imgui_main(nb::module_& m)
             .value("no_tab_list_scrolling_buttons", ImGuiTabBarFlags_NoTabListScrollingButtons, "Disable scrolling buttons (apply when fitting policy is ImGuiTabBarFlags_FittingPolicyScroll)")
             .value("no_tooltip", ImGuiTabBarFlags_NoTooltip, "Disable tooltips when hovering a tab")
             .value("draw_selected_overline", ImGuiTabBarFlags_DrawSelectedOverline, "Draw selected overline markers over selected tab")
-            .value("fitting_policy_mixed", ImGuiTabBarFlags_FittingPolicyMixed, "Shrink down tabs when they don't fit, until width is style.TabMinWidthShrink, then enable scrolling buttons.")
+            .value("fitting_policy_mixed", ImGuiTabBarFlags_FittingPolicyMixed, "Shrink down tabs when they don't fit, until width is style.TabMinWidthShrink, then enable scrolling. Setting TabMinWidthShrink to FLT_MAX makes this behave like ImGuiTabBarFlags_FittingPolicyScroll.")
             .value("fitting_policy_shrink", ImGuiTabBarFlags_FittingPolicyShrink, "Shrink down tabs when they don't fit")
             .value("fitting_policy_scroll", ImGuiTabBarFlags_FittingPolicyScroll, "Enable scrolling buttons when tabs don't fit")
             .value("fitting_policy_mask_", ImGuiTabBarFlags_FittingPolicyMask_, "")
@@ -3731,7 +3513,7 @@ void py_init_module_imgui_main(nb::module_& m)
             .value("renderer_has_viewports", ImGuiBackendFlags_RendererHasViewports, "Backend Renderer supports multiple viewports.")
             .value("platform_has_viewports", ImGuiBackendFlags_PlatformHasViewports, "Backend Platform supports multiple viewports.")
             .value("has_mouse_hovered_viewport", ImGuiBackendFlags_HasMouseHoveredViewport, "Backend Platform supports calling io.AddMouseViewportEvent() with the viewport under the mouse. IF POSSIBLE, ignore viewports with the ImGuiViewportFlags_NoInputs flag (Win32 backend, GLFW 3.30+ backend can do this, SDL backend cannot). If this cannot be done, Dear ImGui needs to use a flawed heuristic to find the viewport under.")
-            .value("has_parent_viewport", ImGuiBackendFlags_HasParentViewport, "Backend Platform supports honoring viewport->ParentViewport/ParentViewportId value, by applying the corresponding parent/child relation at the Platform level.");
+            .value("has_parent_viewport", ImGuiBackendFlags_HasParentViewport, "Backend Platform supports honoring viewport->ParentViewport/ParentViewportId value, by applying the corresponding parent/child relationship at the Platform level. Child windows always appear in front of their parent window.");
 
 
     auto pyEnumCol_ =
@@ -3755,6 +3537,7 @@ void py_init_module_imgui_main(nb::module_& m)
             .value("scrollbar_grab_hovered", ImGuiCol_ScrollbarGrabHovered, "")
             .value("scrollbar_grab_active", ImGuiCol_ScrollbarGrabActive, "")
             .value("check_mark", ImGuiCol_CheckMark, "Checkbox tick and RadioButton circle")
+            .value("checkbox_selected_bg", ImGuiCol_CheckboxSelectedBg, "Checkbox background when Selected, otherwise use FrameBg")
             .value("slider_grab", ImGuiCol_SliderGrab, "")
             .value("slider_grab_active", ImGuiCol_SliderGrabActive, "")
             .value("button", ImGuiCol_Button, "")
@@ -3828,7 +3611,6 @@ void py_init_module_imgui_main(nb::module_& m)
             .value("grab_rounding", ImGuiStyleVar_GrabRounding, "float     GrabRounding")
             .value("image_rounding", ImGuiStyleVar_ImageRounding, "float     ImageRounding")
             .value("image_border_size", ImGuiStyleVar_ImageBorderSize, "float     ImageBorderSize")
-            .value("layout_align", ImGuiStyleVar_LayoutAlign, "float     LayoutAlign")
             .value("tab_rounding", ImGuiStyleVar_TabRounding, "float     TabRounding")
             .value("tab_border_size", ImGuiStyleVar_TabBorderSize, "float     TabBorderSize")
             .value("tab_min_width_base", ImGuiStyleVar_TabMinWidthBase, "float     TabMinWidthBase")
@@ -3839,6 +3621,9 @@ void py_init_module_imgui_main(nb::module_& m)
             .value("table_angled_headers_text_align", ImGuiStyleVar_TableAngledHeadersTextAlign, "ImVec2  TableAngledHeadersTextAlign")
             .value("tree_lines_size", ImGuiStyleVar_TreeLinesSize, "float     TreeLinesSize")
             .value("tree_lines_rounding", ImGuiStyleVar_TreeLinesRounding, "float     TreeLinesRounding")
+            .value("menu_item_rounding", ImGuiStyleVar_MenuItemRounding, "float     MenuItemRounding")
+            .value("selectable_rounding", ImGuiStyleVar_SelectableRounding, "float     SelectableRounding")
+            .value("drag_drop_target_rounding", ImGuiStyleVar_DragDropTargetRounding, "float     DragDropTargetRounding")
             .value("button_text_align", ImGuiStyleVar_ButtonTextAlign, "ImVec2    ButtonTextAlign")
             .value("selectable_text_align", ImGuiStyleVar_SelectableTextAlign, "ImVec2    SelectableTextAlign")
             .value("separator_size", ImGuiStyleVar_SeparatorSize, "float     SeparatorSize")
@@ -3846,6 +3631,7 @@ void py_init_module_imgui_main(nb::module_& m)
             .value("separator_text_align", ImGuiStyleVar_SeparatorTextAlign, "ImVec2    SeparatorTextAlign")
             .value("separator_text_padding", ImGuiStyleVar_SeparatorTextPadding, "ImVec2    SeparatorTextPadding")
             .value("docking_separator_size", ImGuiStyleVar_DockingSeparatorSize, "float     DockingSeparatorSize")
+            .value("layout_align", ImGuiStyleVar_LayoutAlign, "float     LayoutAlign")
             .value("count", ImGuiStyleVar_COUNT, "");
 
 
@@ -3886,9 +3672,10 @@ void py_init_module_imgui_main(nb::module_& m)
             .value("float", ImGuiColorEditFlags_Float, "[DataType]   // ColorEdit, ColorPicker, ColorButton: _display_ values formatted as 0.0..1.0 floats instead of 0..255 integers. No round-trip of value via integers.")
             .value("picker_hue_bar", ImGuiColorEditFlags_PickerHueBar, "[Picker]     // ColorPicker: bar for Hue, rectangle for Sat/Value.")
             .value("picker_hue_wheel", ImGuiColorEditFlags_PickerHueWheel, "[Picker]     // ColorPicker: wheel for Hue, triangle for Sat/Value.")
+            .value("picker_no_rotate", ImGuiColorEditFlags_PickerNoRotate, "[Picker]     // ColorPicker: disable rotating Sat/Value triangle. Best set in io.ConfigColorEditFlags once.")
             .value("input_rgb", ImGuiColorEditFlags_InputRGB, "[Input]      // ColorEdit, ColorPicker: input and output data in RGB format.")
             .value("input_hsv", ImGuiColorEditFlags_InputHSV, "[Input]      // ColorEdit, ColorPicker: input and output data in HSV format.")
-            .value("default_options_", ImGuiColorEditFlags_DefaultOptions_, " Defaults Options. You can set application defaults using SetColorEditOptions(). The intent is that you probably don't want to\n override them in most of your calls. Let the user choose via the option menu and/or call SetColorEditOptions() once during startup.")
+            .value("default_options_", ImGuiColorEditFlags_DefaultOptions_, " Defaults Options copied to io.ConfigColorEditFlags during initialization.\n The intent is that you probably don't want to override them in most of your calls.\n Let the user choose via the option menu and/or modify io.ConfigColorEditFlags directly during startup if you want.")
             .value("alpha_mask_", ImGuiColorEditFlags_AlphaMask_, "")
             .value("display_mask_", ImGuiColorEditFlags_DisplayMask_, "")
             .value("data_type_mask_", ImGuiColorEditFlags_DataTypeMask_, "")
@@ -4047,34 +3834,36 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("specs_count", &ImGuiTableSortSpecs::SpecsCount, "Sort spec count. Most often 1. May be > 1 when ImGuiTableFlags_SortMulti is enabled. May be == 0 when ImGuiTableFlags_SortTristate is enabled.")
         .def_rw("specs_dirty", &ImGuiTableSortSpecs::SpecsDirty, "Set to True when specs have changed since last time! Use this to sort again, then clear the flag.")
         .def(nb::init<>())
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("get_specs",
-            &ImGuiTableSortSpecs::GetSpecs,
-            nb::arg("idx"),
-            nb::rv_policy::reference)
-        // #endif
-        //
         ;
+
+    pyClassImGuiTableSortSpecs.def("get_specs",
+        [](const ImGuiTableSortSpecs& self, size_t idx) -> const ImGuiTableColumnSortSpecs& {
+            if (idx >= (size_t)self.SpecsCount)
+                throw std::out_of_range("TableSortSpecs.get_specs: index out of range");
+            return self.Specs[idx];
+        },
+        nb::arg("idx"), nb::rv_policy::reference);
+
+
 
 
     auto pyClassImGuiTableColumnSortSpecs =
         nb::class_<ImGuiTableColumnSortSpecs>
             (m, "TableColumnSortSpecs", "Sorting specification for one column of a table (sizeof == 12 bytes)")
-        .def_rw("column_user_id", &ImGuiTableColumnSortSpecs::ColumnUserID, "User id of the column (if specified by a TableSetupColumn() call)")
+        .def_rw("column_user_id", &ImGuiTableColumnSortSpecs::ColumnUserID, "User data for the column (if specified by a TableSetupColumn() call in the 'ImGuiID user_data' field). FIXME: Should be called 'UserData'..")
         .def_rw("column_index", &ImGuiTableColumnSortSpecs::ColumnIndex, "Index of the column")
         .def_rw("sort_order", &ImGuiTableColumnSortSpecs::SortOrder, "Index within parent ImGuiTableSortSpecs (always stored in order starting from 0, tables sorted on a single criteria will always have a 0 here)")
         .def_rw("sort_direction", &ImGuiTableColumnSortSpecs::SortDirection, "ImGuiSortDirection_Ascending or ImGuiSortDirection_Descending")
         .def(nb::init<>())
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("get_sort_direction",
-            &ImGuiTableColumnSortSpecs::GetSortDirection)
-        .def("set_sort_direction",
-            &ImGuiTableColumnSortSpecs::SetSortDirection, nb::arg("direction"))
-        // #endif
-        //
         ;
+
+    pyClassImGuiTableColumnSortSpecs.def("get_sort_direction",
+        [](const ImGuiTableColumnSortSpecs& self) -> ImGuiSortDirection { return self.SortDirection; });
+    pyClassImGuiTableColumnSortSpecs.def("set_sort_direction",
+        [](ImGuiTableColumnSortSpecs& self, ImGuiSortDirection direction) { self.SortDirection = direction; },
+        nb::arg("direction"));
+
+
 
 
     auto pyClassImNewWrapper =
@@ -4087,30 +3876,24 @@ void py_init_module_imgui_main(nb::module_& m)
     auto pyClassImVector_int =
         nb::class_<ImVector<int>>
             (m, "ImVector_int", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<int>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<int> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<int>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<int>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<int>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<int>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<int>::empty, "(private API)")
         .def("size",
             &ImVector<int>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<int>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<int>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<int>::operator[]),
+            nb::overload_cast<int>(&ImVector<int>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4129,33 +3912,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<int> &v) { return v.size(); })
         ;
+
+    pyClassImVector_int.def("data_address", [](const ImVector<int>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_uint =
         nb::class_<ImVector<uint>>
             (m, "ImVector_uint", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<uint>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<uint> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<uint>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<uint>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<uint>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<uint>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<uint>::empty, "(private API)")
         .def("size",
             &ImVector<uint>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<uint>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<uint>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<uint>::operator[]),
+            nb::overload_cast<int>(&ImVector<uint>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4174,33 +3956,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<uint> &v) { return v.size(); })
         ;
+
+    pyClassImVector_uint.def("data_address", [](const ImVector<uint>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_float =
         nb::class_<ImVector<float>>
             (m, "ImVector_float", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<float>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<float> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<float>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<float>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<float>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<float>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<float>::empty, "(private API)")
         .def("size",
             &ImVector<float>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<float>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<float>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<float>::operator[]),
+            nb::overload_cast<int>(&ImVector<float>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4219,33 +4000,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<float> &v) { return v.size(); })
         ;
+
+    pyClassImVector_float.def("data_address", [](const ImVector<float>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_char =
         nb::class_<ImVector<char>>
             (m, "ImVector_char", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<char>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<char> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<char>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<char>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<char>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<char>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<char>::empty, "(private API)")
         .def("size",
             &ImVector<char>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<char>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<char>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<char>::operator[]),
+            nb::overload_cast<int>(&ImVector<char>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4264,33 +4044,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<char> &v) { return v.size(); })
         ;
+
+    pyClassImVector_char.def("data_address", [](const ImVector<char>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_uchar =
         nb::class_<ImVector<uchar>>
             (m, "ImVector_uchar", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<uchar>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<uchar> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<uchar>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<uchar>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<uchar>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<uchar>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<uchar>::empty, "(private API)")
         .def("size",
             &ImVector<uchar>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<uchar>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<uchar>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<uchar>::operator[]),
+            nb::overload_cast<int>(&ImVector<uchar>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4309,33 +4088,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<uchar> &v) { return v.size(); })
         ;
+
+    pyClassImVector_uchar.def("data_address", [](const ImVector<uchar>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImDrawCmd =
         nb::class_<ImVector<ImDrawCmd>>
             (m, "ImVector_ImDrawCmd", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImDrawCmd>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImDrawCmd> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImDrawCmd>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImDrawCmd>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImDrawCmd>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImDrawCmd>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImDrawCmd>::empty, "(private API)")
         .def("size",
             &ImVector<ImDrawCmd>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImDrawCmd>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImDrawCmd>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImDrawCmd>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImDrawCmd>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4354,33 +4132,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImDrawCmd> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImDrawCmd.def("data_address", [](const ImVector<ImDrawCmd>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImDrawChannel =
         nb::class_<ImVector<ImDrawChannel>>
             (m, "ImVector_ImDrawChannel", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImDrawChannel>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImDrawChannel> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImDrawChannel>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImDrawChannel>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImDrawChannel>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImDrawChannel>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImDrawChannel>::empty, "(private API)")
         .def("size",
             &ImVector<ImDrawChannel>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImDrawChannel>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImDrawChannel>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImDrawChannel>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImDrawChannel>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4399,33 +4176,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImDrawChannel> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImDrawChannel.def("data_address", [](const ImVector<ImDrawChannel>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImDrawVert =
         nb::class_<ImVector<ImDrawVert>>
             (m, "ImVector_ImDrawVert", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImDrawVert>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImDrawVert> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImDrawVert>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImDrawVert>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImDrawVert>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImDrawVert>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImDrawVert>::empty, "(private API)")
         .def("size",
             &ImVector<ImDrawVert>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImDrawVert>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImDrawVert>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImDrawVert>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImDrawVert>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4444,33 +4220,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImDrawVert> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImDrawVert.def("data_address", [](const ImVector<ImDrawVert>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImVec4 =
         nb::class_<ImVector<ImVec4>>
             (m, "ImVector_ImVec4", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImVec4>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImVec4> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImVec4>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImVec4>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImVec4>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImVec4>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImVec4>::empty, "(private API)")
         .def("size",
             &ImVector<ImVec4>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImVec4>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImVec4>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImVec4>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImVec4>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4489,33 +4264,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImVec4> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImVec4.def("data_address", [](const ImVector<ImVec4>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImVec2 =
         nb::class_<ImVector<ImVec2>>
             (m, "ImVector_ImVec2", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImVec2>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImVec2> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImVec2>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImVec2>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImVec2>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImVec2>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImVec2>::empty, "(private API)")
         .def("size",
             &ImVector<ImVec2>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImVec2>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImVec2>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImVec2>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImVec2>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4534,33 +4308,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImVec2> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImVec2.def("data_address", [](const ImVector<ImVec2>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImDrawList_ptr =
         nb::class_<ImVector<ImDrawList *>>
             (m, "ImVector_ImDrawList_ptr", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImDrawList *>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImDrawList *> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImDrawList *>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImDrawList *>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImDrawList *>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImDrawList *>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImDrawList *>::empty, "(private API)")
         .def("size",
             &ImVector<ImDrawList *>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImDrawList *>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImDrawList *>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImDrawList *>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImDrawList *>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4579,33 +4352,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImDrawList *> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImDrawList_ptr.def("data_address", [](const ImVector<ImDrawList *>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImFont_ptr =
         nb::class_<ImVector<ImFont *>>
             (m, "ImVector_ImFont_ptr", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImFont *>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImFont *> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImFont *>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImFont *>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImFont *>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImFont *>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImFont *>::empty, "(private API)")
         .def("size",
             &ImVector<ImFont *>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImFont *>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImFont *>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImFont *>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImFont *>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4624,33 +4396,76 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImFont *> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImFont_ptr.def("data_address", [](const ImVector<ImFont *>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
+    auto pyClassImVector_ImFontAtlas_ptr =
+        nb::class_<ImVector<ImFontAtlas *>>
+            (m, "ImVector_ImFontAtlas_ptr", "")
+        .def(nb::init<>())
+        .def(nb::init<const ImVector<ImFontAtlas *> &>(),
+            nb::arg("src"))
+        .def("clear",
+            &ImVector<ImFontAtlas *>::clear, "(private API)\n\n Important: does not destruct anything")
+        .def("clear_destruct",
+            &ImVector<ImFontAtlas *>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
+        .def("empty",
+            &ImVector<ImFontAtlas *>::empty, "(private API)")
+        .def("size",
+            &ImVector<ImFontAtlas *>::size, "(private API)")
+        .def("__getitem__",
+            nb::overload_cast<int>(&ImVector<ImFontAtlas *>::operator[]),
+            nb::arg("i"),
+            "(private API)",
+            nb::rv_policy::reference)
+        .def("__getitem__",
+            nb::overload_cast<int>(&ImVector<ImFontAtlas *>::operator[], nb::const_),
+            nb::arg("i"),
+            "(private API)",
+            nb::rv_policy::reference)
+        .def("push_back",
+            &ImVector<ImFontAtlas *>::push_back,
+            nb::arg("v"),
+            "(private API)")
+        .def("pop_back",
+            &ImVector<ImFontAtlas *>::pop_back, "(private API)")
+        .def("push_front",
+            &ImVector<ImFontAtlas *>::push_front,
+            nb::arg("v"),
+            "(private API)")
+        .def("__iter__", [](const ImVector<ImFontAtlas *> &v) {
+                return nb::make_iterator(nb::type<ImVector<ImFontAtlas *>>(), "iterator", v.begin(), v.end());
+            }, nb::keep_alive<0, 1>())
+        .def("__len__", [](const ImVector<ImFontAtlas *> &v) { return v.size(); })
+        ;
+
+    pyClassImVector_ImFontAtlas_ptr.def("data_address", [](const ImVector<ImFontAtlas *>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImFontGlyph =
         nb::class_<ImVector<ImFontGlyph>>
             (m, "ImVector_ImFontGlyph", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImFontGlyph>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImFontGlyph> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImFontGlyph>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImFontGlyph>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImFontGlyph>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImFontGlyph>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImFontGlyph>::empty, "(private API)")
         .def("size",
             &ImVector<ImFontGlyph>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImFontGlyph>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImFontGlyph>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImFontGlyph>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImFontGlyph>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4669,33 +4484,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImFontGlyph> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImFontGlyph.def("data_address", [](const ImVector<ImFontGlyph>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiPlatformMonitor =
         nb::class_<ImVector<ImGuiPlatformMonitor>>
             (m, "ImVector_PlatformMonitor", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiPlatformMonitor>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiPlatformMonitor> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiPlatformMonitor>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiPlatformMonitor>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiPlatformMonitor>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiPlatformMonitor>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiPlatformMonitor>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiPlatformMonitor>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiPlatformMonitor>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiPlatformMonitor>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiPlatformMonitor>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiPlatformMonitor>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4714,33 +4528,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiPlatformMonitor> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiPlatformMonitor.def("data_address", [](const ImVector<ImGuiPlatformMonitor>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiViewport_ptr =
         nb::class_<ImVector<ImGuiViewport *>>
             (m, "ImVector_Viewport_ptr", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiViewport *>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiViewport *> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiViewport *>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiViewport *>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiViewport *>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiViewport *>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiViewport *>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiViewport *>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiViewport *>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiViewport *>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiViewport *>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiViewport *>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4759,33 +4572,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiViewport *> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiViewport_ptr.def("data_address", [](const ImVector<ImGuiViewport *>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiWindow_ptr =
         nb::class_<ImVector<ImGuiWindow *>>
             (m, "ImVector_Window_ptr", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiWindow *>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiWindow *> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiWindow *>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiWindow *>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiWindow *>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiWindow *>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiWindow *>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiWindow *>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiWindow *>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiWindow *>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiWindow *>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiWindow *>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4804,33 +4616,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiWindow *> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiWindow_ptr.def("data_address", [](const ImVector<ImGuiWindow *>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImFontConfig =
         nb::class_<ImVector<ImFontConfig>>
             (m, "ImVector_ImFontConfig", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImFontConfig>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImFontConfig> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImFontConfig>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImFontConfig>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImFontConfig>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImFontConfig>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImFontConfig>::empty, "(private API)")
         .def("size",
             &ImVector<ImFontConfig>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImFontConfig>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImFontConfig>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImFontConfig>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImFontConfig>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4849,33 +4660,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImFontConfig> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImFontConfig.def("data_address", [](const ImVector<ImFontConfig>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImFontConfig_ptr =
         nb::class_<ImVector<ImFontConfig *>>
             (m, "ImVector_ImFontConfig_ptr", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImFontConfig *>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImFontConfig *> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImFontConfig *>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImFontConfig *>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImFontConfig *>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImFontConfig *>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImFontConfig *>::empty, "(private API)")
         .def("size",
             &ImVector<ImFontConfig *>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImFontConfig *>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImFontConfig *>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImFontConfig *>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImFontConfig *>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4894,33 +4704,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImFontConfig *> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImFontConfig_ptr.def("data_address", [](const ImVector<ImFontConfig *>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiFocusScopeData =
         nb::class_<ImVector<ImGuiFocusScopeData>>
             (m, "ImVector_FocusScopeData", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiFocusScopeData>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiFocusScopeData> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiFocusScopeData>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiFocusScopeData>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiFocusScopeData>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiFocusScopeData>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiFocusScopeData>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiFocusScopeData>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiFocusScopeData>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiFocusScopeData>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiFocusScopeData>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiFocusScopeData>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4939,33 +4748,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiFocusScopeData> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiFocusScopeData.def("data_address", [](const ImVector<ImGuiFocusScopeData>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiSelectionRequest =
         nb::class_<ImVector<ImGuiSelectionRequest>>
             (m, "ImVector_SelectionRequest", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiSelectionRequest>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiSelectionRequest> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiSelectionRequest>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiSelectionRequest>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiSelectionRequest>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiSelectionRequest>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiSelectionRequest>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiSelectionRequest>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiSelectionRequest>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiSelectionRequest>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiSelectionRequest>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiSelectionRequest>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -4984,33 +4792,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiSelectionRequest> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiSelectionRequest.def("data_address", [](const ImVector<ImGuiSelectionRequest>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImRect =
         nb::class_<ImVector<ImRect>>
             (m, "ImVector_ImRect", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImRect>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImRect> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImRect>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImRect>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImRect>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImRect>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImRect>::empty, "(private API)")
         .def("size",
             &ImVector<ImRect>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImRect>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImRect>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImRect>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImRect>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5029,33 +4836,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImRect> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImRect.def("data_address", [](const ImVector<ImRect>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiColorMod =
         nb::class_<ImVector<ImGuiColorMod>>
             (m, "ImVector_ColorMod", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiColorMod>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiColorMod> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiColorMod>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiColorMod>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiColorMod>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiColorMod>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiColorMod>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiColorMod>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiColorMod>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiColorMod>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiColorMod>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiColorMod>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5074,33 +4880,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiColorMod> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiColorMod.def("data_address", [](const ImVector<ImGuiColorMod>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiGroupData =
         nb::class_<ImVector<ImGuiGroupData>>
             (m, "ImVector_GroupData", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiGroupData>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiGroupData> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiGroupData>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiGroupData>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiGroupData>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiGroupData>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiGroupData>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiGroupData>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiGroupData>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiGroupData>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiGroupData>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiGroupData>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5119,33 +4924,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiGroupData> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiGroupData.def("data_address", [](const ImVector<ImGuiGroupData>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiPopupData =
         nb::class_<ImVector<ImGuiPopupData>>
             (m, "ImVector_PopupData", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiPopupData>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiPopupData> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiPopupData>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiPopupData>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiPopupData>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiPopupData>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiPopupData>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiPopupData>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiPopupData>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiPopupData>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiPopupData>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiPopupData>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5164,33 +4968,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiPopupData> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiPopupData.def("data_address", [](const ImVector<ImGuiPopupData>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiViewportP_ptr =
         nb::class_<ImVector<ImGuiViewportP *>>
             (m, "ImVector_ViewportP_ptr", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiViewportP *>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiViewportP *> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiViewportP *>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiViewportP *>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiViewportP *>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiViewportP *>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiViewportP *>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiViewportP *>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiViewportP *>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiViewportP *>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiViewportP *>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiViewportP *>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5209,33 +5012,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiViewportP *> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiViewportP_ptr.def("data_address", [](const ImVector<ImGuiViewportP *>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiInputEvent =
         nb::class_<ImVector<ImGuiInputEvent>>
             (m, "ImVector_InputEvent", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiInputEvent>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiInputEvent> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiInputEvent>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiInputEvent>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiInputEvent>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiInputEvent>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiInputEvent>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiInputEvent>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiInputEvent>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiInputEvent>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiInputEvent>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiInputEvent>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5254,33 +5056,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiInputEvent> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiInputEvent.def("data_address", [](const ImVector<ImGuiInputEvent>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiWindowStackData =
         nb::class_<ImVector<ImGuiWindowStackData>>
             (m, "ImVector_WindowStackData", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiWindowStackData>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiWindowStackData> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiWindowStackData>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiWindowStackData>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiWindowStackData>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiWindowStackData>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiWindowStackData>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiWindowStackData>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiWindowStackData>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiWindowStackData>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiWindowStackData>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiWindowStackData>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5299,33 +5100,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiWindowStackData> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiWindowStackData.def("data_address", [](const ImVector<ImGuiWindowStackData>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiTableColumnSortSpecs =
         nb::class_<ImVector<ImGuiTableColumnSortSpecs>>
             (m, "ImVector_TableColumnSortSpecs", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiTableColumnSortSpecs>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiTableColumnSortSpecs> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiTableColumnSortSpecs>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiTableColumnSortSpecs>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiTableColumnSortSpecs>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiTableColumnSortSpecs>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiTableColumnSortSpecs>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiTableColumnSortSpecs>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiTableColumnSortSpecs>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiTableColumnSortSpecs>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiTableColumnSortSpecs>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiTableColumnSortSpecs>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5344,33 +5144,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiTableColumnSortSpecs> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiTableColumnSortSpecs.def("data_address", [](const ImVector<ImGuiTableColumnSortSpecs>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiTableInstanceData =
         nb::class_<ImVector<ImGuiTableInstanceData>>
             (m, "ImVector_TableInstanceData", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiTableInstanceData>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiTableInstanceData> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiTableInstanceData>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiTableInstanceData>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiTableInstanceData>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiTableInstanceData>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiTableInstanceData>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiTableInstanceData>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiTableInstanceData>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiTableInstanceData>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiTableInstanceData>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiTableInstanceData>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5389,33 +5188,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiTableInstanceData> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiTableInstanceData.def("data_address", [](const ImVector<ImGuiTableInstanceData>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiTableTempData =
         nb::class_<ImVector<ImGuiTableTempData>>
             (m, "ImVector_TableTempData", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiTableTempData>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiTableTempData> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiTableTempData>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiTableTempData>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiTableTempData>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiTableTempData>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiTableTempData>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiTableTempData>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiTableTempData>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiTableTempData>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiTableTempData>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiTableTempData>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5434,33 +5232,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiTableTempData> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiTableTempData.def("data_address", [](const ImVector<ImGuiTableTempData>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiPtrOrIndex =
         nb::class_<ImVector<ImGuiPtrOrIndex>>
             (m, "ImVector_PtrOrIndex", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiPtrOrIndex>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiPtrOrIndex> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiPtrOrIndex>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiPtrOrIndex>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiPtrOrIndex>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiPtrOrIndex>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiPtrOrIndex>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiPtrOrIndex>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiPtrOrIndex>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiPtrOrIndex>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiPtrOrIndex>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiPtrOrIndex>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5479,33 +5276,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiPtrOrIndex> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiPtrOrIndex.def("data_address", [](const ImVector<ImGuiPtrOrIndex>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiSettingsHandler =
         nb::class_<ImVector<ImGuiSettingsHandler>>
             (m, "ImVector_SettingsHandler", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiSettingsHandler>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiSettingsHandler> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiSettingsHandler>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiSettingsHandler>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiSettingsHandler>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiSettingsHandler>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiSettingsHandler>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiSettingsHandler>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiSettingsHandler>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiSettingsHandler>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiSettingsHandler>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiSettingsHandler>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5524,33 +5320,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiSettingsHandler> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiSettingsHandler.def("data_address", [](const ImVector<ImGuiSettingsHandler>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiShrinkWidthItem =
         nb::class_<ImVector<ImGuiShrinkWidthItem>>
             (m, "ImVector_ShrinkWidthItem", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiShrinkWidthItem>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiShrinkWidthItem> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiShrinkWidthItem>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiShrinkWidthItem>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiShrinkWidthItem>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiShrinkWidthItem>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiShrinkWidthItem>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiShrinkWidthItem>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiShrinkWidthItem>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiShrinkWidthItem>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiShrinkWidthItem>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiShrinkWidthItem>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5569,33 +5364,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiShrinkWidthItem> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiShrinkWidthItem.def("data_address", [](const ImVector<ImGuiShrinkWidthItem>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiStackLevelInfo =
         nb::class_<ImVector<ImGuiStackLevelInfo>>
             (m, "ImVector_StackLevelInfo", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiStackLevelInfo>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiStackLevelInfo> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiStackLevelInfo>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiStackLevelInfo>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiStackLevelInfo>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiStackLevelInfo>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiStackLevelInfo>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiStackLevelInfo>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiStackLevelInfo>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiStackLevelInfo>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiStackLevelInfo>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiStackLevelInfo>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5614,33 +5408,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiStackLevelInfo> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiStackLevelInfo.def("data_address", [](const ImVector<ImGuiStackLevelInfo>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiTabItem =
         nb::class_<ImVector<ImGuiTabItem>>
             (m, "ImVector_TabItem", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiTabItem>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiTabItem> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiTabItem>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiTabItem>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiTabItem>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiTabItem>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiTabItem>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiTabItem>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiTabItem>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiTabItem>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiTabItem>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiTabItem>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5659,33 +5452,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiTabItem> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiTabItem.def("data_address", [](const ImVector<ImGuiTabItem>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiKeyRoutingData =
         nb::class_<ImVector<ImGuiKeyRoutingData>>
             (m, "ImVector_KeyRoutingData", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiKeyRoutingData>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiKeyRoutingData> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiKeyRoutingData>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiKeyRoutingData>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiKeyRoutingData>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiKeyRoutingData>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiKeyRoutingData>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiKeyRoutingData>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiKeyRoutingData>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiKeyRoutingData>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiKeyRoutingData>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiKeyRoutingData>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5704,33 +5496,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiKeyRoutingData> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiKeyRoutingData.def("data_address", [](const ImVector<ImGuiKeyRoutingData>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiListClipperData =
         nb::class_<ImVector<ImGuiListClipperData>>
             (m, "ImVector_ListClipperData", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiListClipperData>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiListClipperData> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiListClipperData>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiListClipperData>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiListClipperData>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiListClipperData>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiListClipperData>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiListClipperData>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiListClipperData>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiListClipperData>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiListClipperData>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiListClipperData>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5749,33 +5540,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiListClipperData> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiListClipperData.def("data_address", [](const ImVector<ImGuiListClipperData>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiListClipperRange =
         nb::class_<ImVector<ImGuiListClipperRange>>
             (m, "ImVector_ListClipperRange", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiListClipperRange>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiListClipperRange> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiListClipperRange>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiListClipperRange>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiListClipperRange>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiListClipperRange>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiListClipperRange>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiListClipperRange>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiListClipperRange>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiListClipperRange>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiListClipperRange>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiListClipperRange>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5794,33 +5584,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiListClipperRange> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiListClipperRange.def("data_address", [](const ImVector<ImGuiListClipperRange>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiOldColumnData =
         nb::class_<ImVector<ImGuiOldColumnData>>
             (m, "ImVector_OldColumnData", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiOldColumnData>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiOldColumnData> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiOldColumnData>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiOldColumnData>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiOldColumnData>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiOldColumnData>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiOldColumnData>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiOldColumnData>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiOldColumnData>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiOldColumnData>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiOldColumnData>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiOldColumnData>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5839,33 +5628,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiOldColumnData> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiOldColumnData.def("data_address", [](const ImVector<ImGuiOldColumnData>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiOldColumns =
         nb::class_<ImVector<ImGuiOldColumns>>
             (m, "ImVector_OldColumns", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiOldColumns>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiOldColumns> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiOldColumns>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiOldColumns>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiOldColumns>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiOldColumns>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiOldColumns>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiOldColumns>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiOldColumns>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiOldColumns>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiOldColumns>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiOldColumns>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5884,33 +5672,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiOldColumns> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiOldColumns.def("data_address", [](const ImVector<ImGuiOldColumns>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiStyleMod =
         nb::class_<ImVector<ImGuiStyleMod>>
             (m, "ImVector_StyleMod", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiStyleMod>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiStyleMod> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiStyleMod>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiStyleMod>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiStyleMod>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiStyleMod>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiStyleMod>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiStyleMod>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiStyleMod>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiStyleMod>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiStyleMod>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiStyleMod>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5929,33 +5716,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiStyleMod> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiStyleMod.def("data_address", [](const ImVector<ImGuiStyleMod>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiTableHeaderData =
         nb::class_<ImVector<ImGuiTableHeaderData>>
             (m, "ImVector_TableHeaderData", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiTableHeaderData>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiTableHeaderData> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiTableHeaderData>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiTableHeaderData>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiTableHeaderData>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiTableHeaderData>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiTableHeaderData>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiTableHeaderData>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiTableHeaderData>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiTableHeaderData>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiTableHeaderData>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiTableHeaderData>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -5974,33 +5760,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiTableHeaderData> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiTableHeaderData.def("data_address", [](const ImVector<ImGuiTableHeaderData>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiTreeNodeStackData =
         nb::class_<ImVector<ImGuiTreeNodeStackData>>
             (m, "ImVector_TreeNodeStackData", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiTreeNodeStackData>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiTreeNodeStackData> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiTreeNodeStackData>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiTreeNodeStackData>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiTreeNodeStackData>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiTreeNodeStackData>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiTreeNodeStackData>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiTreeNodeStackData>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiTreeNodeStackData>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiTreeNodeStackData>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiTreeNodeStackData>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiTreeNodeStackData>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -6019,33 +5804,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiTreeNodeStackData> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiTreeNodeStackData.def("data_address", [](const ImVector<ImGuiTreeNodeStackData>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImGuiMultiSelectTempData =
         nb::class_<ImVector<ImGuiMultiSelectTempData>>
             (m, "ImVector_MultiSelectTempData", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImGuiMultiSelectTempData>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImGuiMultiSelectTempData> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImGuiMultiSelectTempData>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImGuiMultiSelectTempData>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImGuiMultiSelectTempData>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImGuiMultiSelectTempData>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImGuiMultiSelectTempData>::empty, "(private API)")
         .def("size",
             &ImVector<ImGuiMultiSelectTempData>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiMultiSelectTempData>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImGuiMultiSelectTempData>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImGuiMultiSelectTempData>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImGuiMultiSelectTempData>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -6064,33 +5848,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImGuiMultiSelectTempData> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImGuiMultiSelectTempData.def("data_address", [](const ImVector<ImGuiMultiSelectTempData>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImTextureData_ptr =
         nb::class_<ImVector<ImTextureData *>>
             (m, "ImVector_ImTextureData_ptr", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImTextureData *>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImTextureData *> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImTextureData *>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImTextureData *>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImTextureData *>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImTextureData *>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImTextureData *>::empty, "(private API)")
         .def("size",
             &ImVector<ImTextureData *>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImTextureData *>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImTextureData *>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImTextureData *>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImTextureData *>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -6109,33 +5892,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImTextureData *> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImTextureData_ptr.def("data_address", [](const ImVector<ImTextureData *>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImTextureRef =
         nb::class_<ImVector<ImTextureRef>>
             (m, "ImVector_ImTextureRef", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImTextureRef>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImTextureRef> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImTextureRef>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImTextureRef>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImTextureRef>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImTextureRef>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImTextureRef>::empty, "(private API)")
         .def("size",
             &ImVector<ImTextureRef>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImTextureRef>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImTextureRef>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImTextureRef>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImTextureRef>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -6154,33 +5936,32 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImTextureRef> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImTextureRef.def("data_address", [](const ImVector<ImTextureRef>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
     auto pyClassImVector_ImTextureRect =
         nb::class_<ImVector<ImTextureRect>>
             (m, "ImVector_ImTextureRect", "")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("data_address",
-            &ImVector<ImTextureRect>::DataAddress, "(private API)")
-        // #endif
-        //
         .def(nb::init<>())
         .def(nb::init<const ImVector<ImTextureRect> &>(),
             nb::arg("src"))
         .def("clear",
-            &ImVector<ImTextureRect>::clear, " Important: does not destruct anything\n(private API)")
+            &ImVector<ImTextureRect>::clear, "(private API)\n\n Important: does not destruct anything")
         .def("clear_destruct",
-            &ImVector<ImTextureRect>::clear_destruct, " Important: never called automatically! always explicit.\n(private API)")
+            &ImVector<ImTextureRect>::clear_destruct, "(private API)\n\n Important: never called automatically! always explicit.")
         .def("empty",
             &ImVector<ImTextureRect>::empty, "(private API)")
         .def("size",
             &ImVector<ImTextureRect>::size, "(private API)")
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImTextureRect>::operator[], nb::const_),
+            nb::overload_cast<int>(&ImVector<ImTextureRect>::operator[]),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
         .def("__getitem__",
-            nb::overload_cast<int>(&ImVector<ImTextureRect>::operator[]),
+            nb::overload_cast<int>(&ImVector<ImTextureRect>::operator[], nb::const_),
             nb::arg("i"),
             "(private API)",
             nb::rv_policy::reference)
@@ -6199,6 +5980,11 @@ void py_init_module_imgui_main(nb::module_& m)
             }, nb::keep_alive<0, 1>())
         .def("__len__", [](const ImVector<ImTextureRect> &v) { return v.size(); })
         ;
+
+    pyClassImVector_ImTextureRect.def("data_address", [](const ImVector<ImTextureRect>& self) -> size_t { return (size_t)self.Data; },
+        "Address of the underlying array (e.g. to create a numpy view of it)");
+
+
 
 
     auto pyClassImGuiStyle =
@@ -6242,7 +6028,7 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("tab_border_size", &ImGuiStyle::TabBorderSize, "Thickness of border around tabs.")
         .def_rw("tab_min_width_base", &ImGuiStyle::TabMinWidthBase, "Minimum tab width, to make tabs larger than their contents. TabBar buttons are not affected.")
         .def_rw("tab_min_width_shrink", &ImGuiStyle::TabMinWidthShrink, "Minimum tab width after shrinking, when using ImGuiTabBarFlags_FittingPolicyMixed policy.")
-        .def_rw("tab_close_button_min_width_selected", &ImGuiStyle::TabCloseButtonMinWidthSelected, "-1: always visible. 0.0: visible when hovered. >0.0: visible when hovered if minimum width.")
+        .def_rw("tab_close_button_min_width_selected", &ImGuiStyle::TabCloseButtonMinWidthSelected, "-1: always visible. 0.0: visible when hovered. >0.0: visible when hovered if minimum width. FLT_MAX: never shrink, will behave like ImGuiTabBarFlags_FittingPolicyScroll.")
         .def_rw("tab_close_button_min_width_unselected", &ImGuiStyle::TabCloseButtonMinWidthUnselected, "-1: always visible. 0.0: visible when hovered. >0.0: visible when hovered if minimum width. FLT_MAX: never show close button when unselected.")
         .def_rw("tab_bar_border_size", &ImGuiStyle::TabBarBorderSize, "Thickness of tab-bar separator, which takes on the tab active color to denote focus.")
         .def_rw("tab_bar_overline_size", &ImGuiStyle::TabBarOverlineSize, "Thickness of tab-bar overline, which highlights the selected tab-bar.")
@@ -6251,14 +6037,17 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("tree_lines_flags", &ImGuiStyle::TreeLinesFlags, "Default way to draw lines connecting TreeNode hierarchy. ImGuiTreeNodeFlags_DrawLinesNone or ImGuiTreeNodeFlags_DrawLinesFull or ImGuiTreeNodeFlags_DrawLinesToNodes.")
         .def_rw("tree_lines_size", &ImGuiStyle::TreeLinesSize, "Thickness of outlines when using ImGuiTreeNodeFlags_DrawLines.")
         .def_rw("tree_lines_rounding", &ImGuiStyle::TreeLinesRounding, "Radius of lines connecting child nodes to the vertical line.")
-        .def_rw("drag_drop_target_rounding", &ImGuiStyle::DragDropTargetRounding, "Radius of the drag and drop target frame.")
+        .def_rw("menu_item_rounding", &ImGuiStyle::MenuItemRounding, "Radius of MenuItem, BeginMenu rounding.")
+        .def_rw("selectable_rounding", &ImGuiStyle::SelectableRounding, "Radius of Selectable rounding. MODIFYING THIS IS DISCOURAGED. CONTIGUOUS SELECTIONS WILL NOT LOOK RIGHT. (#7589)")
+        .def_rw("drag_drop_target_rounding", &ImGuiStyle::DragDropTargetRounding, "Radius of the drag and drop target frame. When <0.0: use FrameRounding.")
         .def_rw("drag_drop_target_border_size", &ImGuiStyle::DragDropTargetBorderSize, "Thickness of the drag and drop target border.")
         .def_rw("drag_drop_target_padding", &ImGuiStyle::DragDropTargetPadding, "Size to expand the drag and drop target from actual target item size.")
         .def_rw("color_marker_size", &ImGuiStyle::ColorMarkerSize, "Size of R/G/B/A color markers for ColorEdit4() and for Drags/Sliders when using ImGuiSliderFlags_ColorMarkers.")
         .def_rw("color_button_position", &ImGuiStyle::ColorButtonPosition, "Side of the color button in the ColorEdit4 widget (left/right). Defaults to ImGuiDir_Right.")
         .def_rw("button_text_align", &ImGuiStyle::ButtonTextAlign, "Alignment of button text when button is larger than text. Defaults to (0.5, 0.5) (centered).")
         .def_rw("selectable_text_align", &ImGuiStyle::SelectableTextAlign, "Alignment of selectable text. Defaults to (0.0, 0.0) (top-left aligned). It's generally important to keep this left-aligned if you want to lay multiple items on a same line.")
-        .def_rw("separator_size", &ImGuiStyle::SeparatorSize, "Thickness of border in Separator()")
+        .def_rw("input_text_cursor_size", &ImGuiStyle::InputTextCursorSize, "Thickness of cursor/caret in InputText().")
+        .def_rw("separator_size", &ImGuiStyle::SeparatorSize, "Thickness of border in Separator(). Must be >= 1.0.")
         .def_rw("separator_text_border_size", &ImGuiStyle::SeparatorTextBorderSize, "Thickness of border in SeparatorText()")
         .def_rw("separator_text_align", &ImGuiStyle::SeparatorTextAlign, "Alignment of text within the separator. Defaults to (0.0, 0.5) (left aligned, center).")
         .def_rw("separator_text_padding", &ImGuiStyle::SeparatorTextPadding, "Horizontal offset of text from each edge of the separator + spacing on other axis. Generally small values. .y is recommended to be == FramePadding.y.")
@@ -6267,10 +6056,12 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("docking_node_has_close_button", &ImGuiStyle::DockingNodeHasCloseButton, "Docking node has their own CloseButton() to close all docked windows.")
         .def_rw("docking_separator_size", &ImGuiStyle::DockingSeparatorSize, "Thickness of resizing border between docked windows")
         .def_rw("mouse_cursor_scale", &ImGuiStyle::MouseCursorScale, "Scale software rendered mouse cursor (when io.MouseDrawCursor is enabled). We apply per-monitor DPI scaling over this scale. May be removed later.")
-        .def_rw("anti_aliased_lines", &ImGuiStyle::AntiAliasedLines, "Enable anti-aliased lines/borders. Disable if you are really tight on CPU/GPU. Latched at the beginning of the frame (copied to ImDrawList).")
-        .def_rw("anti_aliased_lines_use_tex", &ImGuiStyle::AntiAliasedLinesUseTex, "Enable anti-aliased lines/borders using textures where possible. Require backend to render with bilinear filtering (NOT point/nearest filtering). Latched at the beginning of the frame (copied to ImDrawList).")
-        .def_rw("anti_aliased_fill", &ImGuiStyle::AntiAliasedFill, "Enable anti-aliased edges around filled shapes (rounded rectangles, circles, etc.). Disable if you are really tight on CPU/GPU. Latched at the beginning of the frame (copied to ImDrawList).")
-        .def_rw("curve_tessellation_tol", &ImGuiStyle::CurveTessellationTol, "Tessellation tolerance when using PathBezierCurveTo() without a specific number of segments. Decrease for highly tessellated curves (higher quality, more polygons), increase to reduce quality.")
+        .def_rw("symbol_arrow_size_factor", &ImGuiStyle::SymbolArrowSizeFactor, "Width/height factor of arrows (0.0..1.0).")
+        .def_rw("symbol_arrow_thickness_factor", &ImGuiStyle::SymbolArrowThicknessFactor, "Thickness factor of arrows (0.0..0.5). 0.0=Fill. >0.0=Stroke.")
+        .def_rw("anti_aliased_lines", &ImGuiStyle::AntiAliasedLines, "Enable anti-aliased lines/borders. Used at the beginning of the frame to set ImDrawFlags_AALines in all draw-lists.")
+        .def_rw("anti_aliased_line_ends", &ImGuiStyle::AntiAliasedLineEnds, "Enable anti-aliased lines/borders ends. Nicer for thick lines but more expensive. Used at the beginning of the frame to set ImDrawFlags_AALineEnds in all draw-lists.")
+        .def_rw("anti_aliased_fill", &ImGuiStyle::AntiAliasedFill, "Enable anti-aliased edges around filled shapes (rounded rectangles, circles, etc.). Used at the beginning of the frame to set ImDrawFlags_AAFill in all draw-lists.")
+        .def_rw("curve_tessellation_max_error", &ImGuiStyle::CurveTessellationMaxError, "Maximum error (in pixels) when using PathBezierCurveTo() without a specific number of segments. Decrease for highly tessellated curves (higher quality, more polygons), increase to reduce quality.")
         .def_rw("circle_tessellation_max_error", &ImGuiStyle::CircleTessellationMaxError, "Maximum error (in pixels) allowed when using AddCircle()/AddCircleFilled() or drawing rounded corner rectangles with no explicit segment count specified. Decrease for higher quality but more geometry.")
         .def_rw("hover_stationary_delay", &ImGuiStyle::HoverStationaryDelay, "Delay for IsItemHovered(ImGuiHoveredFlags_Stationary). Time required to consider mouse stationary.")
         .def_rw("hover_delay_short", &ImGuiStyle::HoverDelayShort, "Delay for IsItemHovered(ImGuiHoveredFlags_DelayShort). Usually used along with HoverStationaryDelay.")
@@ -6279,20 +6070,29 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("hover_flags_for_tooltip_nav", &ImGuiStyle::HoverFlagsForTooltipNav, "Default flags when using IsItemHovered(ImGuiHoveredFlags_ForTooltip) or BeginItemTooltip()/SetItemTooltip() while using keyboard/gamepad.")
         .def_rw("_main_scale", &ImGuiStyle::_MainScale, "FIXME-WIP: Reference scale, as applied by ScaleAllSizes(). PLEASE DO NOT USE THIS FOR NOW.")
         .def_rw("_next_frame_font_size_base", &ImGuiStyle::_NextFrameFontSizeBase, "FIXME: Temporary hack until we finish remaining work.")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("color_",
-            &ImGuiStyle::Color_,
-            nb::arg("idx_color"),
-            nb::rv_policy::reference)
-        .def("set_color_",
-            &ImGuiStyle::SetColor_, nb::arg("idx_color"), nb::arg("color"))
-        // #endif
-        //
         .def(nb::init<>())
         .def("scale_all_sizes",
-            &ImGuiStyle::ScaleAllSizes, nb::arg("scale_factor"))
+            &ImGuiStyle::ScaleAllSizes,
+            nb::arg("scale_factor"),
+            "Scale all spacing/padding/thickness values. Do not scale fonts. See comments in definition. Consider not calling this if your initial scale factor if <1.0.")
         ;
+
+    pyClassImGuiStyle.def("color_",
+        [](ImGuiStyle& self, size_t idx_color) -> ImVec4& {
+            if (idx_color >= (size_t)ImGuiCol_COUNT)
+                throw std::out_of_range("Style.color_: index out of range");
+            return self.Colors[idx_color];
+        },
+        nb::arg("idx_color"), nb::rv_policy::reference);
+    pyClassImGuiStyle.def("set_color_",
+        [](ImGuiStyle& self, size_t idx_color, ImVec4 color) {
+            if (idx_color >= (size_t)ImGuiCol_COUNT)
+                throw std::out_of_range("Style.set_color_: index out of range");
+            self.Colors[idx_color] = color;
+        },
+        nb::arg("idx_color"), nb::arg("color"));
+
+
 
 
     auto pyClassImGuiKeyData =
@@ -6344,23 +6144,28 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("config_viewports_no_auto_merge", &ImGuiIO::ConfigViewportsNoAutoMerge, "= False;         // Set to make all floating imgui windows always create their own viewport. Otherwise, they are merged into the main host viewports when overlapping it. May also set ImGuiViewportFlags_NoAutoMerge on individual viewport.")
         .def_rw("config_viewports_no_task_bar_icon", &ImGuiIO::ConfigViewportsNoTaskBarIcon, "= False          // Disable default OS task bar icon flag for secondary viewports. When a viewport doesn't want a task bar icon, ImGuiViewportFlags_NoTaskBarIcon will be set on it.")
         .def_rw("config_viewports_no_decoration", &ImGuiIO::ConfigViewportsNoDecoration, "= True           // Disable default OS window decoration flag for secondary viewports. When a viewport doesn't want window decorations, ImGuiViewportFlags_NoDecoration will be set on it. Enabling decoration can create subsequent issues at OS levels (e.g. minimum window size).")
-        .def_rw("config_viewports_no_default_parent", &ImGuiIO::ConfigViewportsNoDefaultParent, "= True           // When False: set secondary viewports' ParentViewportId to main viewport ID by default. Expects the platform backend to setup a parent/child relationship between the OS windows based on this value. Some backend may ignore this. Set to True if you want viewports to automatically be parent of main viewport, otherwise all viewports will be top-level OS windows.")
+        .def_rw("config_viewports_no_default_parent", &ImGuiIO::ConfigViewportsNoDefaultParent, "= True           // Disable setting OS window parent to main viewport by default. The platform backend is expected to honor `viewport->ParentViewportID` to setup a parent/child relationship between the OS windows (supported if ImGuiBackendFlags_HasParentViewport is set). When parented: child windows always appear in front of their parent. Set to False if you want viewports to automatically be parent of main viewport, otherwise all viewports will be top-level OS windows. Parent/child relationship may be set on a per-window basis using ImGuiWindowClass.")
         .def_rw("config_viewports_platform_focus_sets_focus", &ImGuiIO::ConfigViewportsPlatformFocusSetsImGuiFocus, "= True // When a platform window is focused (e.g. using Alt+Tab, clicking Platform Title Bar), apply corresponding focus on imgui windows (may clear focus/active id from imgui windows location in other platform windows). In principle this is better enabled but we provide an opt-out, because some Linux window managers tend to eagerly focus windows (e.g. on mouse hover, or even a simple window pos/size change).")
         .def_rw("config_dpi_scale_fonts", &ImGuiIO::ConfigDpiScaleFonts, "= False          // [EXPERIMENTAL] Automatically overwrite style.FontScaleDpi when Monitor DPI changes. This will scale fonts but _NOT_ scale sizes/padding for now.")
         .def_rw("config_dpi_scale_viewports", &ImGuiIO::ConfigDpiScaleViewports, "= False          // [EXPERIMENTAL] Scale Dear ImGui and Platform Windows when Monitor DPI changes.")
-        .def_rw("mouse_draw_cursor", &ImGuiIO::MouseDrawCursor, "= False          // Request ImGui to draw a mouse cursor for you (if you are on a platform without a mouse cursor). Cannot be easily renamed to 'io.ConfigXXX' because this is frequently used by backend implementations.")
         .def_rw("config_mac_osx_behaviors", &ImGuiIO::ConfigMacOSXBehaviors, "= defined(__APPLE__) // Swap Cmd<>Ctrl keys + OS X style text editing cursor movement using Alt instead of Ctrl, Shortcuts using Cmd/Super instead of Ctrl, Line/Text Start and End using Cmd+Arrows instead of Home/End, Double click selects by word instead of selecting whole text, Multi-selection in lists uses Cmd/Super instead of Ctrl.")
         .def_rw("config_input_trickle_event_queue", &ImGuiIO::ConfigInputTrickleEventQueue, "= True           // Enable input queue trickling: some types of events submitted during the same frame (e.g. button down + up) will be spread over multiple frames, improving interactions with low framerates.")
         .def_rw("config_input_text_cursor_blink", &ImGuiIO::ConfigInputTextCursorBlink, "= True           // Enable blinking cursor (optional as some users consider it to be distracting).")
-        .def_rw("config_input_text_enter_keep_active", &ImGuiIO::ConfigInputTextEnterKeepActive, "= False          // [BETA] Pressing Enter will reactivate item and select all text (single-line only).")
+        .def_rw("config_input_text_enter_keep_active", &ImGuiIO::ConfigInputTextEnterKeepActive, "= False          // [BETA] Pressing Enter will reactivate item and select all text (single-line only). Ctrl+Enter or Shift+Enter will deactivate normally.")
+        .def_rw("config_color_edit_flags", &ImGuiIO::ConfigColorEditFlags, "= <defaults>     // Current settings for ColorEdit/ColorPicker widgets. Must have one bit of ImGuiColorEditFlags_DisplayMask_, one bit of ImGuiColorEditFlags_DataTypeMask_, one bit of ImGuiColorEditFlags_PickerMask_, one bit of ImGuiColorEditFlags_InputMask_. Defaults to ImGuiColorEditFlags_DefaultOptions_. May be further edited by users, unless you also set ImGuiColorEditFlags_NoOptions.")
         .def_rw("config_drag_click_to_input_text", &ImGuiIO::ConfigDragClickToInputText, "= False          // [BETA] Enable turning DragXXX widgets into text input with a simple mouse click-release (without moving). Not desirable on devices without a keyboard.")
         .def_rw("config_windows_resize_from_edges", &ImGuiIO::ConfigWindowsResizeFromEdges, "= True           // Enable resizing of windows from their edges and from the lower-left corner. This requires ImGuiBackendFlags_HasMouseCursors for better mouse cursor feedback. (This used to be a per-window ImGuiWindowFlags_ResizeFromAnySide flag)")
         .def_rw("config_windows_move_from_title_bar_only", &ImGuiIO::ConfigWindowsMoveFromTitleBarOnly, "= False      // Enable allowing to move windows only when clicking on their title bar. Does not apply to windows without a title bar.")
         .def_rw("config_windows_copy_contents_with_ctrl_c", &ImGuiIO::ConfigWindowsCopyContentsWithCtrlC, "= False      // [EXPERIMENTAL] Ctrl+C copy the contents of focused window into the clipboard. Experimental because: (1) has known issues with nested Begin/End pairs (2) text output quality varies (3) text output is in submission order rather than spatial order.")
         .def_rw("config_scrollbar_scroll_by_page", &ImGuiIO::ConfigScrollbarScrollByPage, "= True           // Enable scrolling page by page when clicking outside the scrollbar grab. When disabled, always scroll to clicked location. When enabled, Shift+Click scrolls to clicked location.")
+        .def_rw("config_ini_settings_save_last_used_date", &ImGuiIO::ConfigIniSettingsSaveLastUsedDate, "= True         // Enable loading/saving last used day (YYYYMMDD) in some .ini struct, making things easier to audit and allowing custom tools to cleanup old data.")
+        .def_rw("config_ini_settings_auto_discard_months", &ImGuiIO::ConfigIniSettingsAutoDiscardMonths, "= 0          // [BETA] Set number of months after which unused .ini entries are discarded on load. Require platform_io.Platform_SessionDate to be set. For systems supporting the feature, .ini entries without a LastUsed field will always be discarded! Please report if you are using this.")
+        .def_rw("config_debug_ini_settings", &ImGuiIO::ConfigDebugIniSettings, "= False          // Save .ini data with extra comments (particularly helpful for Docking, but makes saving slower)")
+        .def_rw("mouse_draw_cursor", &ImGuiIO::MouseDrawCursor, "= False          // Request ImGui to draw a mouse cursor for you (if you are on a platform without a mouse cursor). Cannot be easily renamed to 'io.ConfigXXX' because this is frequently used by backend implementations.")
         .def_rw("config_memory_compact_timer", &ImGuiIO::ConfigMemoryCompactTimer, "= 60.0          // Timer (in seconds) to free transient windows/tables memory buffers when unused. Set to -1.0 to disable.")
-        .def_rw("mouse_double_click_time", &ImGuiIO::MouseDoubleClickTime, "= 0.30          // Time for a double-click, in seconds.")
-        .def_rw("mouse_double_click_max_dist", &ImGuiIO::MouseDoubleClickMaxDist, "= 6.0           // Distance threshold to stay in to validate a double-click, in pixels.")
+        .def_rw("mouse_double_click_time", &ImGuiIO::MouseDoubleClickTime, "= 0.30          // Time for consecutive clicks to account as a double-click, in seconds.")
+        .def_rw("mouse_double_click_max_dist", &ImGuiIO::MouseDoubleClickMaxDist, "= 6.0           // Distance threshold to stay in to validate a double-click or multiple clicks, in pixels.")
+        .def_rw("mouse_single_click_delay", &ImGuiIO::MouseSingleClickDelay, "= 0.60          // Time for a delayed click when using GetItemClickedCountWithSingleClickDelay() or IsMouseReleasedWithDelay(), in seconds. Must be > io.MouseDoubleClickTime.")
         .def_rw("mouse_drag_threshold", &ImGuiIO::MouseDragThreshold, "= 6.0           // Distance threshold before considering we are dragging.")
         .def_rw("key_repeat_delay", &ImGuiIO::KeyRepeatDelay, "= 0.275         // When holding a key/button, time before it starts repeating, in seconds (for buttons in Repeat mode, etc.).")
         .def_rw("key_repeat_rate", &ImGuiIO::KeyRepeatRate, "= 0.050         // When holding a key/button, rate at which it repeats, in seconds.")
@@ -6374,7 +6179,7 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("config_debug_begin_return_value_once", &ImGuiIO::ConfigDebugBeginReturnValueOnce, "= False          // First-time calls to Begin()/BeginChild() will return False. NEEDS TO BE SET AT APPLICATION BOOT TIME if you don't want to miss windows.")
         .def_rw("config_debug_begin_return_value_loop", &ImGuiIO::ConfigDebugBeginReturnValueLoop, "= False          // Some calls to Begin()/BeginChild() will return False. Will cycle through window depths then repeat. Suggested use: add \"io.ConfigDebugBeginReturnValue = io.KeyShift\" in your main loop then occasionally press SHIFT. Windows should be flickering while running.")
         .def_rw("config_debug_ignore_focus_loss", &ImGuiIO::ConfigDebugIgnoreFocusLoss, "= False          // Ignore io.AddFocusEvent(False), consequently not calling io.ClearInputKeys()/io.ClearInputMouse() in input processing.")
-        .def_rw("config_debug_ini_settings", &ImGuiIO::ConfigDebugIniSettings, "= False          // Save .ini data with extra comments (particularly helpful for Docking, but makes saving slower)")
+        .def_rw("config_debug_draw_list_defaults_to_stroke_legacy", &ImGuiIO::ConfigDebugDrawListDefaultsToStrokeLegacy, "False // Default all ImDrawList to ImDrawFlags_StrokeLegacy mode, mimicking pre-1.93.0 rendering.")
         .def_ro("backend_platform_name", &ImGuiIO::BackendPlatformName, "= None")
         .def_ro("backend_renderer_name", &ImGuiIO::BackendRendererName, "= None")
         .def_rw("backend_platform_user_data", &ImGuiIO::BackendPlatformUserData, "= None           // User data for platform backend")
@@ -6550,21 +6355,29 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("input_queue_surrogate", &ImGuiIO::InputQueueSurrogate, "For AddInputCharacterUTF16()")
         .def_rw("input_queue_characters", &ImGuiIO::InputQueueCharacters, "Queue of _characters_ input (obtained by platform backend). Fill using AddInputCharacter() helper.")
         .def(nb::init<>())
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("set_ini_filename",
-            &ImGuiIO::SetIniFilename,
-            nb::arg("filename").none(),
-            " - The disk functions are automatically called if IniFilename != None\n - Set IniFilename to None to load/save manually. Read io.WantSaveIniSettings description about handling .ini saving manually.\n - Important: default value \"imgui.ini\" is relative to current working dir! Most apps will want to lock this to an absolute path (e.g. same path as executables).")
-        .def("get_ini_filename",
-            &ImGuiIO::GetIniFilename)
-        .def("set_log_filename",
-            &ImGuiIO::SetLogFilename, nb::arg("filename"))
-        .def("get_log_filename",
-            &ImGuiIO::GetLogFilename)
-        // #endif
-        //
         ;
+
+    pyClassImGuiIO.def("set_ini_filename",
+        [](ImGuiIO& self, std::optional<std::string> filename) {
+            // ImGuiIO::IniFilename is a bare pointer with no storage. One string per ImGuiIO (map nodes never move)
+            static std::map<const ImGuiIO*, std::string> storage;
+            if (filename.has_value()) { std::string& str = storage[&self]; str = *filename; self.IniFilename = str.c_str(); }
+            else self.IniFilename = NULL;
+        },
+        nb::arg("filename").none(),
+        " - The disk functions are automatically called if IniFilename != None\n - Set IniFilename to None to load/save manually. Read io.WantSaveIniSettings description about handling .ini saving manually.\n - Important: default value \"imgui.ini\" is relative to current working dir! Most apps will want to lock this to an absolute path (e.g. same path as executables).");
+    pyClassImGuiIO.def("get_ini_filename",
+        [](const ImGuiIO& self) -> std::string { return self.IniFilename ? self.IniFilename : ""; });
+    pyClassImGuiIO.def("set_log_filename",
+        [](ImGuiIO& self, std::string filename) {
+            static std::map<const ImGuiIO*, std::string> storage;  // same as set_ini_filename
+            std::string& str = storage[&self]; str = filename; self.LogFilename = str.c_str();
+        },
+        nb::arg("filename"));
+    pyClassImGuiIO.def("get_log_filename",
+        [](const ImGuiIO& self) -> std::string { return self.LogFilename ? self.LogFilename : ""; });
+
+
 
 
     auto pyClassImGuiInputTextCallbackData =
@@ -6574,7 +6387,7 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("event_flag", &ImGuiInputTextCallbackData::EventFlag, "One ImGuiInputTextFlags_Callback*    // Read-only")
         .def_rw("flags", &ImGuiInputTextCallbackData::Flags, "What user passed to InputText()      // Read-only")
         .def_rw("user_data", &ImGuiInputTextCallbackData::UserData, "What user passed to InputText()      // Read-only")
-        .def_rw("id_", &ImGuiInputTextCallbackData::ID, "Widget ID                             // Read-only")
+        .def_rw("id_", &ImGuiInputTextCallbackData::ID, "Widget ID                            // Read-only")
         .def_rw("event_key", &ImGuiInputTextCallbackData::EventKey, "Key pressed (Up/Down/TAB)            // Read-only    // [Completion,History]")
         .def_rw("event_char", &ImGuiInputTextCallbackData::EventChar, "Character input                      // Read-write   // [CharFilter] Replace character with another one, or set to zero to drop. return 1 is equivalent to setting EventChar=0;")
         .def_rw("event_activated", &ImGuiInputTextCallbackData::EventActivated, "Input field just got activated       // Read-only    // [Always]")
@@ -6582,26 +6395,22 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_ro("buf", &ImGuiInputTextCallbackData::Buf, "Text buffer                          // Read-write   // [Resize] Can replace pointer / [Completion,History,Always] Only write to pointed data, don't replace the actual pointer!")
         .def_rw("buf_text_len", &ImGuiInputTextCallbackData::BufTextLen, "Text length (in bytes)               // Read-write   // [Resize,Completion,History,Always] Exclude zero-terminator storage. In C land: == strlen(some_text), in C++ land: string.length()")
         .def_rw("buf_size", &ImGuiInputTextCallbackData::BufSize, "Buffer size (in bytes) = capacity+1  // Read-only    // [Resize,Completion,History,Always] Include zero-terminator storage. In C land: == ARRAYSIZE(my_char_array), in C++ land: string.capacity()+1")
-        .def_rw("cursor_pos", &ImGuiInputTextCallbackData::CursorPos, "// Read-write   // [Completion,History,Always]")
-        .def_rw("selection_start", &ImGuiInputTextCallbackData::SelectionStart, "// Read-write   // [Completion,History,Always] == to SelectionEnd when no selection")
-        .def_rw("selection_end", &ImGuiInputTextCallbackData::SelectionEnd, "// Read-write   // [Completion,History,Always]")
+        .def_rw("cursor_pos", &ImGuiInputTextCallbackData::CursorPos, "// Read-write   // [Completion,History,Always,CharFilter]")
+        .def_rw("selection_start", &ImGuiInputTextCallbackData::SelectionStart, "// Read-write   // [Completion,History,Always,CharFilter] == to SelectionEnd when no selection")
+        .def_rw("selection_end", &ImGuiInputTextCallbackData::SelectionEnd, "// Read-write   // [Completion,History,Always,CharFilter]")
         .def(nb::init<>())
         .def("delete_chars",
             &ImGuiInputTextCallbackData::DeleteChars, nb::arg("pos"), nb::arg("bytes_count"))
         .def("insert_chars",
-            [](ImGuiInputTextCallbackData & self, int pos, const char * text, std::optional<std::string> text_end = std::nullopt)
+            [](ImGuiInputTextCallbackData & self, int pos, const char * text)
             {
-                auto InsertChars_adapt_const_char_pointer_with_default_null = [&self](int pos, const char * text, std::optional<std::string> text_end = std::nullopt)
+                auto InsertChars_adapt_text_end_params = [&self](int pos, const char * text)
                 {
-                    const char * text_end_adapt_default_null = nullptr;
-                    if (text_end.has_value())
-                        text_end_adapt_default_null = text_end.value().c_str();
-
-                    self.InsertChars(pos, text, text_end_adapt_default_null);
+                    self.InsertChars(pos, text, NULL);
                 };
 
-                InsertChars_adapt_const_char_pointer_with_default_null(pos, text, text_end);
-            },     nb::arg("pos"), nb::arg("text"), nb::arg("text_end").none() = nb::none())
+                InsertChars_adapt_text_end_params(pos, text);
+            },     nb::arg("pos"), nb::arg("text"))
         .def("select_all",
             &ImGuiInputTextCallbackData::SelectAll, "(private API)")
         .def("set_selection",
@@ -6646,7 +6455,7 @@ void py_init_module_imgui_main(nb::module_& m)
 
     auto pyClassImGuiWindowClass =
         nb::class_<ImGuiWindowClass>
-            (m, "WindowClass", " [ALPHA] Rarely used / very advanced uses only. Use with SetNextWindowClass() and DockSpace() functions.\n Important: the content of this class is still highly WIP and likely to change and be refactored\n before we stabilize Docking features. Please be mindful if using this.\n Provide hints:\n - To the platform backend via altered viewport flags (enable/disable OS decoration, OS task bar icons, etc.)\n - To the platform backend for OS level parent/child relationships of viewport.\n - To the docking system for various options and filtering.")
+            (m, "WindowClass", " [ALPHA] Rarely used / very advanced uses only. Use with SetNextWindowClass() and DockSpace() functions.\n Important: the content of this class is still highly WIP and likely to change and be refactored\n before we stabilize Docking features. Please be mindful if using this.\n Provide hints:\n - To the platform backend via altered viewport flags (enable/disable OS decoration, OS task bar icons, etc.)\n - To the platform backend for OS level parent/child relationships of viewport (otherwise: default is configured via io.ConfigViewportsNoDefaultParent)\n - To the docking system for various options and filtering.")
         .def_rw("class_id", &ImGuiWindowClass::ClassId, "User data. 0 = Default class (unclassed). Windows of different classes cannot be docked with each others.")
         .def_rw("parent_viewport_id", &ImGuiWindowClass::ParentViewportId, "Hint for the platform backend. -1: use default. 0: request platform backend to not parent the platform. != 0: request platform backend to create a parent<>child relationship between the platform windows. Not conforming backends are free to e.g. parent every viewport to the main viewport or not.")
         .def_rw("focus_route_parent_window_id", &ImGuiWindowClass::FocusRouteParentWindowId, "ID of parent window for shortcut focus route evaluation, e.g. Shortcut() call from Parent Window will succeed when this window is focused.")
@@ -6656,6 +6465,7 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("dock_node_flags_override_set", &ImGuiWindowClass::DockNodeFlagsOverrideSet, "[EXPERIMENTAL] Dock node flags to set when a window of this class is hosted by a dock node (it doesn't have to be selected!)")
         .def_rw("docking_always_tab_bar", &ImGuiWindowClass::DockingAlwaysTabBar, "Set to True to enforce single floating windows of this class always having their own docking node (equivalent of setting the global io.ConfigDockingAlwaysTabBar)")
         .def_rw("docking_allow_unclassed", &ImGuiWindowClass::DockingAllowUnclassed, "Set to True to allow windows of this class to be docked/merged with an unclassed window. // FIXME-DOCK: Move to DockNodeFlags override?")
+        .def_rw("platform_icon_data", &ImGuiWindowClass::PlatformIconData, "[EXPERIMENTAL] Pass opaque data for Platform backend to handle.")
         .def(nb::init<>())
         ;
 
@@ -6696,51 +6506,31 @@ void py_init_module_imgui_main(nb::module_& m)
 
     auto pyClassImGuiTextFilter =
         nb::class_<ImGuiTextFilter>
-            (m, "TextFilter", "Helper: Parse and apply text filters. In format \"aaaaa[,bbbb][,ccccc]\"");
-
-    { // inner classes & enums of TextFilter
-        auto pyClassImGuiTextFilter_ClassImGuiTextRange =
-            nb::class_<ImGuiTextFilter::ImGuiTextRange>
-                (pyClassImGuiTextFilter, "TextRange", "[Internal]")
-            .def_ro("b", &ImGuiTextFilter::ImGuiTextRange::b, "")
-            .def_ro("e", &ImGuiTextFilter::ImGuiTextRange::e, "")
-            .def(nb::init<>())
-            .def(nb::init<const char *, const char *>(),
-                nb::arg("_b"), nb::arg("_e"))
-            .def("empty",
-                &ImGuiTextFilter::ImGuiTextRange::empty, "(private API)")
-            ;
-    } // end of inner classes & enums of TextFilter
-
-    pyClassImGuiTextFilter
+            (m, "TextFilter", "")
         .def(nb::init<const char *>(),
             nb::arg("default_filter") = "")
-        .def("draw",
-            &ImGuiTextFilter::Draw,
-            nb::arg("label") = "Filter (inc,-exc)", nb::arg("width") = 0.0f,
-            "Helper calling InputText+Build")
         .def("pass_filter",
-            [](const ImGuiTextFilter & self, const char * text, std::optional<std::string> text_end = std::nullopt) -> bool
+            [](const ImGuiTextFilter & self, const char * text) -> bool
             {
-                auto PassFilter_adapt_const_char_pointer_with_default_null = [&self](const char * text, std::optional<std::string> text_end = std::nullopt) -> bool
+                auto PassFilter_adapt_text_end_params = [&self](const char * text) -> bool
                 {
-                    const char * text_end_adapt_default_null = nullptr;
-                    if (text_end.has_value())
-                        text_end_adapt_default_null = text_end.value().c_str();
-
-                    auto lambda_result = self.PassFilter(text, text_end_adapt_default_null);
+                    auto lambda_result = self.PassFilter(text, NULL);
                     return lambda_result;
                 };
 
-                return PassFilter_adapt_const_char_pointer_with_default_null(text, text_end);
-            },     nb::arg("text"), nb::arg("text_end").none() = nb::none())
+                return PassFilter_adapt_text_end_params(text);
+            },     nb::arg("text"))
         .def("build",
-            &ImGuiTextFilter::Build)
+            &ImGuiTextFilter::Build, "Update internal data when filter changes")
         .def("clear",
-            &ImGuiTextFilter::Clear, "(private API)")
+            &ImGuiTextFilter::Clear, "(private API)\n\n Clear filter")
         .def("is_active",
-            &ImGuiTextFilter::IsActive, "(private API)")
-        .def_rw("count_grep", &ImGuiTextFilter::CountGrep, "")
+            &ImGuiTextFilter::IsActive, "(private API)\n\n Useful if you need e.g. an alternative code-path when there are no filters")
+        .def("draw",
+            &ImGuiTextFilter::Draw, nb::arg("label") = "Filter")
+        .def("draw_with_hint",
+            &ImGuiTextFilter::DrawWithHint, nb::arg("label") = "Filter", nb::arg("hint") = "incl -excl")
+        .def_rw("_count_exclude", &ImGuiTextFilter::_CountExclude, "[Internal] >= 0 count of leading exclude")
         ;
 
     pyClassImGuiTextFilter.def_prop_rw("input_buf",
@@ -6790,19 +6580,15 @@ void py_init_module_imgui_main(nb::module_& m)
             "(private API)",
             nb::rv_policy::reference)
         .def("append",
-            [](ImGuiTextBuffer & self, const char * str, std::optional<std::string> str_end = std::nullopt)
+            [](ImGuiTextBuffer & self, const char * str)
             {
-                auto append_adapt_const_char_pointer_with_default_null = [&self](const char * str, std::optional<std::string> str_end = std::nullopt)
+                auto append_adapt_text_end_params = [&self](const char * str)
                 {
-                    const char * str_end_adapt_default_null = nullptr;
-                    if (str_end.has_value())
-                        str_end_adapt_default_null = str_end.value().c_str();
-
-                    self.append(str, str_end_adapt_default_null);
+                    self.append(str, NULL);
                 };
 
-                append_adapt_const_char_pointer_with_default_null(str, str_end);
-            },     nb::arg("str"), nb::arg("str_end").none() = nb::none())
+                append_adapt_text_end_params(str);
+            },     nb::arg("str"))
         .def("appendf",
             [](ImGuiTextBuffer & self, const char * fmt)
             {
@@ -6938,19 +6724,24 @@ void py_init_module_imgui_main(nb::module_& m)
             &ImColor::HSV,
             nb::arg("h"), nb::arg("s"), nb::arg("v"), nb::arg("a") = 1.0f,
             "(private API)")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("to_dict",
-            &ImColor::to_dict, "(private API)")
-        .def_static("from_dict",
-            &ImColor::from_dict,
-            nb::arg("d"),
-            "(private API)")
-        // #endif
-        //
         .def("__copy__",  [](const ImColor &self) {
             return ImColor(self);
         })    ;
+
+    pyClassImColor.def("to_dict",
+        [](const ImColor& self) -> std::map<std::string, float> {
+            return {{"x", self.Value.x}, {"y", self.Value.y}, {"z", self.Value.z}, {"w", self.Value.w}}; },
+        "Convert to a dict with keys x, y, z, w");
+    pyClassImColor.def_static("from_dict",
+        [](const std::map<std::string, float>& d) -> ImColor {
+            for (const char* k : {"x", "y", "z", "w"})
+                if (d.find(k) == d.end())
+                    throw std::invalid_argument(std::string("ImColor.from_dict: missing key ") + k);
+            return ImColor(d.at("x"), d.at("y"), d.at("z"), d.at("w"));
+        },
+        nb::arg("d"), "Create from a dict with keys x, y, z, w");
+
+
 
 
     auto pyEnumMultiSelectFlags_ =
@@ -6974,7 +6765,8 @@ void py_init_module_imgui_main(nb::module_& m)
             .value("select_on_click_release", ImGuiMultiSelectFlags_SelectOnClickRelease, "Apply selection on mouse release when clicking an unselected item. Allow dragging an unselected item without altering selection.")
             .value("nav_wrap_x", ImGuiMultiSelectFlags_NavWrapX, "[Temporary] Enable navigation wrapping on X axis. Provided as a convenience because we don't have a design for the general Nav API for this yet. When the more general feature be public we may obsolete this flag in favor of new one.")
             .value("no_select_on_right_click", ImGuiMultiSelectFlags_NoSelectOnRightClick, "Disable default right-click processing, which selects item on mouse down, and is designed for context-menus.")
-            .value("select_on_mask_", ImGuiMultiSelectFlags_SelectOnMask_, "");
+            .value("select_on_mask_", ImGuiMultiSelectFlags_SelectOnMask_, "")
+            .value("checkbox_mode_", ImGuiMultiSelectFlags_CheckboxMode_, "[Internal]");
 
 
     auto pyClassImGuiMultiSelectIO =
@@ -7219,30 +7011,38 @@ void py_init_module_imgui_main(nb::module_& m)
 
 
     auto pyEnumImDrawFlags_ =
-        nb::enum_<ImDrawFlags_>(m, "ImDrawFlags_", nb::is_arithmetic(), nb::is_flag(), " Flags for ImDrawList functions\n (Legacy: bit 0 must always correspond to ImDrawFlags_Closed to be backward compatible with old API using a bool. Bits 1..3 must be unused)")
+        nb::enum_<ImDrawFlags_>(m, "ImDrawFlags_", nb::is_arithmetic(), nb::is_flag(), "Flags for ImDrawList functions")
             .value("none", ImDrawFlags_None, "")
-            .value("closed", ImDrawFlags_Closed, "PathStroke(), AddPolyline(): specify that shape should be closed (Important: this is always == 1 for legacy reason)")
-            .value("round_corners_top_left", ImDrawFlags_RoundCornersTopLeft, "AddRect(), AddRectFilled(), PathRect(): enable rounding top-left corner only (when rounding > 0.0, we default to all corners). Was 0x01.")
-            .value("round_corners_top_right", ImDrawFlags_RoundCornersTopRight, "AddRect(), AddRectFilled(), PathRect(): enable rounding top-right corner only (when rounding > 0.0, we default to all corners). Was 0x02.")
-            .value("round_corners_bottom_left", ImDrawFlags_RoundCornersBottomLeft, "AddRect(), AddRectFilled(), PathRect(): enable rounding bottom-left corner only (when rounding > 0.0, we default to all corners). Was 0x04.")
-            .value("round_corners_bottom_right", ImDrawFlags_RoundCornersBottomRight, "AddRect(), AddRectFilled(), PathRect(): enable rounding bottom-right corner only (when rounding > 0.0, we default to all corners). Wax 0x08.")
-            .value("round_corners_none", ImDrawFlags_RoundCornersNone, "AddRect(), AddRectFilled(), PathRect(): disable rounding on all corners (when rounding > 0.0). This is NOT zero, NOT an implicit flag!")
-            .value("round_corners_top", ImDrawFlags_RoundCornersTop, "")
-            .value("round_corners_bottom", ImDrawFlags_RoundCornersBottom, "")
-            .value("round_corners_left", ImDrawFlags_RoundCornersLeft, "")
-            .value("round_corners_right", ImDrawFlags_RoundCornersRight, "")
-            .value("round_corners_all", ImDrawFlags_RoundCornersAll, "")
-            .value("round_corners_default_", ImDrawFlags_RoundCornersDefault_, "Default to ALL corners if none of the _RoundCornersXX flags are specified.")
-            .value("round_corners_mask_", ImDrawFlags_RoundCornersMask_, "");
-
-
-    auto pyEnumImDrawListFlags_ =
-        nb::enum_<ImDrawListFlags_>(m, "ImDrawListFlags_", nb::is_arithmetic(), nb::is_flag(), " Flags for ImDrawList instance. Those are set automatically by ImGui:: functions from ImGuiIO settings, and generally not manipulated directly.\n It is however possible to temporarily alter flags between calls to ImDrawList:: functions.")
-            .value("none", ImDrawListFlags_None, "")
-            .value("anti_aliased_lines", ImDrawListFlags_AntiAliasedLines, "Enable anti-aliased lines/borders (*2 the number of triangles for 1.0 wide line or lines thin enough to be drawn using textures, otherwise *3 the number of triangles)")
-            .value("anti_aliased_lines_use_tex", ImDrawListFlags_AntiAliasedLinesUseTex, "Enable anti-aliased lines/borders using textures when possible. Require backend to render with bilinear filtering (NOT point/nearest filtering).")
-            .value("anti_aliased_fill", ImDrawListFlags_AntiAliasedFill, "Enable anti-aliased edge around filled shapes (rounded rectangles, circles).")
-            .value("allow_vtx_offset", ImDrawListFlags_AllowVtxOffset, "Can emit 'VtxOffset > 0' to allow large meshes. Set when 'ImGuiBackendFlags_RendererHasVtxOffset' is enabled.");
+            .value("round_top_left", ImDrawFlags_RoundTopLeft, "OK   --    // Round top-left corner only (when 'rounding > 0.0', we default to all corners).")
+            .value("round_top_right", ImDrawFlags_RoundTopRight, "OK   --    // Round top-right corner only (when 'rounding > 0.0', we default to all corners).")
+            .value("round_bottom_left", ImDrawFlags_RoundBottomLeft, "OK   --    // Round bottom-left corner only (when 'rounding > 0.0', we default to all corners).")
+            .value("round_bottom_right", ImDrawFlags_RoundBottomRight, "OK   --    // Round bottom-right corner only (when 'rounding > 0.0', we default to all corners).")
+            .value("round_none", ImDrawFlags_RoundNone, "OK   --    // Disable rounding even when 'rounding > 0.0'. This value is NOT zero, it is NOT an implicit flag!")
+            .value("round_all", ImDrawFlags_RoundAll, "(Default!!)")
+            .value("round_top", ImDrawFlags_RoundTop, "")
+            .value("round_bottom", ImDrawFlags_RoundBottom, "")
+            .value("round_left", ImDrawFlags_RoundLeft, "")
+            .value("round_right", ImDrawFlags_RoundRight, "")
+            .value("closed", ImDrawFlags_Closed, "OK   --     // PathStroke(), AddPolyline(): specify that shape should be closed.")
+            .value("join_miter", ImDrawFlags_JoinMiter, "OK   --     // PathStroke(), AddPolyline(): use miter joins/corners only. This assumes that the input polyline does not have corners sharper than 90 degrees. Slightly faster.")
+            .value("cap_square", ImDrawFlags_CapSquare, "OK   --     // PathStroke(), AddPolyline(): use square cap line ends.")
+            .value("aa_fill", ImDrawFlags_AAFill, "OK*  OK(1)  // Enable anti-aliasing for Filled shapes.")
+            .value("aa_lines", ImDrawFlags_AALines, "OK*  OK(1)  // Enable anti-aliasing for Strokes (lines, borders).")
+            .value("aa_line_ends", ImDrawFlags_AALineEnds, "OK   OK(0)  // Enable anti-aliasing for Strokes Ends. Requires AALines to also be enabled. Useful on thick strokes or for precise continuity of multiple lines. A little more costly.")
+            .value("stroke_inside", ImDrawFlags_StrokeInside, "OK   --     // Draw stroke inside of the shape outline (default for closed shapes and AddLineH, AddLineV functions)")
+            .value("stroke_center", ImDrawFlags_StrokeCenter, "OK   --     // Draw stroke at the center of the shape outline (default for paths, bezier, and AddLine functions)")
+            .value("stroke_center_biased", ImDrawFlags_StrokeCenterBiased, "OK   --     // Draw stroke at the center of the shape outline, so that half thickness rounded down will be outside, and the rest inside the shape outline. Useful for axis-aligned shapes: AddLineH, AddLineV, AddRect. Does not animate well!")
+            .value("stroke_outside", ImDrawFlags_StrokeOutside, "OK   --     // Draw stroke outside of the shape outline")
+            .value("stroke_legacy", ImDrawFlags_StrokeLegacy, "OK   OK(0)  // Use legacy positioning + enable JoinMiter + disable AALineEnds. Must be all bits set.")
+            .value("text_no_pixel_snap", ImDrawFlags_TextNoPixelSnap, "OK   OK(0)  // Disable automatically snapping AddText() calls to pixel boundaries.")
+            .value("use_tex_for_round_corners", ImDrawFlags_UseTexForRoundCorners, "--   OK(1)  // Enable using textures instead of strokes to draw rounded corners/circles where possible (faster). Used by default unless 'ImFontAtlasFlags_NoBakedRoundCorners' is enabled in the font atlas.")
+            .value("use_vtx_offset", ImDrawFlags_UseVtxOffset, "--   OK(1)  // Can emit 'VtxOffset > 0' to allow large meshes with 16-bit ImDrawIdx. Used by default when 'ImGuiBackendFlags_RendererHasVtxOffset' is enabled by the backend.")
+            .value("allow_tex_for_round_corners_", ImDrawFlags_AllowTexForRoundCorners_, "--   OK(1)  // [Internal]")
+            .value("round_mask_", ImDrawFlags_RoundMask_, "[Internal]")
+            .value("allow_in_push_scope_", ImDrawFlags_AllowInPushScope_, "[Internal] Values allowed in PushDrawFlag() scope.")
+            .value("allow_in_frame_scope_", ImDrawFlags_AllowInFrameScope_, "")
+            .value("stroke_mask_", ImDrawFlags_StrokeMask_, "[Internal]")
+            .value("invalid_mask_", ImDrawFlags_InvalidMask_, "[Internal] == 0x8000000F. Reserved to detect misuses.");
 
 
     auto pyClassImDrawList =
@@ -7251,7 +7051,7 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("cmd_buffer", &ImDrawList::CmdBuffer, "Draw commands. Typically 1 command = 1 GPU draw call, unless the command is a callback.")
         .def_rw("idx_buffer", &ImDrawList::IdxBuffer, "Index buffer. Each command consume ImDrawCmd::ElemCount of those")
         .def_rw("vtx_buffer", &ImDrawList::VtxBuffer, "Vertex buffer.")
-        .def_rw("flags", &ImDrawList::Flags, "Flags, you may poke into these to adjust anti-aliasing settings per-primitive.")
+        .def_rw("flags", &ImDrawList::Flags, "Current flags for drawing primitives.  Alter with PushDrawFlag()/PopDrawFlags() to adjust defaults to a given scope.")
         .def_rw("_vtx_current_idx", &ImDrawList::_VtxCurrentIdx, "[Internal] generally == VtxBuffer.Size unless we are past 64K vertices, in which case this gets reset to 0.")
         .def_rw("_data", &ImDrawList::_Data, "Pointer to shared draw data (you can use ImGui::GetDrawListSharedData() to get the one from current ImGui context)")
         .def_rw("_vtx_write_ptr", &ImDrawList::_VtxWritePtr, "[Internal] point within VtxBuffer.Data after each add command (to avoid using the ImVector<> operators too much)")
@@ -7263,6 +7063,8 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("_texture_stack", &ImDrawList::_TextureStack, "[Internal]")
         .def_rw("_callbacks_data_buf", &ImDrawList::_CallbacksDataBuf, "[Internal]")
         .def_rw("_fringe_scale", &ImDrawList::_FringeScale, "[Internal] anti-alias fringe is scaled by this value, this helps to keep things sharp while zooming at vertex buffer content")
+        .def_rw("_inv_fringe_scale", &ImDrawList::_InvFringeScale, "[internal] 1.0 / _FringeScale // FIXME: Consider renaming to _PixelDensity.")
+        .def_rw("_fringe_scale_is_integer", &ImDrawList::_FringeScaleIsInteger, "[Internal] True if 1/_FringeScale is a whole number, used to select fast path for rendering")
         .def_ro("_owner_name", &ImDrawList::_OwnerName, "Pointer to owner window's name for debugging")
         .def(nb::init<ImDrawListSharedData *>(),
             nb::arg("shared_data"),
@@ -7279,15 +7081,33 @@ void py_init_module_imgui_main(nb::module_& m)
             &ImDrawList::PushTexture, nb::arg("tex_ref"))
         .def("pop_texture",
             &ImDrawList::PopTexture)
+        .def("push_draw_flag",
+            &ImDrawList::PushDrawFlag,
+            nb::arg("flags"), nb::arg("enabled"),
+            "[BETA] Please notify me if you are using this.")
+        .def("pop_draw_flag",
+            &ImDrawList::PopDrawFlag)
         .def("get_clip_rect_min",
             &ImDrawList::GetClipRectMin, "(private API)")
         .def("get_clip_rect_max",
             &ImDrawList::GetClipRectMax, "(private API)")
         .def("add_line",
-            &ImDrawList::AddLine, nb::arg("p1"), nb::arg("p2"), nb::arg("col"), nb::arg("thickness") = 1.0f)
+            &ImDrawList::AddLine, nb::arg("p1"), nb::arg("p2"), nb::arg("col"), nb::arg("thickness") = 1.0f, nb::arg("flags") = 0)
+        .def("add_line_h",
+            &ImDrawList::AddLineH, nb::arg("min_x"), nb::arg("max_x"), nb::arg("y"), nb::arg("col"), nb::arg("thickness") = 1.0f, nb::arg("flags") = 0)
+        .def("add_line_v",
+            &ImDrawList::AddLineV, nb::arg("x"), nb::arg("min_y"), nb::arg("max_y"), nb::arg("col"), nb::arg("thickness") = 1.0f, nb::arg("flags") = 0)
         .def("add_rect",
-            &ImDrawList::AddRect,
-            nb::arg("p_min"), nb::arg("p_max"), nb::arg("col"), nb::arg("rounding") = 0.0f, nb::arg("flags") = 0, nb::arg("thickness") = 1.0f,
+            [](ImDrawList & self, const ImVec2 & p_min, const ImVec2 & p_max, ImU32 col, float rounding = 0.0f, float thickness = 1.0f, ImDrawFlags flags = 0)
+            {
+                auto AddRect_adapt_force_lambda = [&self](const ImVec2 & p_min, const ImVec2 & p_max, ImU32 col, float rounding = 0.0f, float thickness = 1.0f, ImDrawFlags flags = 0)
+                {
+                    self.AddRect(p_min, p_max, col, rounding, thickness, flags);
+                };
+
+                AddRect_adapt_force_lambda(p_min, p_max, col, rounding, thickness, flags);
+            },
+            nb::arg("p_min"), nb::arg("p_max"), nb::arg("col"), nb::arg("rounding") = 0.0f, nb::arg("thickness") = 1.0f, nb::arg("flags") = 0,
             "a: upper-left, b: lower-right (== upper-left + size)")
         .def("add_rect_filled",
             &ImDrawList::AddRectFilled,
@@ -7296,71 +7116,53 @@ void py_init_module_imgui_main(nb::module_& m)
         .def("add_rect_filled_multi_color",
             &ImDrawList::AddRectFilledMultiColor, nb::arg("p_min"), nb::arg("p_max"), nb::arg("col_upr_left"), nb::arg("col_upr_right"), nb::arg("col_bot_right"), nb::arg("col_bot_left"))
         .def("add_quad",
-            &ImDrawList::AddQuad, nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("p4"), nb::arg("col"), nb::arg("thickness") = 1.0f)
+            &ImDrawList::AddQuad, nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("p4"), nb::arg("col"), nb::arg("thickness") = 1.0f, nb::arg("flags") = 0)
         .def("add_quad_filled",
             &ImDrawList::AddQuadFilled, nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("p4"), nb::arg("col"))
         .def("add_triangle",
-            &ImDrawList::AddTriangle, nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("col"), nb::arg("thickness") = 1.0f)
+            &ImDrawList::AddTriangle, nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("col"), nb::arg("thickness") = 1.0f, nb::arg("flags") = 0)
         .def("add_triangle_filled",
             &ImDrawList::AddTriangleFilled, nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("col"))
         .def("add_circle",
-            &ImDrawList::AddCircle, nb::arg("center"), nb::arg("radius"), nb::arg("col"), nb::arg("num_segments") = 0, nb::arg("thickness") = 1.0f)
+            &ImDrawList::AddCircle, nb::arg("center"), nb::arg("radius"), nb::arg("col"), nb::arg("num_segments") = 0, nb::arg("thickness") = 1.0f, nb::arg("flags") = 0)
         .def("add_circle_filled",
             &ImDrawList::AddCircleFilled, nb::arg("center"), nb::arg("radius"), nb::arg("col"), nb::arg("num_segments") = 0)
         .def("add_ngon",
-            &ImDrawList::AddNgon, nb::arg("center"), nb::arg("radius"), nb::arg("col"), nb::arg("num_segments"), nb::arg("thickness") = 1.0f)
+            &ImDrawList::AddNgon, nb::arg("center"), nb::arg("radius"), nb::arg("col"), nb::arg("num_segments"), nb::arg("thickness") = 1.0f, nb::arg("flags") = 0)
         .def("add_ngon_filled",
             &ImDrawList::AddNgonFilled, nb::arg("center"), nb::arg("radius"), nb::arg("col"), nb::arg("num_segments"))
         .def("add_ellipse",
-            &ImDrawList::AddEllipse, nb::arg("center"), nb::arg("radius"), nb::arg("col"), nb::arg("rot") = 0.0f, nb::arg("num_segments") = 0, nb::arg("thickness") = 1.0f)
+            &ImDrawList::AddEllipse, nb::arg("center"), nb::arg("radius"), nb::arg("col"), nb::arg("rot") = 0.0f, nb::arg("num_segments") = 0, nb::arg("thickness") = 1.0f, nb::arg("flags") = 0)
         .def("add_ellipse_filled",
             &ImDrawList::AddEllipseFilled, nb::arg("center"), nb::arg("radius"), nb::arg("col"), nb::arg("rot") = 0.0f, nb::arg("num_segments") = 0)
         .def("add_text",
-            [](ImDrawList & self, const ImVec2 & pos, ImU32 col, const char * text_begin, std::optional<std::string> text_end = std::nullopt)
+            [](ImDrawList & self, const ImVec2 & pos, ImU32 col, const char * text_begin)
             {
-                auto AddText_adapt_const_char_pointer_with_default_null = [&self](const ImVec2 & pos, ImU32 col, const char * text_begin, std::optional<std::string> text_end = std::nullopt)
+                auto AddText_adapt_text_end_params = [&self](const ImVec2 & pos, ImU32 col, const char * text_begin)
                 {
-                    const char * text_end_adapt_default_null = nullptr;
-                    if (text_end.has_value())
-                        text_end_adapt_default_null = text_end.value().c_str();
-
-                    self.AddText(pos, col, text_begin, text_end_adapt_default_null);
+                    self.AddText(pos, col, text_begin, NULL);
                 };
 
-                AddText_adapt_const_char_pointer_with_default_null(pos, col, text_begin, text_end);
-            },     nb::arg("pos"), nb::arg("col"), nb::arg("text_begin"), nb::arg("text_end").none() = nb::none())
+                AddText_adapt_text_end_params(pos, col, text_begin);
+            },     nb::arg("pos"), nb::arg("col"), nb::arg("text_begin"))
         .def("add_text",
-            [](ImDrawList & self, ImFont * font, float font_size, const ImVec2 & pos, ImU32 col, const char * text_begin, std::optional<std::string> text_end = std::nullopt, float wrap_width = 0.0f, const ImVec4 * cpu_fine_clip_rect = NULL)
+            [](ImDrawList & self, ImFont * font, float font_size, const ImVec2 & pos, ImU32 col, const char * text_begin, float wrap_width = 0.0f, const ImVec4 * cpu_fine_clip_rect = NULL)
             {
-                auto AddText_adapt_const_char_pointer_with_default_null = [&self](ImFont * font, float font_size, const ImVec2 & pos, ImU32 col, const char * text_begin, std::optional<std::string> text_end = std::nullopt, float wrap_width = 0.0f, const ImVec4 * cpu_fine_clip_rect = NULL)
+                auto AddText_adapt_text_end_params = [&self](ImFont * font, float font_size, const ImVec2 & pos, ImU32 col, const char * text_begin, float wrap_width = 0.0f, const ImVec4 * cpu_fine_clip_rect = NULL)
                 {
-                    const char * text_end_adapt_default_null = nullptr;
-                    if (text_end.has_value())
-                        text_end_adapt_default_null = text_end.value().c_str();
-
-                    self.AddText(font, font_size, pos, col, text_begin, text_end_adapt_default_null, wrap_width, cpu_fine_clip_rect);
+                    self.AddText(font, font_size, pos, col, text_begin, NULL, wrap_width, cpu_fine_clip_rect);
                 };
 
-                AddText_adapt_const_char_pointer_with_default_null(font, font_size, pos, col, text_begin, text_end, wrap_width, cpu_fine_clip_rect);
-            },     nb::arg("font"), nb::arg("font_size"), nb::arg("pos"), nb::arg("col"), nb::arg("text_begin"), nb::arg("text_end").none() = nb::none(), nb::arg("wrap_width") = 0.0f, nb::arg("cpu_fine_clip_rect") = nb::none())
+                AddText_adapt_text_end_params(font, font_size, pos, col, text_begin, wrap_width, cpu_fine_clip_rect);
+            },     nb::arg("font"), nb::arg("font_size"), nb::arg("pos"), nb::arg("col"), nb::arg("text_begin"), nb::arg("wrap_width") = 0.0f, nb::arg("cpu_fine_clip_rect") = nb::none())
         .def("add_bezier_cubic",
             &ImDrawList::AddBezierCubic,
-            nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("p4"), nb::arg("col"), nb::arg("thickness"), nb::arg("num_segments") = 0,
+            nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("p4"), nb::arg("col"), nb::arg("thickness"), nb::arg("num_segments") = 0, nb::arg("flags") = 0,
             "Cubic Bezier (4 control points)")
         .def("add_bezier_quadratic",
             &ImDrawList::AddBezierQuadratic,
-            nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("col"), nb::arg("thickness"), nb::arg("num_segments") = 0,
+            nb::arg("p1"), nb::arg("p2"), nb::arg("p3"), nb::arg("col"), nb::arg("thickness"), nb::arg("num_segments") = 0, nb::arg("flags") = 0,
             "Quadratic Bezier (3 control points)")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("add_polyline",
-            nb::overload_cast<const std::vector<ImVec2> &, ImU32, ImDrawFlags, float>(&ImDrawList::AddPolyline), nb::arg("points"), nb::arg("col"), nb::arg("flags"), nb::arg("thickness"))
-        .def("add_convex_poly_filled",
-            nb::overload_cast<const std::vector<ImVec2> &, ImU32>(&ImDrawList::AddConvexPolyFilled), nb::arg("points"), nb::arg("col"))
-        .def("add_concave_poly_filled",
-            nb::overload_cast<const std::vector<ImVec2> &, ImU32>(&ImDrawList::AddConcavePolyFilled), nb::arg("points"), nb::arg("col"))
-        // #endif
-        //
         .def("add_image",
             [](ImDrawList & self, ImTextureRef tex_ref, const ImVec2 & p_min, const ImVec2 & p_max, const std::optional<const ImVec2> & uv_min = std::nullopt, const std::optional<const ImVec2> & uv_max = std::nullopt, ImU32 col = IM_COL32_WHITE)
             {
@@ -7443,15 +7245,23 @@ void py_init_module_imgui_main(nb::module_& m)
             "(private API)")
         .def("path_fill_convex",
             &ImDrawList::PathFillConvex,
-            nb::arg("col"),
+            nb::arg("col"), nb::arg("flags") = 0,
             "(private API)")
         .def("path_fill_concave",
             &ImDrawList::PathFillConcave,
             nb::arg("col"),
             "(private API)")
         .def("path_stroke",
-            &ImDrawList::PathStroke,
-            nb::arg("col"), nb::arg("flags") = 0, nb::arg("thickness") = 1.0f,
+            [](ImDrawList & self, ImU32 col, float thickness = 1.0f, ImDrawFlags flags = 0)
+            {
+                auto PathStroke_adapt_force_lambda = [&self](ImU32 col, float thickness = 1.0f, ImDrawFlags flags = 0)
+                {
+                    self.PathStroke(col, thickness, flags);
+                };
+
+                PathStroke_adapt_force_lambda(col, thickness, flags);
+            },
+            nb::arg("col"), nb::arg("thickness") = 1.0f, nb::arg("flags") = 0,
             "(private API)")
         .def("path_arc_to",
             &ImDrawList::PathArcTo, nb::arg("center"), nb::arg("radius"), nb::arg("a_min"), nb::arg("a_max"), nb::arg("num_segments") = 0)
@@ -7517,6 +7327,8 @@ void py_init_module_imgui_main(nb::module_& m)
             nb::overload_cast<ImDrawListSharedData *>(&ImDrawList::_SetDrawListSharedData), nb::arg("data"))
         .def("_reset_for_new_frame",
             &ImDrawList::_ResetForNewFrame)
+        .def("_set_pixel_density",
+            &ImDrawList::_SetPixelDensity, nb::arg("pixel_density"))
         .def("_clear_free_memory",
             &ImDrawList::_ClearFreeMemory)
         .def("_pop_unused_draw_cmd",
@@ -7537,14 +7349,105 @@ void py_init_module_imgui_main(nb::module_& m)
             &ImDrawList::_PathArcToFastEx, nb::arg("center"), nb::arg("radius"), nb::arg("a_min_sample"), nb::arg("a_max_sample"), nb::arg("a_step"))
         .def("_path_arc_to_n",
             &ImDrawList::_PathArcToN, nb::arg("center"), nb::arg("radius"), nb::arg("a_min"), nb::arg("a_max"), nb::arg("num_segments"))
+        .def("_add_rect_filled_baked",
+            &ImDrawList::_AddRectFilledBaked, nb::arg("p_min"), nb::arg("p_max"), nb::arg("col"), nb::arg("r"), nb::arg("tex_uvs"), nb::arg("flags"))
+        .def("_add_rect_baked",
+            &ImDrawList::_AddRectBaked, nb::arg("p_min"), nb::arg("p_max"), nb::arg("col"), nb::arg("r"), nb::arg("t"), nb::arg("tex_uvs"), nb::arg("flags"))
+        .def("_add_line",
+            &ImDrawList::_AddLine, nb::arg("p1"), nb::arg("p2"), nb::arg("col"), nb::arg("thickness"), nb::arg("flags"))
+        .def("_add_rect_tiny_rounding",
+            &ImDrawList::_AddRectTinyRounding, nb::arg("p_min"), nb::arg("p_max"), nb::arg("col"), nb::arg("rounding"), nb::arg("thickness"), nb::arg("flags"))
+        .def("_select_line_texture",
+            [](ImDrawList & self, float screen_thickness, ImVec2 * out_uv0, ImVec2 * out_uv1, float out_fringe, ImDrawFlags flags) -> float
+            {
+                auto _SelectLineTexture_adapt_modifiable_immutable_to_return = [&self](float screen_thickness, ImVec2 * out_uv0, ImVec2 * out_uv1, float out_fringe, ImDrawFlags flags) -> float
+                {
+                    float * out_fringe_adapt_modifiable = & out_fringe;
+
+                    self._SelectLineTexture(screen_thickness, out_uv0, out_uv1, out_fringe_adapt_modifiable, flags);
+                    return out_fringe;
+                };
+
+                return _SelectLineTexture_adapt_modifiable_immutable_to_return(screen_thickness, out_uv0, out_uv1, out_fringe, flags);
+            },     nb::arg("screen_thickness"), nb::arg("out_uv0"), nb::arg("out_uv1"), nb::arg("out_fringe"), nb::arg("flags"))
+        .def("_calculate_center_biased_offset",
+            &ImDrawList::_CalculateCenterBiasedOffset, nb::arg("thickness"))
+        .def("_add_polyline",
+            &ImDrawList::_AddPolyline, nb::arg("points"), nb::arg("num_points"), nb::arg("col"), nb::arg("thickness"), nb::arg("flags"), nb::arg("max_inner_offset"))
         ;
+
+    pyClassImDrawList.def("add_polyline",
+        [](ImDrawList& self, const std::vector<ImVec2>& points, ImU32 col, float thickness, ImDrawFlags flags) {
+            self.AddPolyline(points.data(), (int)points.size(), col, thickness, flags); },
+        nb::arg("points"), nb::arg("col"), nb::arg("thickness"), nb::arg("flags"));
+    pyClassImDrawList.def("add_convex_poly_filled",
+        [](ImDrawList& self, const std::vector<ImVec2>& points, ImU32 col, ImDrawFlags flags) {
+            self.AddConvexPolyFilled(points.data(), (int)points.size(), col, flags); },
+        nb::arg("points"), nb::arg("col"), nb::arg("flags") = 0);
+    pyClassImDrawList.def("add_concave_poly_filled",
+        [](ImDrawList& self, const std::vector<ImVec2>& points, ImU32 col) {
+            self.AddConcavePolyFilled(points.data(), (int)points.size(), col); },
+        nb::arg("points"), nb::arg("col"));
+    pyClassImDrawList.def("can_set_sampler_nearest",
+        [](const ImDrawList& self) { return ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest != nullptr; },
+        "True when the renderer backend supports set_sampler_nearest().\nC++: ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest != NULL");
+
+    pyClassImDrawList.def("set_sampler_nearest",
+        [](ImDrawList& self) {
+            ImDrawCallback callback = ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest;
+            if (callback == nullptr)
+                throw std::runtime_error("ImDrawList.set_sampler_nearest(): the renderer backend sets no DrawCallback_SetSamplerNearest (the pure-Python backends set none). Check with draw_list.can_set_sampler_nearest().");
+            self.AddCallback(callback, nullptr);
+        },
+        "Draws the images that follow with nearest sampling (sharp pixels when zoomed in),\nuntil set_sampler_linear().\nRaises RuntimeError when the renderer backend does not support it: check with can_set_sampler_nearest().\nC++: draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest)");
+
+    pyClassImDrawList.def("can_set_sampler_linear",
+        [](const ImDrawList& self) { return ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear != nullptr; },
+        "True when the renderer backend supports set_sampler_linear().\nC++: ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear != NULL");
+
+    pyClassImDrawList.def("set_sampler_linear",
+        [](ImDrawList& self) {
+            ImDrawCallback callback = ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear;
+            if (callback == nullptr)
+                throw std::runtime_error("ImDrawList.set_sampler_linear(): the renderer backend sets no DrawCallback_SetSamplerLinear (the pure-Python backends set none). Check with draw_list.can_set_sampler_linear().");
+            self.AddCallback(callback, nullptr);
+        },
+        "Draws the images that follow with linear sampling (smooth), Dear ImGui's default.\nRaises RuntimeError when the renderer backend does not support it: check with can_set_sampler_linear().\nC++: draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear)");
+
+    pyClassImDrawList.def("can_set_sampler_from_tex",
+        [](const ImDrawList& self) { return ImGui::GetPlatformIO().DrawCallback_SetSamplerFromTex != nullptr; },
+        "True when the renderer backend supports set_sampler_from_tex().\nC++: ImGui::GetPlatformIO().DrawCallback_SetSamplerFromTex != NULL");
+
+    pyClassImDrawList.def("set_sampler_from_tex",
+        [](ImDrawList& self) {
+            ImDrawCallback callback = ImGui::GetPlatformIO().DrawCallback_SetSamplerFromTex;
+            if (callback == nullptr)
+                throw std::runtime_error("ImDrawList.set_sampler_from_tex(): the renderer backend sets no DrawCallback_SetSamplerFromTex (the pure-Python backends set none). Check with draw_list.can_set_sampler_from_tex().");
+            self.AddCallback(callback, nullptr);
+        },
+        "Draws the images that follow with the filter set on each texture by its creator.\nFor a texture you created in OpenGL (glTexParameteri): a texture made by Dear ImGui (ImTextureData)\ngets linear sampling. Supported by a few backends only: OpenGL2, OpenGL3, SDL_Renderer3.\nCome back with reset_render_state(): in OpenGL, a set_sampler_linear() or set_sampler_nearest()\nafter it writes its filter into the textures that follow, which then lose their own.\nRaises RuntimeError when the renderer backend does not support it: check with can_set_sampler_from_tex().\nC++: draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerFromTex)");
+
+    pyClassImDrawList.def("can_reset_render_state",
+        [](const ImDrawList& self) { return ImGui::GetPlatformIO().DrawCallback_ResetRenderState != nullptr; },
+        "True when the renderer backend supports reset_render_state().\nC++: ImGui::GetPlatformIO().DrawCallback_ResetRenderState != NULL");
+
+    pyClassImDrawList.def("reset_render_state",
+        [](ImDrawList& self) {
+            ImDrawCallback callback = ImGui::GetPlatformIO().DrawCallback_ResetRenderState;
+            if (callback == nullptr)
+                throw std::runtime_error("ImDrawList.reset_render_state(): the renderer backend sets no DrawCallback_ResetRenderState (the pure-Python backends set none). Check with draw_list.can_reset_render_state().");
+            self.AddCallback(callback, nullptr);
+        },
+        "Resets the renderer backend's render state to its defaults (linear sampling),\nwithout changing the textures. The way back after set_sampler_from_tex().\nRaises RuntimeError when the renderer backend does not support it: check with can_reset_render_state().\nC++: draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_ResetRenderState)");
+
+
 
 
     auto pyClassImDrawData =
         nb::class_<ImDrawData>
             (m, "ImDrawData", " All draw data to render a Dear ImGui frame\n (NB: the style and the naming convention here is a little inconsistent, we currently preserve them for backward compatibility purpose,\n as this is one of the oldest structure exposed by the library! Basically, ImDrawList == CmdList)")
         .def_rw("valid", &ImDrawData::Valid, "Only valid after Render() is called and before the next NewFrame() is called.")
-        .def_rw("cmd_lists_count", &ImDrawData::CmdListsCount, "== CmdLists.Size. (OBSOLETE: exists for legacy reasons). Number of ImDrawList* to render.")
+        .def_rw("frame_count", &ImDrawData::FrameCount, "Frame counter of the emitter context. Mostly for debugging purpose.")
         .def_rw("total_idx_count", &ImDrawData::TotalIdxCount, "For convenience, sum of all ImDrawList's IdxBuffer.Size")
         .def_rw("total_vtx_count", &ImDrawData::TotalVtxCount, "For convenience, sum of all ImDrawList's VtxBuffer.Size")
         .def_rw("cmd_lists", &ImDrawData::CmdLists, "Array of ImDrawList* to render. The ImDrawLists are owned by ImGuiContext and only pointed to from here.")
@@ -7569,6 +7472,12 @@ void py_init_module_imgui_main(nb::module_& m)
             "Helper to scale the ClipRect field of each ImDrawCmd. Use if your final output buffer is at a different scale than Dear ImGui expects, or if there is a difference between your window resolution and framebuffer resolution.")
         ;
 
+    pyClassImDrawData.def_prop_ro("cmd_lists_count",
+        [](const ImDrawData& self) { return self.CmdLists.Size; },
+        "(read-only) Obsolete since Dear ImGui 1.92.9: use len(cmd_lists). Kept for third party renderers.");
+
+
+
 
     auto pyEnumImTextureFormat =
         nb::enum_<ImTextureFormat>(m, "ImTextureFormat", nb::is_arithmetic(), nb::is_flag(), " We intentionally support a limited amount of texture formats to limit burden on CPU-side code and extension.\n Most standard backends only support RGBA32 but we provide a single channel option for low-resource/embedded systems.")
@@ -7589,8 +7498,8 @@ void py_init_module_imgui_main(nb::module_& m)
         nb::class_<ImTextureRect>
             (m, "ImTextureRect", " Coordinates of a rectangle within a texture.\n When a texture is in ImTextureStatus_WantUpdates state, we provide a list of individual rectangles to copy to the graphics system.\n You may use ImTextureData::Updates[] for the list, or ImTextureData::UpdateBox for a single bounding box.")
         .def(nb::init<>()) // implicit default constructor
-        .def_rw("x", &ImTextureRect::x, "Upper-left coordinates of rectangle to update")
-        .def_rw("y", &ImTextureRect::y, "Upper-left coordinates of rectangle to update")
+        .def_rw("x", &ImTextureRect::x, "Upper-left coordinates of rectangle to update, within the parent Pixels[] array.")
+        .def_rw("y", &ImTextureRect::y, "Upper-left coordinates of rectangle to update, within the parent Pixels[] array.")
         .def_rw("w", &ImTextureRect::w, "Size of rectangle to update (in pixels)")
         .def_rw("h", &ImTextureRect::h, "Size of rectangle to update (in pixels)")
         ;
@@ -7602,12 +7511,13 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("unique_id", &ImTextureData::UniqueID, "w    -   // [DEBUG] Sequential index to facilitate identifying a texture when debugging/printing. Unique per atlas.")
         .def_rw("status", &ImTextureData::Status, "rw   rw  // ImTextureStatus_OK/_WantCreate/_WantUpdates/_WantDestroy. Always use SetStatus() to modify!")
         .def_rw("backend_user_data", &ImTextureData::BackendUserData, "-    rw  // Convenience storage for backend. Some backends may have enough with TexID.")
+        .def_rw("queue_user_data", &ImTextureData::QueueUserData, "r    -   // Convenience storage for a staged/multi-threaded rendering texture queue (e.g. imgui_threaded_rendering.h. See #8597). When != None, core assumes the texture is referenced by the queue.")
         .def_rw("tex_id", &ImTextureData::TexID, "r    w   // Backend-specific texture identifier. Always use SetTexID() to modify! The identifier will stored in ImDrawCmd::GetTexID() and passed to backend's RenderDrawData function.")
         .def_rw("format", &ImTextureData::Format, "w    r   // ImTextureFormat_RGBA32 (default) or ImTextureFormat_Alpha8")
         .def_rw("width", &ImTextureData::Width, "w    r   // Texture width")
         .def_rw("height", &ImTextureData::Height, "w    r   // Texture height")
         .def_rw("bytes_per_pixel", &ImTextureData::BytesPerPixel, "w    r   // 4 or 1")
-        .def_rw("pixels", &ImTextureData::Pixels, "w    r   // Pointer to buffer holding 'Width*Height' pixels and 'Width*Height*BytesPerPixels' bytes.")
+        .def_rw("pixels", &ImTextureData::Pixels, "w    r   // Pointer to whole texture buffer holding 'Width*Height' pixels and 'Width*Height*BytesPerPixels' bytes.")
         .def_rw("used_rect", &ImTextureData::UsedRect, "w    r   // Bounding box encompassing all past and queued Updates[].")
         .def_rw("update_rect", &ImTextureData::UpdateRect, "w    r   // Bounding box encompassing all queued Updates[].")
         .def_rw("updates", &ImTextureData::Updates, "w    r   // Array of individual updates.")
@@ -7616,17 +7526,11 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("use_colors", &ImTextureData::UseColors, "w    r   // Tell whether our texture data is known to use colors (rather than just white + alpha).")
         .def_rw("want_destroy_next_frame", &ImTextureData::WantDestroyNextFrame, "rw   -   // [Internal] Queued to set ImTextureStatus_WantDestroy next frame. May still be used in the current frame.")
         .def(nb::init<>(),
-            "Functions")
+            " Functions\n - If GetPixels() functions asserts while being called by your render loop, it could be caused by calling ImFontAtlas::Clear()/ClearFonts()?")
         .def("create",
             &ImTextureData::Create, nb::arg("format"), nb::arg("w"), nb::arg("h"))
         .def("destroy_pixels",
             &ImTextureData::DestroyPixels)
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("get_pixels_array",
-            &ImTextureData::GetPixelsArray, " GetPixelsArray(): returns the pixel data as a NumPy array.\n\n Note: GetPixelsAt(x, y) is not implemented for Python, but you can use the offset below:\n    offset = (y * tex.width + x) * tex.bytes_per_pixel\n(private API)")
-        // #endif
-        //
         .def("get_size_in_bytes",
             &ImTextureData::GetSizeInBytes, "(private API)")
         .def("get_pitch",
@@ -7644,6 +7548,18 @@ void py_init_module_imgui_main(nb::module_& m)
             nb::arg("status"),
             "(private API)")
         ;
+
+    pyClassImTextureData.def("get_pixels_array",
+        [](ImTextureData& self) {
+            if (self.Pixels == NULL)
+                throw std::runtime_error("ImTextureData.get_pixels_array: no pixels");
+            size_t shape[1] = {(size_t)self.GetSizeInBytes()};
+            return nb::ndarray<uint8_t, nb::numpy>(self.Pixels, 1, shape, nb::handle());  // no owner: memory is owned by C++
+        },
+        nb::rv_policy::reference,
+        " GetPixelsArray(): returns the pixel data as a NumPy array.\n\n Note: GetPixelsAt(x, y) is not implemented for Python, but you can use the offset below:\n    offset = (y * tex.width + x) * tex.bytes_per_pixel");
+
+
 
 
     auto pyClassImFontConfig =
@@ -7688,16 +7604,16 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("v1", &ImFontGlyph::V1, "Texture coordinates for the current value of ImFontAtlas->TexRef. Cached equivalent of calling GetCustomRect() with PackId.")
         .def_rw("pack_id", &ImFontGlyph::PackId, "[Internal] ImFontAtlasRectId value (FIXME: Cold data, could be moved elsewhere?)")
         .def(nb::init<>())
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("is_colored",
-            &ImFontGlyph::isColored, "(private API)")
-        .def("is_visible",
-            &ImFontGlyph::isVisible, "(private API)")
-        .def("get_codepoint",
-            &ImFontGlyph::getCodepoint, "(private API)")
-        // #endif
         ;
+
+    pyClassImFontGlyph.def("is_colored", [](const ImFontGlyph& self) -> bool { return self.Colored != 0; },
+        "Flag to indicate glyph is colored and should generally ignore tinting (make it usable with no shift on little-endian as this is used in loops) (bitfield accessor)");
+    pyClassImFontGlyph.def("is_visible", [](const ImFontGlyph& self) -> bool { return self.Visible != 0; },
+        "Flag to indicate glyph has no visible pixels (e.g. space). Allow early out when rendering. (bitfield accessor)");
+    pyClassImFontGlyph.def("get_codepoint", [](const ImFontGlyph& self) -> unsigned int { return self.Codepoint; },
+        "0x0000..0x10FFFF (bitfield accessor)");
+
+
 
 
     auto pyClassImFontGlyphRangesBuilder =
@@ -7720,20 +7636,16 @@ void py_init_module_imgui_main(nb::module_& m)
             nb::arg("c"),
             "(private API)\n\n Add character")
         .def("add_text",
-            [](ImFontGlyphRangesBuilder & self, const char * text, std::optional<std::string> text_end = std::nullopt)
+            [](ImFontGlyphRangesBuilder & self, const char * text)
             {
-                auto AddText_adapt_const_char_pointer_with_default_null = [&self](const char * text, std::optional<std::string> text_end = std::nullopt)
+                auto AddText_adapt_text_end_params = [&self](const char * text)
                 {
-                    const char * text_end_adapt_default_null = nullptr;
-                    if (text_end.has_value())
-                        text_end_adapt_default_null = text_end.value().c_str();
-
-                    self.AddText(text, text_end_adapt_default_null);
+                    self.AddText(text, NULL);
                 };
 
-                AddText_adapt_const_char_pointer_with_default_null(text, text_end);
+                AddText_adapt_text_end_params(text);
             },
-            nb::arg("text"), nb::arg("text_end").none() = nb::none(),
+            nb::arg("text"),
             "Add string (each character of the UTF-8 string are added)")
         .def("build_ranges",
             &ImFontGlyphRangesBuilder::BuildRanges,
@@ -7760,7 +7672,8 @@ void py_init_module_imgui_main(nb::module_& m)
             .value("none", ImFontAtlasFlags_None, "")
             .value("no_power_of_two_height", ImFontAtlasFlags_NoPowerOfTwoHeight, "Don't round the height to next power of two")
             .value("no_mouse_cursors", ImFontAtlasFlags_NoMouseCursors, "Don't build software mouse cursors into the atlas (save a little texture memory)")
-            .value("no_baked_lines", ImFontAtlasFlags_NoBakedLines, "Don't build thick line textures into the atlas (save a little texture memory, allow support for point/nearest filtering). The AntiAliasedLinesUseTex features uses them, otherwise they will be rendered using polygons (more expensive for CPU/GPU).");
+            .value("no_baked_lines", ImFontAtlasFlags_NoBakedLines, "Don't build anti-aliased line textures into the atlas (save a little texture memory). SINCE 1.93.0 THIS PREVENTS ANTI-ALIASED LINES FROM WORKING AND WILL DISABLE THEM.")
+            .value("no_baked_round_corners", ImFontAtlasFlags_NoBakedRoundCorners, "Don't build round corners into the atlas.");
 
 
     auto pyClassImFontAtlas =
@@ -7787,29 +7700,23 @@ void py_init_module_imgui_main(nb::module_& m)
             "Embedded classic pixel-clean font. Recommended at Size 13px with no scaling.",
             nb::rv_policy::reference)
         .def("remove_font",
-            &ImFontAtlas::RemoveFont, nb::arg("font"))
-        .def("clear",
-            &ImFontAtlas::Clear, "Clear everything (input fonts, output glyphs/textures).")
+            &ImFontAtlas::RemoveFont,
+            nb::arg("font"),
+            "Remove a font")
         .def("compact_cache",
             &ImFontAtlas::CompactCache, "Compact cached glyphs and texture.")
         .def("set_font_loader",
             &ImFontAtlas::SetFontLoader,
             nb::arg("font_loader"),
             "Change font loader at runtime.")
+        .def("clear",
+            &ImFontAtlas::Clear, "Clear everything (fonts + textures). Don't call mid-frame!")
+        .def("clear_fonts",
+            &ImFontAtlas::ClearFonts, "Clear input+output font data/glyphs. New fonts and textures will be recreated afterwards.")
         .def("clear_input_data",
             &ImFontAtlas::ClearInputData, "[OBSOLETE] Clear input data (all ImFontConfig structures including sizes, TTF data, glyph ranges, etc.) = all the data used to build the texture and fonts.")
-        .def("clear_fonts",
-            &ImFontAtlas::ClearFonts, "[OBSOLETE] Clear input+output font data (same as ClearInputData() + glyphs storage, UV coordinates).")
         .def("clear_tex_data",
             &ImFontAtlas::ClearTexData, "[OBSOLETE] Clear CPU-side copy of the texture data. Saves RAM once the texture has been copied to graphics memory.")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("add_font_from_file_ttf",
-            &ImFontAtlas::_AddFontFromFileTTF,
-            nb::arg("filename"), nb::arg("size_pixels"), nb::arg("font_cfg") = nb::none(),
-            nb::rv_policy::reference)
-        // #endif
-        //
         .def("add_custom_rect",
             &ImFontAtlas::AddCustomRect,
             nb::arg("width"), nb::arg("height"), nb::arg("out_r") = nb::none(),
@@ -7824,23 +7731,13 @@ void py_init_module_imgui_main(nb::module_& m)
             "Get rectangle coordinates for current texture. Valid immediately, never store this (read above)!")
         .def_rw("flags", &ImFontAtlas::Flags, "Build flags (see ImFontAtlasFlags_)")
         .def_rw("tex_desired_format", &ImFontAtlas::TexDesiredFormat, "Desired texture format (default to ImTextureFormat_RGBA32 but may be changed to ImTextureFormat_Alpha8).")
-        .def_rw("tex_glyph_padding", &ImFontAtlas::TexGlyphPadding, "FIXME: Should be called \"TexPackPadding\". Padding between glyphs within texture in pixels. Defaults to 1. If your rendering method doesn't rely on bilinear filtering you may set this to 0 (will also need to set AntiAliasedLinesUseTex = False).")
+        .def_rw("tex_glyph_padding", &ImFontAtlas::TexGlyphPadding, "FIXME: Should be called \"TexPackPadding\". Padding between glyphs within texture in pixels. Defaults to 1. If your rendering method never relies on bilinear filtering you may set this to 0.")
         .def_rw("tex_min_width", &ImFontAtlas::TexMinWidth, "Minimum desired texture width. Must be a power of two. Default to 512.")
         .def_rw("tex_min_height", &ImFontAtlas::TexMinHeight, "Minimum desired texture height. Must be a power of two. Default to 128.")
         .def_rw("tex_max_width", &ImFontAtlas::TexMaxWidth, "Maximum desired texture width. Must be a power of two. Default to 8192.")
         .def_rw("tex_max_height", &ImFontAtlas::TexMaxHeight, "Maximum desired texture height. Must be a power of two. Default to 8192.")
         .def_rw("user_data", &ImFontAtlas::UserData, "Store your own atlas related user-data (if e.g. you have multiple font atlas).")
         .def_rw("tex_data", &ImFontAtlas::TexData, "Latest texture.")
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("python_set_texture_id",
-            &ImFontAtlas::Python_SetTextureID,
-            nb::arg("id_"),
-            "(private API)")
-        .def("python_get_texture_id",
-            &ImFontAtlas::Python_GetTextureID, "(private API)")
-        // #endif
-        //
         .def_rw("tex_list", &ImFontAtlas::TexList, "Texture list (most often TexList.Size == 1). TexData is always == TexList.back(). DO NOT USE DIRECTLY, USE GetDrawData().Textures[]/GetPlatformIO().Textures[] instead!")
         .def_rw("locked", &ImFontAtlas::Locked, "Marked as locked during ImGui::NewFrame()..EndFrame() scope if TexUpdates are not supported. Any attempt to modify the atlas will assert.")
         .def_rw("renderer_has_textures", &ImFontAtlas::RendererHasTextures, "Copy of (BackendFlags & ImGuiBackendFlags_RendererHasTextures) from supporting context.")
@@ -7858,6 +7755,21 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("ref_count", &ImFontAtlas::RefCount, "Number of contexts using this atlas")
         .def_rw("owner_context", &ImFontAtlas::OwnerContext, "Context which own the atlas will be in charge of updating and destroying it.")
         ;
+
+    pyClassImFontAtlas.def("add_font_from_file_ttf",
+        [](ImFontAtlas& self, const char* filename, float size_pixels, const ImFontConfig* font_cfg) -> ImFont* {
+            return self.AddFontFromFileTTF(filename, size_pixels, font_cfg); },
+        nb::arg("filename"), nb::arg("size_pixels"), nb::arg("font_cfg") = nb::none(),
+        nb::rv_policy::reference);
+    pyClassImFontAtlas.def("python_set_texture_id",
+        [](ImFontAtlas& self, ImTextureID id) { self.TexRef = ImTextureRef(id); },
+        nb::arg("id_"),
+        "Set the font texture id (for older backends which do not implement ImGuiBackendFlags_RendererHasTextures)");
+    pyClassImFontAtlas.def("python_get_texture_id",
+        [](ImFontAtlas& self) -> ImTextureID { return self.TexRef.GetTexID(); },
+        "Get the font texture id (for older backends which do not implement ImGuiBackendFlags_RendererHasTextures)");
+
+
 
 
     auto pyClassImFontBaked =
@@ -7901,7 +7813,8 @@ void py_init_module_imgui_main(nb::module_& m)
             .value("none", ImFontFlags_None, "")
             .value("no_load_error", ImFontFlags_NoLoadError, "Disable throwing an error/assert when calling AddFontXXX() with missing file/data. Calling code is expected to check AddFontXXX() return value.")
             .value("no_load_glyphs", ImFontFlags_NoLoadGlyphs, "[Internal] Disable loading new glyphs.")
-            .value("lock_baked_sizes", ImFontFlags_LockBakedSizes, "[Internal] Disable loading new baked sizes, disable garbage collecting current ones. e.g. if you want to lock a font to a single size. Important: if you use this to preload given sizes, consider the possibility of multiple font density used on Retina display.");
+            .value("lock_baked_sizes", ImFontFlags_LockBakedSizes, "[Internal] Disable loading new baked sizes, disable garbage collecting current ones. e.g. if you want to lock a font to a single size. Important: if you use this to preload given sizes, consider the possibility of multiple font density used on Retina display.")
+            .value("implicit_ref_size", ImFontFlags_ImplicitRefSize, "[Internal] Reference size was not set explicitly.");
 
 
     auto pyClassImFont =
@@ -7917,7 +7830,7 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("ellipsis_char", &ImFont::EllipsisChar, "2-4   // out // Character used for ellipsis rendering ('...'). If you ever want to temporarily swap this for an alternative/dummy char, make sure to clear EllipsisAutoBake.")
         .def_rw("fallback_char", &ImFont::FallbackChar, "2-4   // out // Character used if a glyph isn't found (U+FFFD, '?')")
         .def_rw("ellipsis_auto_bake", &ImFont::EllipsisAutoBake, "1     //     // Mark when the \"...\" glyph (== EllipsisChar) needs to be generated by combining multiple '.'.")
-        .def_rw("remap_pairs", &ImFont::RemapPairs, "16    //     // Remapping pairs when using AddRemapChar(), otherwise empty.")
+        .def_rw("remap_pairs", &ImFont::RemapPairs, "16    //     // Remapping pairs when using AddRemapCodepointXXX().")
         .def(nb::init<>(),
             "Methods")
         .def("is_glyph_in_font",
@@ -7933,27 +7846,45 @@ void py_init_module_imgui_main(nb::module_& m)
             nb::arg("font_size"), nb::arg("density") = -1.0f,
             "Get or create baked data for given size",
             nb::rv_policy::reference)
-        // #ifdef IMGUI_BUNDLE_PYTHON_API
-        //
-        .def("calc_word_wrap_position_python",
-            &ImFont::CalcWordWrapPositionPython,
-            nb::arg("size"), nb::arg("text"), nb::arg("wrap_width"),
-            "Python API for CalcWordWrapPosition (will return an index in the text, not a pointer)")
-        // #endif
-        //
         .def("render_char",
             &ImFont::RenderChar, nb::arg("draw_list"), nb::arg("size"), nb::arg("pos"), nb::arg("col"), nb::arg("c"), nb::arg("cpu_fine_clip") = nb::none())
         .def("render_text",
-            &ImFont::RenderText, nb::arg("draw_list"), nb::arg("size"), nb::arg("pos"), nb::arg("col"), nb::arg("clip_rect"), nb::arg("text_begin"), nb::arg("text_end"), nb::arg("wrap_width") = 0.0f, nb::arg("flags") = 0)
+            [](ImFont & self, ImDrawList * draw_list, float size, const ImVec2 & pos, ImU32 col, const ImVec4 & clip_rect, const char * text_begin, float wrap_width = 0.0f, ImDrawTextFlags flags = 0)
+            {
+                auto RenderText_adapt_text_end_params = [&self](ImDrawList * draw_list, float size, const ImVec2 & pos, ImU32 col, const ImVec4 & clip_rect, const char * text_begin, float wrap_width = 0.0f, ImDrawTextFlags flags = 0)
+                {
+                    self.RenderText(draw_list, size, pos, col, clip_rect, text_begin, text_begin ? text_begin + strlen(text_begin) : nullptr, wrap_width, flags);
+                };
+
+                RenderText_adapt_text_end_params(draw_list, size, pos, col, clip_rect, text_begin, wrap_width, flags);
+            },     nb::arg("draw_list"), nb::arg("size"), nb::arg("pos"), nb::arg("col"), nb::arg("clip_rect"), nb::arg("text_begin"), nb::arg("wrap_width") = 0.0f, nb::arg("flags") = 0)
         .def("clear_output_data",
             &ImFont::ClearOutputData)
-        .def("add_remap_char",
-            &ImFont::AddRemapChar,
+        .def("add_remap_codepoint",
+            &ImFont::AddRemapCodepoint,
             nb::arg("from_codepoint"), nb::arg("to_codepoint"),
             "Makes 'from_codepoint' character points to 'to_codepoint' glyph.")
+        .def("add_remap_codepoint_to_glyph_index",
+            &ImFont::AddRemapCodepointToGlyphIndex, nb::arg("from_codepoint"), nb::arg("font_src_idx"), nb::arg("glyph_idx"))
         .def("is_glyph_range_unused",
             &ImFont::IsGlyphRangeUnused, nb::arg("c_begin"), nb::arg("c_last"))
         ;
+
+    pyClassImFont.def("calc_word_wrap_position_python",
+        [](ImFont& self, float size, const char* text, float wrap_width) -> int {
+            const char* text_end = text + strlen(text);
+            const char* word_wrap_eol = self.CalcWordWrapPosition(size, text, text_end, wrap_width);
+            // imgui works on UTF-8 bytes, Python indexes a str by character: count the characters, not the bytes
+            int nb_chars = 0;
+            for (const char* p = text; p < word_wrap_eol; ++p)
+                if (((unsigned char)*p & 0xC0) != 0x80)  // not a UTF-8 continuation byte
+                    ++nb_chars;
+            return nb_chars;
+        },
+        nb::arg("size"), nb::arg("text"), nb::arg("wrap_width"),
+        "Python API for CalcWordWrapPosition: returns an index in the text (text[:index] is what fits), not a pointer");
+
+
 
 
     auto pyEnumViewportFlags_ =
@@ -7991,6 +7922,7 @@ void py_init_module_imgui_main(nb::module_& m)
         .def_rw("draw_data", &ImGuiViewport::DrawData, "The ImDrawData corresponding to this viewport. Valid after Render() and until the next call to NewFrame().")
         .def_rw("renderer_user_data", &ImGuiViewport::RendererUserData, "None* to hold custom data structure for the renderer (e.g. swap chain, framebuffers etc.). generally set by your Renderer_CreateWindow function.")
         .def_rw("platform_user_data", &ImGuiViewport::PlatformUserData, "None* to hold custom data structure for the OS / platform (e.g. windowing info, render context). generally set by your Platform_CreateWindow function.")
+        .def_rw("platform_icon_data", &ImGuiViewport::PlatformIconData, "None* to hold custom data structure for the OS / platform to specify an icon. Currently unused for exposed to allow experiments.")
         .def_rw("platform_handle", &ImGuiViewport::PlatformHandle, "None* to hold higher-level, platform window handle (e.g. HWND for Win32 backend, Uint32 WindowID for SDL, GLFWWindow* for GLFW), for FindViewportByPlatformHandle().")
         .def_rw("platform_handle_raw", &ImGuiViewport::PlatformHandleRaw, "None* to hold lower-level, platform-native window handle (always HWND on Win32 platform, unused for other platforms).")
         .def_rw("platform_window_created", &ImGuiViewport::PlatformWindowCreated, "Platform window has been created (Platform_CreateWindow() has been called). This is False during the first frame where a viewport is being created.")
@@ -8011,13 +7943,11 @@ void py_init_module_imgui_main(nb::module_& m)
         nb::class_<ImGuiPlatformIO>
             (m, "PlatformIO", "Access via ImGui::GetPlatformIO()")
         .def(nb::init<>())
-        .def_rw("platform_get_clipboard_text_fn", &ImGuiPlatformIO::Platform_GetClipboardTextFn, "")
-        .def_rw("platform_set_clipboard_text_fn", &ImGuiPlatformIO::Platform_SetClipboardTextFn, "")
-        .def_rw("platform_clipboard_user_data", &ImGuiPlatformIO::Platform_ClipboardUserData, "[/ADAPT_IMGUI_BUNDLE]")
-        .def_rw("platform_open_in_shell_fn", &ImGuiPlatformIO::Platform_OpenInShellFn, " Optional: Open link/folder/file in OS Shell\n (default to use ShellExecuteW() on Windows, system() on Linux/Mac. expected to return False on failure, but some platforms may always return True)\n [ADAPT_IMGUI_BUNDLE]\nbool        (*Platform_OpenInShellFn)(ImGuiContext* ctx, const char* path);")
-        .def_rw("platform_open_in_shell_user_data", &ImGuiPlatformIO::Platform_OpenInShellUserData, "[/ADAPT_IMGUI_BUNDLE]")
+        .def_rw("platform_clipboard_user_data", &ImGuiPlatformIO::Platform_ClipboardUserData, "")
+        .def_rw("platform_open_in_shell_user_data", &ImGuiPlatformIO::Platform_OpenInShellUserData, "")
         .def_rw("platform_ime_user_data", &ImGuiPlatformIO::Platform_ImeUserData, "")
         .def_rw("platform_locale_decimal_point", &ImGuiPlatformIO::Platform_LocaleDecimalPoint, "'.'")
+        .def_rw("platform_session_date", &ImGuiPlatformIO::Platform_SessionDate, "Integer storing YYYYMMDD e.g. 20261231 corresponding to the beginning of application session.")
         .def_rw("renderer_texture_max_width", &ImGuiPlatformIO::Renderer_TextureMaxWidth, "")
         .def_rw("renderer_texture_max_height", &ImGuiPlatformIO::Renderer_TextureMaxHeight, "")
         .def_rw("renderer_render_state", &ImGuiPlatformIO::Renderer_RenderState, "Written by some backends during ImGui_ImplXXXX_RenderDrawData() call to point backend_specific ImGui_ImplXXXX_RenderState* structure.")
@@ -8029,6 +7959,48 @@ void py_init_module_imgui_main(nb::module_& m)
         .def("clear_renderer_handlers",
             &ImGuiPlatformIO::ClearRendererHandlers, "Clear all Renderer_XXX fields. Typically called on Renderer Backend shutdown.")
         ;
+
+    pyClassImGuiPlatformIO.def_prop_rw("platform_get_clipboard_text_fn",
+        [](ImGuiPlatformIO& self) -> nb::object {
+            auto fn = self.Platform_GetClipboardTextFn;
+            if (fn == PyGetClipboardTextTrampoline) return g_py_get_clipboard.is_valid() ? g_py_get_clipboard : nb::none();
+            if (fn == NULL) return nb::none();
+            return nb::cpp_function([fn](ImGuiContext* ctx) -> std::string { const char* r = fn(ctx); return r ? r : ""; });
+        },
+        [](ImGuiPlatformIO& self, nb::object f) {
+            PyPlatformIOCallbacks_Set(g_py_get_clipboard, f);
+            self.Platform_GetClipboardTextFn = f.is_none() ? NULL : PyGetClipboardTextTrampoline;
+        },
+        nb::arg("f").none(),
+        "Optional: Access OS clipboard. Callable[[Context], str], should return an empty string on failure.");
+    pyClassImGuiPlatformIO.def_prop_rw("platform_set_clipboard_text_fn",
+        [](ImGuiPlatformIO& self) -> nb::object {
+            auto fn = self.Platform_SetClipboardTextFn;
+            if (fn == PySetClipboardTextTrampoline) return g_py_set_clipboard.is_valid() ? g_py_set_clipboard : nb::none();
+            if (fn == NULL) return nb::none();
+            return nb::cpp_function([fn](ImGuiContext* ctx, const char* text) { fn(ctx, text); });
+        },
+        [](ImGuiPlatformIO& self, nb::object f) {
+            PyPlatformIOCallbacks_Set(g_py_set_clipboard, f);
+            self.Platform_SetClipboardTextFn = f.is_none() ? NULL : PySetClipboardTextTrampoline;
+        },
+        nb::arg("f").none(),
+        "Optional: Access OS clipboard. Callable[[Context, str], None]");
+    pyClassImGuiPlatformIO.def_prop_rw("platform_open_in_shell_fn",
+        [](ImGuiPlatformIO& self) -> nb::object {
+            auto fn = self.Platform_OpenInShellFn;
+            if (fn == PyOpenInShellTrampoline) return g_py_open_in_shell.is_valid() ? g_py_open_in_shell : nb::none();
+            if (fn == NULL) return nb::none();
+            return nb::cpp_function([fn](ImGuiContext* ctx, const char* path) -> bool { return fn(ctx, path); });
+        },
+        [](ImGuiPlatformIO& self, nb::object f) {
+            PyPlatformIOCallbacks_Set(g_py_open_in_shell, f);
+            self.Platform_OpenInShellFn = f.is_none() ? NULL : PyOpenInShellTrampoline;
+        },
+        nb::arg("f").none(),
+        "Optional: Open link/folder/file in OS Shell. Callable[[Context, str], bool], expected to return False on failure.");
+
+
 
 
     auto pyClassImGuiPlatformMonitor =
@@ -8060,6 +8032,8 @@ void py_init_module_imgui_main(nb::module_& m)
     //
     // #endif
 
+    m.def("get_clipboard_text",
+        []() -> std::string { const char* r = ImGui::GetClipboardText(); return r ? r : ""; });
     m.def("get_style_color_vec4",
         [](ImGuiCol idx) -> ImVec4 { return ImGui::GetStyleColorVec4(idx); },
         nb::arg("idx"),
@@ -8078,12 +8052,132 @@ void py_init_module_imgui_main(nb::module_& m)
             return std::make_tuple(r, g, b);
         }, nb::arg("h"), nb::arg("s"), nb::arg("v"),
         "Convert hsv floats ([0-1],[0-1],[0-1]) to rgb floats ([0-1],[0-1],[0-1])");
+    m.def("begin_simple",
+        [](const char* name, ImGuiWindowFlags flags) -> bool { return ImGui::Begin(name, NULL, flags); },
+        nb::arg("name"), nb::arg("flags") = 0,
+        "create a window (non-closable). Returns False when it is collapsed or fully clipped. Always call end(), even then.");
+    m.def("menu_item_simple",
+        [](const char* label, std::optional<std::string> shortcut, bool selected, bool enabled) -> bool {
+            return ImGui::MenuItem(label, shortcut.has_value() ? shortcut->c_str() : nullptr, selected, enabled);
+        },
+        nb::arg("label"), nb::arg("shortcut").none() = nb::none(), nb::arg("selected") = false, nb::arg("enabled") = true,
+        "return True when activated. (simplified version of menu_item, where selected is read-only)");
+    m.def("begin_tab_item_simple",
+        [](const char* label, ImGuiTabItemFlags flags) -> bool { return ImGui::BeginTabItem(label, NULL, flags); },
+        nb::arg("label"), nb::arg("flags") = 0,
+        "create a Tab (non-closable). Returns True if the Tab is selected.");
+    m.def("set_window_focus",
+        []() { ImGui::SetWindowFocus(); },
+        "(not recommended) set current window to be focused / top-most. prefer using SetNextWindowFocus().");
+    m.def("set_window_focus",
+        [](std::optional<std::string> name) { ImGui::SetWindowFocus(name.has_value() ? name->c_str() : nullptr); },
+        nb::arg("name").none(),
+        "set named window to be focused / top-most. use None to remove focus.");
+    m.def("slider_float2",
+        [](const char* label, ImVec2 v, float v_min, float v_max, const char* format, ImGuiSliderFlags flags) -> std::tuple<bool, ImVec2> {
+            bool changed = ImGui::SliderFloat2(label, &v.x, v_min, v_max, format, flags); return {changed, v}; },
+        nb::arg("label"), nb::arg("v").noconvert(), nb::arg("v_min"), nb::arg("v_max"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
+    m.def("slider_float2",
+        [](const char* label, std::array<double, 2> v, float v_min, float v_max, const char* format, ImGuiSliderFlags flags) -> std::tuple<bool, std::array<double, 2>> {
+            float vf[2]; for (int i = 0; i < 2; ++i) vf[i] = (float)v[i];
+            bool changed = ImGui::SliderFloat2(label, vf, v_min, v_max, format, flags);
+            for (int i = 0; i < 2; ++i) v[i] = vf[i];
+            return {changed, v}; },
+        nb::arg("label"), nb::arg("v"), nb::arg("v_min"), nb::arg("v_max"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
+    m.def("slider_float4",
+        [](const char* label, ImVec4 v, float v_min, float v_max, const char* format, ImGuiSliderFlags flags) -> std::tuple<bool, ImVec4> {
+            bool changed = ImGui::SliderFloat4(label, &v.x, v_min, v_max, format, flags); return {changed, v}; },
+        nb::arg("label"), nb::arg("v").noconvert(), nb::arg("v_min"), nb::arg("v_max"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
+    m.def("slider_float4",
+        [](const char* label, std::array<double, 4> v, float v_min, float v_max, const char* format, ImGuiSliderFlags flags) -> std::tuple<bool, std::array<double, 4>> {
+            float vf[4]; for (int i = 0; i < 4; ++i) vf[i] = (float)v[i];
+            bool changed = ImGui::SliderFloat4(label, vf, v_min, v_max, format, flags);
+            for (int i = 0; i < 4; ++i) v[i] = vf[i];
+            return {changed, v}; },
+        nb::arg("label"), nb::arg("v"), nb::arg("v_min"), nb::arg("v_max"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
+    m.def("input_float2",
+        [](const char* label, ImVec2 v, const char* format, ImGuiInputTextFlags flags) -> std::tuple<bool, ImVec2> {
+            bool changed = ImGui::InputFloat2(label, &v.x, format, flags); return {changed, v}; },
+        nb::arg("label"), nb::arg("v").noconvert(), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
+    m.def("input_float2",
+        [](const char* label, std::array<double, 2> v, const char* format, ImGuiInputTextFlags flags) -> std::tuple<bool, std::array<double, 2>> {
+            float vf[2]; for (int i = 0; i < 2; ++i) vf[i] = (float)v[i];
+            bool changed = ImGui::InputFloat2(label, vf, format, flags);
+            for (int i = 0; i < 2; ++i) v[i] = vf[i];
+            return {changed, v}; },
+        nb::arg("label"), nb::arg("v"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
+    m.def("input_float4",
+        [](const char* label, ImVec4 v, const char* format, ImGuiInputTextFlags flags) -> std::tuple<bool, ImVec4> {
+            bool changed = ImGui::InputFloat4(label, &v.x, format, flags); return {changed, v}; },
+        nb::arg("label"), nb::arg("v").noconvert(), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
+    m.def("input_float4",
+        [](const char* label, std::array<double, 4> v, const char* format, ImGuiInputTextFlags flags) -> std::tuple<bool, std::array<double, 4>> {
+            float vf[4]; for (int i = 0; i < 4; ++i) vf[i] = (float)v[i];
+            bool changed = ImGui::InputFloat4(label, vf, format, flags);
+            for (int i = 0; i < 4; ++i) v[i] = vf[i];
+            return {changed, v}; },
+        nb::arg("label"), nb::arg("v"), nb::arg("format") = "%.3f", nb::arg("flags") = 0);
+    // color_edit3 / color_picker3: the list form (3 floats) is registered FIRST, and the ImVec4 form stays convertible:
+    // a 3-element list can never become an ImVec4 (no warning, no ambiguity), while a 4-tuple still reaches the ImVec4 form (#444)
+    m.def("color_edit3",
+        [](const char* label, std::array<double, 3> v, ImGuiColorEditFlags flags) -> std::tuple<bool, std::array<double, 3>> {
+            float vf[3]; for (int i = 0; i < 3; ++i) vf[i] = (float)v[i];
+            bool changed = ImGui::ColorEdit3(label, vf, flags);
+            for (int i = 0; i < 3; ++i) v[i] = vf[i];
+            return {changed, v}; },
+        nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0);
+    m.def("color_edit3",
+        [](const char* label, ImVec4 col, ImGuiColorEditFlags flags) -> std::tuple<bool, ImVec4> {
+            bool changed = ImGui::ColorEdit3(label, &col.x, flags); return {changed, col}; },
+        nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0);
+    m.def("color_edit4",
+        [](const char* label, ImVec4 col, ImGuiColorEditFlags flags) -> std::tuple<bool, ImVec4> {
+            bool changed = ImGui::ColorEdit4(label, &col.x, flags); return {changed, col}; },
+        nb::arg("label"), nb::arg("col").noconvert(), nb::arg("flags") = 0);
+    m.def("color_edit4",
+        [](const char* label, std::array<double, 4> v, ImGuiColorEditFlags flags) -> std::tuple<bool, std::array<double, 4>> {
+            float vf[4]; for (int i = 0; i < 4; ++i) vf[i] = (float)v[i];
+            bool changed = ImGui::ColorEdit4(label, vf, flags);
+            for (int i = 0; i < 4; ++i) v[i] = vf[i];
+            return {changed, v}; },
+        nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0);
+    m.def("color_picker3",
+        [](const char* label, std::array<double, 3> v, ImGuiColorEditFlags flags) -> std::tuple<bool, std::array<double, 3>> {
+            float vf[3]; for (int i = 0; i < 3; ++i) vf[i] = (float)v[i];
+            bool changed = ImGui::ColorPicker3(label, vf, flags);
+            for (int i = 0; i < 3; ++i) v[i] = vf[i];
+            return {changed, v}; },
+        nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0);
+    m.def("color_picker3",
+        [](const char* label, ImVec4 col, ImGuiColorEditFlags flags) -> std::tuple<bool, ImVec4> {
+            bool changed = ImGui::ColorPicker3(label, &col.x, flags); return {changed, col}; },
+        nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0);
+    m.def("color_picker4",
+        [](const char* label, ImVec4 col, ImGuiColorEditFlags flags, std::optional<ImVec4> ref_col) -> std::tuple<bool, ImVec4> {
+            bool changed = ImGui::ColorPicker4(label, &col.x, flags, ref_col.has_value() ? &ref_col->x : nullptr); return {changed, col}; },
+        nb::arg("label"), nb::arg("col").noconvert(), nb::arg("flags") = 0, nb::arg("ref_col").none() = nb::none());
+    m.def("color_picker4",
+        [](const char* label, std::array<double, 4> v, ImGuiColorEditFlags flags, std::optional<std::array<double, 4>> ref_col) -> std::tuple<bool, std::array<double, 4>> {
+            float vf[4]; for (int i = 0; i < 4; ++i) vf[i] = (float)v[i];
+            float ref_col_f[4] = {0.f, 0.f, 0.f, 0.f};  // imgui reads 4 floats from ref_col
+            if (ref_col.has_value()) for (int i = 0; i < 4; ++i) ref_col_f[i] = (float)(*ref_col)[i];
+            bool changed = ImGui::ColorPicker4(label, vf, flags, ref_col.has_value() ? ref_col_f : nullptr);
+            for (int i = 0; i < 4; ++i) v[i] = vf[i];
+            return {changed, v}; },
+        nb::arg("label"), nb::arg("col"), nb::arg("flags") = 0, nb::arg("ref_col").none() = nb::none());
     ////////////////////    </generated_from:imgui.h>    ////////////////////
 
 
     ////////////////////    <generated_from:imgui_stacklayout.h>    ////////////////////
     // #ifndef IMGUI_DISABLE
     //
+
+
+    auto pyEnumLayoutDebugFlags_ =
+        nb::enum_<ImGuiLayoutDebugFlags_>(m, "LayoutDebugFlags_", nb::is_arithmetic(), nb::is_flag(), "Flags for SetNextLayoutDebugFlags()")
+            .value("none", ImGuiLayoutDebugFlags_None, "")
+            .value("draw_springs", ImGuiLayoutDebugFlags_DrawSprings, "Draw springs and their spacing.")
+            .value("draw_items", ImGuiLayoutDebugFlags_DrawItems, "Draw the bounds of the items between springs.");
 
 
     m.def("begin_horizontal",
@@ -8226,15 +8320,13 @@ void py_init_module_imgui_main(nb::module_& m)
 
     m.def("resume_layout",
         ImGui::ResumeLayout);
+
+    m.def("set_next_layout_debug_flags",
+        ImGui::SetNextLayoutDebugFlags,
+        nb::arg("flags"),
+        "Draw the next layout and the layouts nested in it. Exact once the outermost layout ends, as their sizes settle there.");
     // #endif
     ////////////////////    </generated_from:imgui_stacklayout.h>    ////////////////////
-
-
-    ////////////////////    <generated_from:imgui_stacklayout_internal.h>    ////////////////////
-    // #ifndef IMGUI_DISABLE
-    //
-    // #endif
-    ////////////////////    </generated_from:imgui_stacklayout_internal.h>    ////////////////////
 
 
     ////////////////////    <generated_from:imgui_stdlib.h>    ////////////////////

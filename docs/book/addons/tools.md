@@ -22,13 +22,9 @@ ImGuizmo: 3D gizmos for translation, rotation, and scale.
 - View cube for camera orientation
 - Snap to grid support
 
-:::{note}
-**Python:** ImGuizmo requires PyGLM for matrix operations: `pip install PyGLM`
-:::
-
 ### Full Demo
 
-[Try online](https://traineq.org/ImGuiBundle/emscripten/bin/demo_gizmo.html) | [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_imguizmo/demo_gizmo.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_imguizmo/demo_gizmo.cpp)
+[Try online](https://imgui-bundle.pages.dev/explorer/demo_gizmo.html) | [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_imguizmo/demo_gizmo.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_imguizmo/demo_gizmo.cpp)
 
 ### Documented APIs
 
@@ -65,14 +61,20 @@ Enable the node editor by passing `with_node_editor=True` (Python) or `addons.wi
 :::
 
 
-### Full Demo
+### Navigation
 
-[Try online](https://traineq.org/ImGuiBundle/emscripten/bin/demo_node_editor_launcher.html) - A launcher with several demos:
+- *With a mouse*: the wheel zooms, a right drag pans, `F` shows the whole graph.
+- *On a touch screen*: a pinch zooms around the fingers, two fingers pan, a long press is a right click. An image in a node keeps its own pinch.
+- All the gestures and keys: the [user guide](https://github.com/pthom/imgui-node-editor/blob/imgui_bundle/docs/README.md#default-bindings).
+
+### Demos
+
+Each demo opens in the online playground from its name.
 
 | Demo | Python | C++ |
 |------|--------|-----|
-| Basic Demo | [demo_node_editor_basic.py](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_node_editor/demo_node_editor_basic.py) | [demo_node_editor_basic.cpp](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_node_editor/demo_node_editor_basic.cpp) |
-| Romeo and Juliet | [demo_romeo_and_juliet.py](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_node_editor/demo_romeo_and_juliet.py) | [demo_romeo_and_juliet.cpp](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_node_editor/demo_romeo_and_juliet.cpp) |
+| [A color mixer](https://imgui-bundle.pages.dev/playground/?demo=demo_node_editor_color_mixer.py): colors flow through a graph | [demo_node_editor_color_mixer.py](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_node_editor/demo_node_editor_color_mixer.py) | [demo_node_editor_color_mixer.cpp](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_node_editor/demo_node_editor_color_mixer.cpp) |
+| [An image pipeline](https://imgui-bundle.pages.dev/playground/?demo=demo_node_editor_image_pipeline.py): filters, typed pins, a histogram in a node | [demo_node_editor_image_pipeline.py](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_node_editor/demo_node_editor_image_pipeline.py) | [demo_node_editor_image_pipeline.cpp](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_node_editor/demo_node_editor_image_pipeline.cpp) |
 
 ### Documented APIs
 
@@ -105,7 +107,7 @@ NanoVG: antialiased 2D vector graphics with paths, shapes, and text.
 
 ### Full Demo
 
-[Try online](https://traineq.org/ImGuiBundle/emscripten/bin/demo_nanovg_launcher.html) - A launcher with two demos:
+[Try online](https://imgui-bundle.pages.dev/explorer/demo_nanovg_launcher.html) - A launcher with two demos:
 
 | Demo        | Python | C++ |
 |-------------|--------|-----|

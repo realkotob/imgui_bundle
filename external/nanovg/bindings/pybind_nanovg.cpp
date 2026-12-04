@@ -433,61 +433,6 @@ void py_init_module_nanovg(nb::module_& m)
         nb::arg("ctx"), nb::arg("x"), nb::arg("y"),
         "Scales the current coordinate system.");
 
-    m.def("current_transform",
-        nvgCurrentTransform,
-        nb::arg("ctx"), nb::arg("xform"),
-        " Stores the top part (a-f) of the current transformation matrix in to the specified buffer.\n   [a c e]\n   [b d f]\n   [0 0 1]\n There should be space for 6 floats in the return buffer for the values a-f.");
-
-    m.def("transform_identity",
-        nvgTransformIdentity,
-        nb::arg("dst"),
-        "Sets the transform to identity matrix.");
-
-    m.def("transform_translate",
-        nvgTransformTranslate,
-        nb::arg("dst"), nb::arg("tx"), nb::arg("ty"),
-        "Sets the transform to translation matrix matrix.");
-
-    m.def("transform_scale",
-        nvgTransformScale,
-        nb::arg("dst"), nb::arg("sx"), nb::arg("sy"),
-        "Sets the transform to scale matrix.");
-
-    m.def("transform_rotate",
-        nvgTransformRotate,
-        nb::arg("dst"), nb::arg("a"),
-        "Sets the transform to rotate matrix. Angle is specified in radians.");
-
-    m.def("transform_skew_x",
-        nvgTransformSkewX,
-        nb::arg("dst"), nb::arg("a"),
-        "Sets the transform to skew-x matrix. Angle is specified in radians.");
-
-    m.def("transform_skew_y",
-        nvgTransformSkewY,
-        nb::arg("dst"), nb::arg("a"),
-        "Sets the transform to skew-y matrix. Angle is specified in radians.");
-
-    m.def("transform_multiply",
-        nvgTransformMultiply,
-        nb::arg("dst"), nb::arg("src"),
-        "Sets the transform to the result of multiplication of two transforms, of A = A*B.");
-
-    m.def("transform_premultiply",
-        nvgTransformPremultiply,
-        nb::arg("dst"), nb::arg("src"),
-        "Sets the transform to the result of multiplication of two transforms, of A = B*A.");
-
-    m.def("transform_inverse",
-        nvgTransformInverse,
-        nb::arg("dst"), nb::arg("src"),
-        " Sets the destination to inverse of specified transform.\n Returns 1 if the inverse could be calculated, else 0.");
-
-    m.def("transform_point",
-        nvgTransformPoint,
-        nb::arg("dstx"), nb::arg("dsty"), nb::arg("xform"), nb::arg("srcx"), nb::arg("srcy"),
-        "Transform a point by given transform.");
-
     m.def("deg_to_rad",
         nvgDegToRad, nb::arg("deg"));
 
@@ -498,21 +443,6 @@ void py_init_module_nanovg(nb::module_& m)
         nvgCreateImage,
         nb::arg("ctx"), nb::arg("filename"), nb::arg("image_flags"),
         " Creates image by loading it from the disk from specified file name.\n Returns handle to the image.");
-
-    m.def("create_image_mem",
-        nvgCreateImageMem,
-        nb::arg("ctx"), nb::arg("image_flags"), nb::arg("data"), nb::arg("ndata"),
-        " Creates image by loading it from the specified chunk of memory.\n Returns handle to the image.");
-
-    m.def("create_image_rgba",
-        nvgCreateImageRGBA,
-        nb::arg("ctx"), nb::arg("w"), nb::arg("h"), nb::arg("image_flags"), nb::arg("data"),
-        " Creates image from specified image data.\n Returns handle to the image.");
-
-    m.def("update_image",
-        nvgUpdateImage,
-        nb::arg("ctx"), nb::arg("image"), nb::arg("data"),
-        "Updates image data specified by image handle.");
 
     m.def("delete_image",
         nvgDeleteImage,
@@ -642,16 +572,6 @@ void py_init_module_nanovg(nb::module_& m)
     m.def("create_font_at_index",
         nvgCreateFontAtIndex,
         nb::arg("ctx"), nb::arg("name"), nb::arg("filename"), nb::arg("font_index"),
-        "fontIndex specifies which font face to load from a .ttf/.ttc file.");
-
-    m.def("create_font_mem",
-        nvgCreateFontMem,
-        nb::arg("ctx"), nb::arg("name"), nb::arg("data"), nb::arg("ndata"), nb::arg("free_data"),
-        " Creates font by loading it from the specified memory chunk.\n Returns handle to the font.");
-
-    m.def("create_font_mem_at_index",
-        nvgCreateFontMemAtIndex,
-        nb::arg("ctx"), nb::arg("name"), nb::arg("data"), nb::arg("ndata"), nb::arg("free_data"), nb::arg("font_index"),
         "fontIndex specifies which font face to load from a .ttf/.ttc file.");
 
     m.def("find_font",
@@ -816,6 +736,47 @@ void py_init_module_nanovg(nb::module_& m)
     ////////////////////    <generated_from:nvg_imgui.h>    ////////////////////
     // #ifdef IMGUI_BUNDLE_WITH_NANOVG
     //
+
+    m.def("current_transform",
+        nvgcpp_CurrentTransform, nb::arg("ctx"));
+
+    m.def("transform_identity",
+        nvgcpp_TransformIdentity);
+
+    m.def("transform_translate",
+        nvgcpp_TransformTranslate, nb::arg("tx"), nb::arg("ty"));
+
+    m.def("transform_scale",
+        nvgcpp_TransformScale, nb::arg("sx"), nb::arg("sy"));
+
+    m.def("transform_rotate",
+        nvgcpp_TransformRotate, nb::arg("a"));
+
+    m.def("transform_skew_x",
+        nvgcpp_TransformSkewX, nb::arg("a"));
+
+    m.def("transform_skew_y",
+        nvgcpp_TransformSkewY, nb::arg("a"));
+
+    m.def("transform_multiply",
+        nvgcpp_TransformMultiply,
+        nb::arg("dst"), nb::arg("src"),
+        "dst = dst * src");
+
+    m.def("transform_premultiply",
+        nvgcpp_TransformPremultiply,
+        nb::arg("dst"), nb::arg("src"),
+        "dst = src * dst");
+
+    m.def("transform_inverse",
+        nvgcpp_TransformInverse,
+        nb::arg("src"),
+        "The inverse of src, or nullopt when src is singular");
+
+    m.def("transform_point",
+        nvgcpp_TransformPoint,
+        nb::arg("xform"), nb::arg("srcx"), nb::arg("srcy"),
+        "The point (srcx, srcy) transformed by xform");
     // #endif
 
     { // <namespace NvgImgui>
@@ -841,7 +802,7 @@ void py_init_module_nanovg(nb::module_& m)
         auto pyNsNvgImgui_ClassNvgFramebuffer =
             nb::class_<NvgImgui::NvgFramebuffer>
                 (pyNsNvgImgui, "NvgFramebuffer", " NvgFramebuffer: a framebuffer that can be used by NanoVG + ImGui\n Internally stored inside the renderer backend (e.g. OpenGL)\n Note: this class can be instantiated only after a valid renderer backend (OpenGL) has been created")
-            .def_rw("vg", &NvgImgui::NvgFramebuffer::vg, "")
+            .def_rw("vg", &NvgImgui::NvgFramebuffer::vg, nb::for_setter(nb::arg("value").none()), "")
             .def_rw("width", &NvgImgui::NvgFramebuffer::Width, "")
             .def_rw("height", &NvgImgui::NvgFramebuffer::Height, "")
             .def_rw("nvg_image_flags", &NvgImgui::NvgFramebuffer::NvgImageFlags, "")
@@ -875,7 +836,7 @@ void py_init_module_nanovg(nb::module_& m)
                 RenderNvgToBackground_adapt_mutable_param_with_default_value(vg, nvgDrawingFunction, clearColor);
             },
             nb::arg("vg"), nb::arg("nvg_drawing_function"), nb::arg("clear_color").none() = nb::none(),
-            " Render the given drawing function to the background of the application\n (i.e. the main viewport)\n If clearColor.w > 0., the background will be cleared with this color\n\n\nPython bindings defaults:\n    If clearColor is None, then its default value will be: ImVec4(0., 0., 0., 1.)");
+            " Render the given drawing function to the background of the application\n (i.e. the main viewport)\n If clearColor.w > 0., the background will be cleared with this color\n\nPython bindings defaults:\n    If clearColor is None, then its default value will be: ImVec4(0., 0., 0., 1.)");
 
         pyNsNvgImgui.def("render_nvg_to_frame_buffer",
             [](NVGcontext * vg, NvgImgui::NvgFramebuffer & texture, NvgDrawingFunction drawFunc, const std::optional<const ImVec4> & clearColor = std::nullopt)
@@ -896,7 +857,7 @@ void py_init_module_nanovg(nb::module_& m)
                 RenderNvgToFrameBuffer_adapt_mutable_param_with_default_value(vg, texture, drawFunc, clearColor);
             },
             nb::arg("vg"), nb::arg("texture"), nb::arg("draw_func"), nb::arg("clear_color").none() = nb::none(),
-            " Render the given drawing function to the given framebuffer\n If clearColor.w > 0., the background will be cleared with this color\n\n\nPython bindings defaults:\n    If clearColor is None, then its default value will be: ImVec4(0., 0., 0., 1.)");
+            " Render the given drawing function to the given framebuffer\n If clearColor.w > 0., the background will be cleared with this color\n\nPython bindings defaults:\n    If clearColor is None, then its default value will be: ImVec4(0., 0., 0., 1.)");
     } // </namespace NvgImgui>
     ////////////////////    </generated_from:nvg_imgui.h>    ////////////////////
 

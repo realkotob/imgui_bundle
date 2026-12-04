@@ -1,6 +1,6 @@
 """Wordle game - GUI with Dear ImGui Bundle"""
-import wordle
-from imgui_bundle import imgui, immapp, ImVec2, hello_imgui
+import wordle  # type: ignore
+from imgui_bundle import imgui, ImVec2, hello_imgui
 
 
 COLORS = {
@@ -14,9 +14,9 @@ COLORS = {
 def colored_button(label: str, letter_state: wordle.LetterState, size: ImVec2) -> bool:
     """Button with Wordle-colored background."""
     color = COLORS[letter_state]
-    imgui.push_style_color(imgui.Col_.button.value, color)
-    imgui.push_style_color(imgui.Col_.button_hovered.value, color)
-    imgui.push_style_color(imgui.Col_.button_active.value, color)
+    imgui.push_style_color(imgui.Col_.button, color)
+    imgui.push_style_color(imgui.Col_.button_hovered, color)
+    imgui.push_style_color(imgui.Col_.button_active, color)
     pressed = imgui.button(label, size)
     imgui.pop_style_color(3)
     return pressed
@@ -101,5 +101,7 @@ if __name__ == "__main__":
     params = hello_imgui.RunnerParams()
     params.callbacks.show_gui = lambda : gui(game_state)
     params.app_window_params.window_geometry.size = (440, 500)
-    params.callbacks.load_additional_fonts = lambda : hello_imgui.load_font("fonts/Roboto/Roboto-Bold.ttf", 24)
+    def load_bigger_font():
+        hello_imgui.load_font("fonts/Roboto/Roboto-Bold.ttf", 24)
+    params.callbacks.load_additional_fonts = load_bigger_font
     hello_imgui.run(params)

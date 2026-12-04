@@ -252,10 +252,15 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         nb::arg("engine"),
         "Stop coroutine and export if any. (Unbind will lazily happen on context shutdown)");
 
+    m.def("pre_swap",
+        ImGuiTestEngine_PreSwap,
+        nb::arg("engine"),
+        "Call every frame before framebuffer present/swap (used for time measurement)");
+
     m.def("post_swap",
         ImGuiTestEngine_PostSwap,
         nb::arg("engine"),
-        "Call every frame after framebuffer swap, will process screen capture and call test_io.ScreenCaptureFunc()");
+        "Call every frame after framebuffer present/swap, will process screen capture and call test_io.ScreenCaptureFunc()");
 
     m.def("get_io",
         ImGuiTestEngine_GetIO,
@@ -372,8 +377,8 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         },
         nb::arg("config_saved_settings") = true, nb::arg("config_run_speed") = ImGuiTestRunSpeed_Fast, nb::arg("config_stop_on_error") = false, nb::arg("config_break_on_error") = false, nb::arg("config_keep_gui_func") = false, nb::arg("config_restore_focus_after_tests") = true, nb::arg("config_capture_enabled") = true, nb::arg("config_capture_on_error") = false, nb::arg("config_no_throttle") = false, nb::arg("config_mouse_draw_cursor") = true, nb::arg("config_fixed_delta_time") = 0.0f, nb::arg("perf_stress_amount") = 1, nb::arg("config_verbose_level") = ImGuiTestVerboseLevel_Warning, nb::arg("config_verbose_level_on_error") = ImGuiTestVerboseLevel_Info, nb::arg("config_log_to_tty") = false, nb::arg("config_log_to_debugger") = false, nb::arg("mouse_speed") = 600.0f, nb::arg("mouse_wobble") = 0.25f, nb::arg("scroll_speed") = 1400.0f, nb::arg("typing_speed") = 20.0f, nb::arg("action_delay_short") = 0.15f, nb::arg("action_delay_standard") = 0.40f, nb::arg("config_watchdog_warning") = 30.0f, nb::arg("config_watchdog_kill_test") = 60.0f, nb::arg("config_watchdog_kill_app") = FLT_MAX, nb::arg("export_results_format") = (ImGuiTestEngineExportFormat)0, nb::arg("check_draw_data_integrity") = false, nb::arg("is_running_tests") = false, nb::arg("is_requesting_max_app_speed") = false, nb::arg("is_capturing") = false
         )
-        .def_rw("src_file_open_user_data", &ImGuiTestEngineIO::SrcFileOpenUserData, "(Optional) User data for SrcFileOpenFunc")
-        .def_rw("screen_capture_user_data", &ImGuiTestEngineIO::ScreenCaptureUserData, "(Optional) User data for ScreenCaptureFunc")
+        .def_rw("src_file_open_user_data", &ImGuiTestEngineIO::SrcFileOpenUserData, nb::for_setter(nb::arg("value").none()), "(Optional) User data for SrcFileOpenFunc")
+        .def_rw("screen_capture_user_data", &ImGuiTestEngineIO::ScreenCaptureUserData, nb::for_setter(nb::arg("value").none()), "(Optional) User data for ScreenCaptureFunc")
         .def_rw("config_saved_settings", &ImGuiTestEngineIO::ConfigSavedSettings, "Load/Save settings in main context .ini file.")
         .def_rw("config_run_speed", &ImGuiTestEngineIO::ConfigRunSpeed, "Run tests in fast/normal/cinematic mode")
         .def_rw("config_stop_on_error", &ImGuiTestEngineIO::ConfigStopOnError, "Stop queued tests on test error")
@@ -390,7 +395,7 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         .def_rw("config_verbose_level_on_error", &ImGuiTestEngineIO::ConfigVerboseLevelOnError, "")
         .def_rw("config_log_to_tty", &ImGuiTestEngineIO::ConfigLogToTTY, "Output log entries to TTY (in addition to Test Engine UI)")
         .def_rw("config_log_to_debugger", &ImGuiTestEngineIO::ConfigLogToDebugger, "Output log entries to Debugger (in addition to Test Engine UI)")
-        .def_rw("config_log_to_func_user_data", &ImGuiTestEngineIO::ConfigLogToFuncUserData, "")
+        .def_rw("config_log_to_func_user_data", &ImGuiTestEngineIO::ConfigLogToFuncUserData, nb::for_setter(nb::arg("value").none()), "")
         .def_rw("mouse_speed", &ImGuiTestEngineIO::MouseSpeed, "Mouse speed (pixel/second) when not running in fast mode")
         .def_rw("mouse_wobble", &ImGuiTestEngineIO::MouseWobble, "(0.0..1.0) How much wobble to apply to the mouse (pixels per pixel of move distance) when not running in fast mode")
         .def_rw("scroll_speed", &ImGuiTestEngineIO::ScrollSpeed, "Scroll speed (pixel/second) when not running in fast mode")
@@ -420,7 +425,7 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         nb::class_<ImGuiTestItemInfo>
             (m, "TestItemInfo", "Information about a given item or window, result of an ItemInfo() or WindowInfo() query")
         .def_rw("id_", &ImGuiTestItemInfo::ID, "Item ID")
-        .def_rw("window", &ImGuiTestItemInfo::Window, "Item Window")
+        .def_rw("window", &ImGuiTestItemInfo::Window, nb::for_setter(nb::arg("value").none()), "Item Window")
         .def_rw("timestamp_main", &ImGuiTestItemInfo::TimestampMain, "Timestamp of main result (all fields)")
         .def_rw("timestamp_status", &ImGuiTestItemInfo::TimestampStatus, "Timestamp of StatusFlags")
         .def_rw("parent_id", &ImGuiTestItemInfo::ParentID, "Item Parent ID (value at top of the ID stack)")
@@ -551,15 +556,19 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         .def_rw("gui_func", &ImGuiTest::GuiFunc, "GUI function (optional if your test are running over an existing GUI application)")
         .def_rw("test_func", &ImGuiTest::TestFunc, "Test driving function")
         .def_rw("teardown_func", &ImGuiTest::TeardownFunc, "Teardown driving function, executed after TestFunc _regardless_ of TestFunc failing.")
-        .def_rw("user_data", &ImGuiTest::UserData, "General purpose user data (if assigning capturing lambdas on GuiFunc/TestFunc you may not need to use this)")
+        .def_rw("user_data", &ImGuiTest::UserData, nb::for_setter(nb::arg("value").none()), "General purpose user data (if assigning capturing lambdas on GuiFunc/TestFunc you may not need to use this)")
         .def_rw("source_file", &ImGuiTest::SourceFile, "__FILE__")
         .def_rw("source_line", &ImGuiTest::SourceLine, "__LINE__")
         .def_rw("source_line_end", &ImGuiTest::SourceLineEnd, "end of line (when calculated by ImGuiTestEngine_StartCalcSourceLineEnds())")
         .def_rw("output", &ImGuiTest::Output, " Last Test Output/Status\n (this is the only part that may change after registration)")
         .def_rw("vars_size", &ImGuiTest::VarsSize, "")
-        .def_rw("vars_post_constructor_user_fn", &ImGuiTest::VarsPostConstructorUserFn, "")
+        .def_rw("vars_post_constructor_user_fn", &ImGuiTest::VarsPostConstructorUserFn, nb::for_setter(nb::arg("value").none()), "")
         .def(nb::init<>(),
             "Functions")
+        .def("set_owned_name",
+            &ImGuiTest::SetOwnedName,
+            nb::arg("name"),
+            " [Bundle] Compatibility with upstream API: Name is owning here (Str30), no separate copy needed.\n(private API)")
         ;
 
 
@@ -574,7 +583,7 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         },
         nb::arg("run_flags") = ImGuiTestRunFlags_None
         )
-        .def_rw("test", &ImGuiTestRunTask::Test, "")
+        .def_rw("test", &ImGuiTestRunTask::Test, nb::for_setter(nb::arg("value").none()), "")
         .def_rw("run_flags", &ImGuiTestRunTask::RunFlags, "")
         ;
     ////////////////////    </generated_from:imgui_te_engine.h>    ////////////////////
@@ -627,7 +636,7 @@ void py_init_module_imgui_test_engine(nb::module_& m)
     auto pyEnumTestOpFlags_ =
         nb::enum_<ImGuiTestOpFlags_>(m, "TestOpFlags_", nb::is_arithmetic(), nb::is_flag(), " Generic flags for many ImGuiTestContext functions\n Some flags are only supported by a handful of functions. Check function headers for list of supported flags.")
             .value("none", ImGuiTestOpFlags_None, "")
-            .value("no_check_hovered_id", ImGuiTestOpFlags_NoCheckHoveredId, "Don't check for HoveredId after aiming for a widget. A few situations may want this: while e.g. dragging or another items prevents hovering, or for items that don't use ItemHoverable()")
+            .value("no_check_hovered_id", ImGuiTestOpFlags_NoCheckHoveredId, "Don't check for HoveredId after aiming for a widget. This is automatic when there's an active item, typically in drag and drop operation. Otherwise, a few situations may want this e.g. for items that don't use ItemHoverable(), or when intently aiming for an item behind a popup/modal inhibition layer.")
             .value("no_error", ImGuiTestOpFlags_NoError, "Don't abort/error e.g. if the item cannot be found or the operation doesn't succeed.")
             .value("no_focus_window", ImGuiTestOpFlags_NoFocusWindow, "Don't focus window when aiming at an item")
             .value("no_auto_uncollapse", ImGuiTestOpFlags_NoAutoUncollapse, "Disable automatically uncollapsing windows (useful when specifically testing Collapsing behaviors)")
@@ -637,7 +646,9 @@ void py_init_module_imgui_test_engine(nb::module_& m)
             .value("move_to_edge_l", ImGuiTestOpFlags_MoveToEdgeL, "Simple Dumb aiming helpers to test widget that care about clicking position. May need to replace will better functionalities.")
             .value("move_to_edge_r", ImGuiTestOpFlags_MoveToEdgeR, "")
             .value("move_to_edge_u", ImGuiTestOpFlags_MoveToEdgeU, "")
-            .value("move_to_edge_d", ImGuiTestOpFlags_MoveToEdgeD, "");
+            .value("move_to_edge_d", ImGuiTestOpFlags_MoveToEdgeD, "")
+            .value("no_scroll", ImGuiTestOpFlags_NoScroll, "Disable automatically scrolling to reach an item.")
+            .value("no_wait_when_moving", ImGuiTestOpFlags_NoWaitWhenMoving, "Avoid waiting for item to be stable, lock current position and aim.");
 
 
     auto pyClassImGuiTestActionFilter =
@@ -695,10 +706,12 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         .def_rw("popup_flags", &ImGuiTestGenericVars::PopupFlags, "")
         .def_rw("input_text_flags", &ImGuiTestGenericVars::InputTextFlags, "")
         .def_rw("status", &ImGuiTestGenericVars::Status, "")
+        .def_rw("cond", &ImGuiTestGenericVars::Cond, "")
         .def_rw("show_window1", &ImGuiTestGenericVars::ShowWindow1, "")
         .def_rw("show_window2", &ImGuiTestGenericVars::ShowWindow2, "")
         .def_rw("use_clipper", &ImGuiTestGenericVars::UseClipper, "")
         .def_rw("use_viewports", &ImGuiTestGenericVars::UseViewports, "")
+        .def_rw("use_mixed_value", &ImGuiTestGenericVars::UseMixedValue, "")
         .def_rw("width", &ImGuiTestGenericVars::Width, "")
         .def_rw("pos", &ImGuiTestGenericVars::Pos, "")
         .def_rw("pivot", &ImGuiTestGenericVars::Pivot, "")
@@ -795,19 +808,19 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         nb::arg("generic_vars").none() = nb::none(), nb::arg("op_flags") = ImGuiTestOpFlags_None, nb::arg("perf_stress_amount") = 0, nb::arg("frame_count") = 0, nb::arg("first_test_frame_count") = 0, nb::arg("first_gui_frame") = false, nb::arg("has_dock") = false, nb::arg("run_flags") = ImGuiTestRunFlags_None, nb::arg("active_func") = ImGuiTestActiveFunc_None, nb::arg("running_time") = 0.0, nb::arg("action_depth") = 0, nb::arg("capture_counter") = 0, nb::arg("error_counter") = 0, nb::arg("abort") = false, nb::arg("perf_ref_dt") = -1.0, nb::arg("perf_iterations") = 400, nb::arg("ref_id") = 0, nb::arg("ref_window_id") = 0, nb::arg("input_mode").none() = nb::none(), nb::arg("temp_string").none() = nb::none(), nb::arg("clipboard").none() = nb::none(), nb::arg("foreign_windows_to_hide").none() = nb::none(), nb::arg("dummy_item_info_null").none() = nb::none(), nb::arg("cached_lines_printed_to_tty") = false
         )
         .def_rw("generic_vars", &ImGuiTestContext::GenericVars, "Generic variables holder for convenience.")
-        .def_rw("user_vars", &ImGuiTestContext::UserVars, "Access using ctx->GetVars<Type>(). Setup with test->SetVarsDataType<>().")
-        .def_rw("ui_context", &ImGuiTestContext::UiContext, "UI context")
-        .def_rw("engine_io", &ImGuiTestContext::EngineIO, "Test Engine IO/settings")
-        .def_rw("test", &ImGuiTestContext::Test, "Test currently running")
-        .def_rw("test_output", &ImGuiTestContext::TestOutput, "Test output (generally == &Test->Output while executing TestFunc)")
+        .def_rw("user_vars", &ImGuiTestContext::UserVars, nb::for_setter(nb::arg("value").none()), "Access using ctx->GetVars<Type>(). Setup with test->SetVarsDataType<>().")
+        .def_rw("ui_context", &ImGuiTestContext::UiContext, nb::for_setter(nb::arg("value").none()), "UI context")
+        .def_rw("engine_io", &ImGuiTestContext::EngineIO, nb::for_setter(nb::arg("value").none()), "Test Engine IO/settings")
+        .def_rw("test", &ImGuiTestContext::Test, nb::for_setter(nb::arg("value").none()), "Test currently running")
+        .def_rw("test_output", &ImGuiTestContext::TestOutput, nb::for_setter(nb::arg("value").none()), "Test output (generally == &Test->Output while executing TestFunc)")
         .def_rw("op_flags", &ImGuiTestContext::OpFlags, "Flags affecting all operation (supported: ImGuiTestOpFlags_NoAutoUncollapse)")
         .def_rw("perf_stress_amount", &ImGuiTestContext::PerfStressAmount, "Convenience copy of engine->IO.PerfStressAmount")
         .def_rw("frame_count", &ImGuiTestContext::FrameCount, "Test frame count (restarts from zero every time)")
         .def_rw("first_test_frame_count", &ImGuiTestContext::FirstTestFrameCount, "First frame where TestFunc is running (after warm-up frame). This is generally -1 or 0 depending on whether we have warm up enabled")
         .def_rw("first_gui_frame", &ImGuiTestContext::FirstGuiFrame, "")
         .def_rw("has_dock", &ImGuiTestContext::HasDock, "#ifdef IMGUI_HAS_DOCK expressed in an easier to test value")
-        .def_rw("engine", &ImGuiTestContext::Engine, "")
-        .def_rw("inputs", &ImGuiTestContext::Inputs, "")
+        .def_rw("engine", &ImGuiTestContext::Engine, nb::for_setter(nb::arg("value").none()), "")
+        .def_rw("inputs", &ImGuiTestContext::Inputs, nb::for_setter(nb::arg("value").none()), "")
         .def_rw("run_flags", &ImGuiTestContext::RunFlags, "")
         .def_rw("active_func", &ImGuiTestContext::ActiveFunc, "None/GuiFunc/TestFunc")
         .def_rw("running_time", &ImGuiTestContext::RunningTime, "Amount of wall clock time the Test has been running. Used by safety watchdog.")
@@ -873,20 +886,16 @@ void py_init_module_imgui_test_engine(nb::module_& m)
             nb::arg("level"), nb::arg("flags"), nb::arg("fmt"),
             "(private API)")
         .def("log_to_tty",
-            [](ImGuiTestContext & self, ImGuiTestVerboseLevel level, const char * message, std::optional<std::string> message_end = std::nullopt)
+            [](ImGuiTestContext & self, ImGuiTestVerboseLevel level, const char * message)
             {
-                auto LogToTTY_adapt_const_char_pointer_with_default_null = [&self](ImGuiTestVerboseLevel level, const char * message, std::optional<std::string> message_end = std::nullopt)
+                auto LogToTTY_adapt_text_end_params = [&self](ImGuiTestVerboseLevel level, const char * message)
                 {
-                    const char * message_end_adapt_default_null = nullptr;
-                    if (message_end.has_value())
-                        message_end_adapt_default_null = message_end.value().c_str();
-
-                    self.LogToTTY(level, message, message_end_adapt_default_null);
+                    self.LogToTTY(level, message, nullptr);
                 };
 
-                LogToTTY_adapt_const_char_pointer_with_default_null(level, message, message_end);
+                LogToTTY_adapt_text_end_params(level, message);
             },
-            nb::arg("level"), nb::arg("message"), nb::arg("message_end").none() = nb::none(),
+            nb::arg("level"), nb::arg("message"),
             "(private API)")
         .def("log_to_debugger",
             &ImGuiTestContext::LogToDebugger,
@@ -1059,6 +1068,14 @@ void py_init_module_imgui_test_engine(nb::module_& m)
             &ImGuiTestContext::CaptureSetExtension,
             nb::arg("ext"),
             "(private API)\n\n Set capture file format (otherwise for video this default to EngineIO->VideoCaptureExtension)")
+        // #ifdef IMGUI_BUNDLE_PYTHON_API
+        //
+        .def("capture_set_filename",
+            &ImGuiTestContext::CaptureSetFilename,
+            nb::arg("filename"),
+            " [ADAPT_IMGUI_BUNDLE]\n Where to save the next CaptureScreenshot*/CaptureBeginVideo (length: 256 max!)\n(private API)")
+        // #endif
+        //
         .def("capture_add_window",
             &ImGuiTestContext::CaptureAddWindow,
             nb::arg("ref"),
@@ -1126,7 +1143,7 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         .def("mouse_wheel_y",
             &ImGuiTestContext::MouseWheelY,
             nb::arg("dy"),
-            "(private API)")
+            "(private API)\n\n +1: up, -1: down")
         .def("mouse_move_to_void",
             &ImGuiTestContext::MouseMoveToVoid,
             nb::arg("viewport") = nb::none(),
@@ -1261,8 +1278,17 @@ void py_init_module_imgui_test_engine(nb::module_& m)
             nb::arg("ref"), nb::arg("flags") = ImGuiTestOpFlags_None,
             "(private API)")
         .def("item_info_handle_wildcard_search",
-            &ImGuiTestContext::ItemInfoHandleWildcardSearch,
-            nb::arg("wildcard_prefix_start"), nb::arg("wildcard_prefix_end"), nb::arg("wildcard_suffix_start"),
+            [](ImGuiTestContext & self, const char * wildcard_prefix_start, const char * wildcard_suffix_start) -> ImGuiID
+            {
+                auto ItemInfoHandleWildcardSearch_adapt_text_end_params = [&self](const char * wildcard_prefix_start, const char * wildcard_suffix_start) -> ImGuiID
+                {
+                    auto lambda_result = self.ItemInfoHandleWildcardSearch(wildcard_prefix_start, wildcard_prefix_start ? wildcard_prefix_start + strlen(wildcard_prefix_start) : nullptr, wildcard_suffix_start);
+                    return lambda_result;
+                };
+
+                return ItemInfoHandleWildcardSearch_adapt_text_end_params(wildcard_prefix_start, wildcard_suffix_start);
+            },
+            nb::arg("wildcard_prefix_start"), nb::arg("wildcard_suffix_start"),
             "(private API)")
         .def("item_info_null",
             &ImGuiTestContext::ItemInfoNull, "(private API)")
@@ -1354,6 +1380,14 @@ void py_init_module_imgui_test_engine(nb::module_& m)
             &ImGuiTestContext::ItemIsOpened,
             nb::arg("ref"),
             "(private API)")
+        .def("item_is_visible",
+            &ImGuiTestContext::ItemIsVisible,
+            nb::arg("ref"),
+            "(private API)")
+        .def("item_make_visible",
+            &ImGuiTestContext::ItemMakeVisible,
+            nb::arg("ref"), nb::arg("flags"),
+            "(private API)")
         .def("item_verify_checked_if_alive",
             &ImGuiTestContext::ItemVerifyCheckedIfAlive,
             nb::arg("ref"), nb::arg("checked"),
@@ -1373,6 +1407,10 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         .def("item_drag_and_drop",
             &ImGuiTestContext::ItemDragAndDrop,
             nb::arg("ref_src"), nb::arg("ref_dst"), nb::arg("button") = 0,
+            "(private API)")
+        .def("item_drag_to_pos",
+            &ImGuiTestContext::ItemDragToPos,
+            nb::arg("ref_src"), nb::arg("pos"),
             "(private API)")
         .def("item_drag_with_delta",
             &ImGuiTestContext::ItemDragWithDelta,
@@ -1437,6 +1475,10 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         .def("table_resize_column",
             nb::overload_cast<ImGuiTestRef, int, float>(&ImGuiTestContext::TableResizeColumn),
             nb::arg("ref"), nb::arg("column_n"), nb::arg("width"),
+            "(private API)")
+        .def("table_resize_column",
+            nb::overload_cast<ImGuiTestRef, const char *, float>(&ImGuiTestContext::TableResizeColumn),
+            nb::arg("ref"), nb::arg("label"), nb::arg("width"),
             "(private API)")
         .def("table_get_sort_specs",
             nb::overload_cast<ImGuiTestRef>(&ImGuiTestContext::TableGetSortSpecs),
@@ -1576,8 +1618,8 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         .def_rw("in_parent_id", &ImGuiTestGatherTask::InParentID, "")
         .def_rw("in_max_depth", &ImGuiTestGatherTask::InMaxDepth, "")
         .def_rw("in_layer_mask", &ImGuiTestGatherTask::InLayerMask, "")
-        .def_rw("out_list", &ImGuiTestGatherTask::OutList, "")
-        .def_rw("last_item_info", &ImGuiTestGatherTask::LastItemInfo, "")
+        .def_rw("out_list", &ImGuiTestGatherTask::OutList, nb::for_setter(nb::arg("value").none()), "")
+        .def_rw("last_item_info", &ImGuiTestGatherTask::LastItemInfo, nb::for_setter(nb::arg("value").none()), "")
         .def("clear",
             &ImGuiTestGatherTask::Clear, "(private API)")
         ;
@@ -1710,34 +1752,55 @@ void py_init_module_imgui_test_engine(nb::module_& m)
         ;
 
 
+    auto pyClassImGuiTestEnginePerfRecord =
+        nb::class_<ImGuiTestEnginePerfRecord>
+            (m, "TestEnginePerfRecord", "")
+        .def_rw("raw_value_ms", &ImGuiTestEnginePerfRecord::RawValueMs, "For current frame")
+        .def(nb::init<>())
+        .def("update_value_for_current_frame",
+            &ImGuiTestEnginePerfRecord::UpdateValueForCurrentFrame,
+            nb::arg("v_ms"),
+            "(private API)")
+        ;
+
+
     auto pyClassImGuiTestEngine =
         nb::class_<ImGuiTestEngine>
             (m, "TestEngine", "[Internal] Test Engine Context")
         .def_rw("io", &ImGuiTestEngine::IO, "")
-        .def_rw("ui_context_target", &ImGuiTestEngine::UiContextTarget, "imgui context for testing")
-        .def_rw("ui_context_active", &ImGuiTestEngine::UiContextActive, "imgui context for testing == UiContextTarget or None")
+        .def_rw("ui_context_target", &ImGuiTestEngine::UiContextTarget, nb::for_setter(nb::arg("value").none()), "imgui context for testing")
+        .def_rw("ui_context_active", &ImGuiTestEngine::UiContextActive, nb::for_setter(nb::arg("value").none()), "imgui context for testing == UiContextTarget or None")
         .def_rw("started", &ImGuiTestEngine::Started, "")
         .def_rw("ui_context_has_hooks", &ImGuiTestEngine::UiContextHasHooks, "")
         .def_rw("batch_start_time", &ImGuiTestEngine::BatchStartTime, "")
         .def_rw("batch_end_time", &ImGuiTestEngine::BatchEndTime, "")
         .def_rw("frame_count", &ImGuiTestEngine::FrameCount, "")
         .def_rw("override_delta_time", &ImGuiTestEngine::OverrideDeltaTime, "Inject custom delta time into imgui context to simulate clock passing faster than wall clock time.")
-        .def_rw("test_context", &ImGuiTestEngine::TestContext, "Running test context")
+        .def_rw("test_context", &ImGuiTestEngine::TestContext, nb::for_setter(nb::arg("value").none()), "Running test context")
         .def_rw("tests_source_lines_dirty", &ImGuiTestEngine::TestsSourceLinesDirty, "")
         .def_rw("gather_task", &ImGuiTestEngine::GatherTask, "")
         .def_rw("find_by_label_task", &ImGuiTestEngine::FindByLabelTask, "")
         .def_rw("string_builder_for_checks", &ImGuiTestEngine::StringBuilderForChecks, "")
         .def_rw("inputs", &ImGuiTestEngine::Inputs, "Inputs")
         .def_rw("abort", &ImGuiTestEngine::Abort, "")
-        .def_rw("ui_select_and_scroll_to_test", &ImGuiTestEngine::UiSelectAndScrollToTest, "")
-        .def_rw("ui_selected_test", &ImGuiTestEngine::UiSelectedTest, "")
+        .def_rw("ui_select_and_scroll_to_test", &ImGuiTestEngine::UiSelectAndScrollToTest, nb::for_setter(nb::arg("value").none()), "")
+        .def_rw("ui_selected_test", &ImGuiTestEngine::UiSelectedTest, nb::for_setter(nb::arg("value").none()), "")
         .def_rw("ui_metrics_open", &ImGuiTestEngine::UiMetricsOpen, "")
         .def_rw("ui_debug_log_open", &ImGuiTestEngine::UiDebugLogOpen, "")
         .def_rw("ui_capture_tool_open", &ImGuiTestEngine::UiCaptureToolOpen, "")
         .def_rw("ui_stack_tool_open", &ImGuiTestEngine::UiStackToolOpen, "")
         .def_rw("ui_perf_tool_open", &ImGuiTestEngine::UiPerfToolOpen, "")
         .def_rw("ui_log_height", &ImGuiTestEngine::UiLogHeight, "")
-        .def_rw("perf_ref_delta_time", &ImGuiTestEngine::PerfRefDeltaTime, "")
+        .def_rw("perf_timestamp_pre_new_frame", &ImGuiTestEngine::PerfTimestampPreNewFrame, "")
+        .def_rw("perf_timestamp_pre_render", &ImGuiTestEngine::PerfTimestampPreRender, "")
+        .def_rw("perf_timestamp_pre_swap", &ImGuiTestEngine::PerfTimestampPreSwap, "")
+        .def_rw("perf_timestamp_post_swap", &ImGuiTestEngine::PerfTimestampPostSwap, "")
+        .def_rw("perf_dt_app", &ImGuiTestEngine::PerfDtApp, "")
+        .def_rw("perf_dt_pre_new_frame_to_pre_render", &ImGuiTestEngine::PerfDtPreNewFrameToPreRender, "")
+        .def_rw("perf_dt_pre_render_to_pre_swap", &ImGuiTestEngine::PerfDtPreRenderToPreSwap, "")
+        .def_rw("perf_dt_pre_new_frame_to_pre_swap", &ImGuiTestEngine::PerfDtPreNewFrameToPreSwap, "")
+        .def_rw("perf_dt_pre_swap_to_post_swap", &ImGuiTestEngine::PerfDtPreSwapToPostSwap, "")
+        .def_rw("pre_swap_called", &ImGuiTestEngine::PreSwapCalled, "")
         .def_rw("post_swap_called", &ImGuiTestEngine::PostSwapCalled, "")
         .def_rw("tool_debug_reboot_ui_context", &ImGuiTestEngine::ToolDebugRebootUiContext, "Completely shutdown and recreate the dear imgui context in place")
         .def_rw("tool_slow_down", &ImGuiTestEngine::ToolSlowDown, "")
@@ -1838,6 +1901,86 @@ void py_init_module_imgui_test_engine(nb::module_& m)
     m.def("open_source_file",
         ImGuiTestEngine_OpenSourceFile, nb::arg("engine"), nb::arg("source_filename"), nb::arg("source_line_no"));
     ////////////////////    </generated_from:imgui_te_ui.h>    ////////////////////
+
+
+    ////////////////////    <generated_from:imgui_capture_tool.h>    ////////////////////
+    auto pyEnumCaptureFlags_ =
+        nb::enum_<ImGuiCaptureFlags_>(m, "CaptureFlags_", nb::is_arithmetic(), nb::is_flag(), "")
+            .value("none", ImGuiCaptureFlags_None, "")
+            .value("stitch_all", ImGuiCaptureFlags_StitchAll, "Capture entire window scroll area (by scrolling and taking multiple screenshot). Only works for a single window.")
+            .value("include_other_windows", ImGuiCaptureFlags_IncludeOtherWindows, "Disable hiding other windows (when CaptureAddWindow has been called by default other windows are hidden)")
+            .value("include_popups", ImGuiCaptureFlags_IncludePopups, "Expand capture area to automatically include visible popups (Unused if ImGuiCaptureFlags_IncludeOtherWindows is set)")
+            .value("hide_mouse_cursor", ImGuiCaptureFlags_HideMouseCursor, "Hide render software mouse cursor during capture.")
+            .value("instant", ImGuiCaptureFlags_Instant, "Perform capture on very same frame. Only works when capturing a rectangular region. Unsupported features: content stitching, window hiding, window relocation.")
+            .value("no_save", ImGuiCaptureFlags_NoSave, "Do not save output image.");
+
+
+    auto pyClassImGuiCaptureArgs =
+        nb::class_<ImGuiCaptureArgs>
+            (m, "CaptureArgs", " Defines input and output arguments for capture process.\n When capturing from tests you can usually use the ImGuiTestContext::CaptureXXX() helpers functions.")
+        .def("__init__", [](ImGuiCaptureArgs * self, ImGuiCaptureFlags InFlags = 0, const std::optional<const ImVector<ImGuiWindow*>> & InCaptureWindows = std::nullopt, const std::optional<const ImRect> & InCaptureRect = std::nullopt, float InPadding = 16.0f, int InRecordFPSTarget = 30, int InSizeAlign = 0, const std::optional<const ImVec2> & OutImageSize = std::nullopt)
+        {
+            new (self) ImGuiCaptureArgs();  // placement new
+            auto r_ctor_ = self;
+            r_ctor_->InFlags = InFlags;
+            if (InCaptureWindows.has_value())
+                r_ctor_->InCaptureWindows = InCaptureWindows.value();
+            else
+                r_ctor_->InCaptureWindows = ImVector<ImGuiWindow*>();
+            if (InCaptureRect.has_value())
+                r_ctor_->InCaptureRect = InCaptureRect.value();
+            else
+                r_ctor_->InCaptureRect = ImRect();
+            r_ctor_->InPadding = InPadding;
+            r_ctor_->InRecordFPSTarget = InRecordFPSTarget;
+            r_ctor_->InSizeAlign = InSizeAlign;
+            if (OutImageSize.has_value())
+                r_ctor_->OutImageSize = OutImageSize.value();
+            else
+                r_ctor_->OutImageSize = ImVec2();
+        },
+        nb::arg("in_flags") = 0, nb::arg("in_capture_windows").none() = nb::none(), nb::arg("in_capture_rect").none() = nb::none(), nb::arg("in_padding") = 16.0f, nb::arg("in_record_fps_target") = 30, nb::arg("in_size_align") = 0, nb::arg("out_image_size").none() = nb::none()
+        )
+        .def_rw("in_flags", &ImGuiCaptureArgs::InFlags, "Flags for customizing behavior of screenshot tool.")
+        .def_rw("in_capture_windows", &ImGuiCaptureArgs::InCaptureWindows, "Windows to capture. All other windows will be hidden. May be used with InCaptureRect to capture only some windows in specified rect.")
+        .def_rw("in_capture_rect", &ImGuiCaptureArgs::InCaptureRect, "Screen rect to capture. Does not include padding.")
+        .def_rw("in_padding", &ImGuiCaptureArgs::InPadding, "Extra padding at the edges of the screenshot. Ensure that there is available space around capture rect horizontally, also vertically if ImGuiCaptureFlags_StitchAll is not used.")
+        .def_rw("in_record_fps_target", &ImGuiCaptureArgs::InRecordFPSTarget, "FPS target for recording videos.")
+        .def_rw("in_size_align", &ImGuiCaptureArgs::InSizeAlign, "Resolution alignment (0 = auto, 1 = no alignment, >= 2 = align width/height to be multiple of given value)")
+        .def_rw("out_image_size", &ImGuiCaptureArgs::OutImageSize, "Produced image size.")
+        ;
+
+
+    auto pyEnumCaptureStatus =
+        nb::enum_<ImGuiCaptureStatus>(m, "CaptureStatus", nb::is_arithmetic(), nb::is_flag(), "")
+            .value("in_progress", ImGuiCaptureStatus_InProgress, "")
+            .value("done", ImGuiCaptureStatus_Done, "")
+            .value("error", ImGuiCaptureStatus_Error, "");
+
+
+    auto pyClassImGuiCaptureWindowData =
+        nb::class_<ImGuiCaptureWindowData>
+            (m, "CaptureWindowData", "")
+        .def("__init__", [](ImGuiCaptureWindowData * self, const std::optional<const ImRect> & BackupRect = std::nullopt, const std::optional<const ImVec2> & PosDuringCapture = std::nullopt)
+        {
+            new (self) ImGuiCaptureWindowData();  // placement new
+            auto r_ctor_ = self;
+            if (BackupRect.has_value())
+                r_ctor_->BackupRect = BackupRect.value();
+            else
+                r_ctor_->BackupRect = ImRect();
+            if (PosDuringCapture.has_value())
+                r_ctor_->PosDuringCapture = PosDuringCapture.value();
+            else
+                r_ctor_->PosDuringCapture = ImVec2();
+        },
+        nb::arg("backup_rect").none() = nb::none(), nb::arg("pos_during_capture").none() = nb::none()
+        )
+        .def_rw("window", &ImGuiCaptureWindowData::Window, "")
+        .def_rw("backup_rect", &ImGuiCaptureWindowData::BackupRect, "")
+        .def_rw("pos_during_capture", &ImGuiCaptureWindowData::PosDuringCapture, "")
+        ;
+    ////////////////////    </generated_from:imgui_capture_tool.h>    ////////////////////
 
     // </litgen_pydef> // Autogenerated code end
     // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  AUTOGENERATED CODE END !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!

@@ -13,7 +13,7 @@ These runners enable you to create powerful ImGui applications with minimal boil
 :::
 
 :::{note}
-You may also choose to bypass these runners: use [pure python backends](../python/pure_python_backend.md), or integrate Dear ImGui directly in your C++ code. 
+You may also choose to bypass these runners: use [pure python backends](../python/pure_python_backend.md), or integrate Dear ImGui directly in your C++ code.
 :::
 
 
@@ -195,6 +195,34 @@ void gui() {
 - In the `HelloImGui` and `ImmApp` namespaces (C++, as `EmToVec2` and `EmSize`)
 :::
 
+### The mouse wheel in a page that scrolls
+
+Hello ImGui keeps the mouse wheel on the window it scrolls, as a browser does. A page scrolled with the wheel keeps scrolling when a plot or an image passes under the mouse, and the plot does not zoom. A wheel that starts on the plot zooms it. The page lets go of the wheel when the mouse moves, or 0.7 s after its last wheel event.
+
+A widget of your own that reads the wheel (a value changed by the wheel, a zoom) claims it while hovered, as ImPlot and ImmVision do. Without the claim, in a page that scrolls, the page takes the wheel and the widget never sees it.
+
+The option `wheel_session` of the runner params turns this off (C++: `runnerParams.wheelSession = false`): Dear ImGui's own behavior, where a plot that arrives under the mouse takes the wheel.
+
+::::{tab-set}
+
+:::{tab-item} Python
+```python
+imgui.invisible_button("zoom", em_to_vec2(10, 10))
+if imgui.set_item_key_owner(imgui.Key.mouse_wheel_y):  # hovered: the wheel is this widget's
+    zoom *= 1.1 ** imgui.get_io().mouse_wheel
+```
+:::
+
+:::{tab-item} C++
+```cpp
+ImGui::InvisibleButton("zoom", HelloImGui::EmToVec2(10, 10));
+if (ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY))  // hovered: the wheel is this widget's
+    zoom *= powf(1.1f, ImGui::GetIO().MouseWheel);
+```
+:::
+
+::::
+
 ---
 
 ## ImmApp
@@ -207,13 +235,17 @@ ImmApp handles add-on initialization automatically via simple boolean flags.
 
 :::{tab-item} Python
 ```python
-from imgui_bundle import immapp, imgui, implot, imgui_md
+import numpy as np
+from imgui_bundle import immapp, imgui, implot, rich_md
+
+xs = np.array([1, 2, 3, 4], dtype=np.float64)  # ImPlot takes numpy arrays
+ys = np.array([1, 4, 2, 3], dtype=np.float64)
 
 def gui():
-    imgui_md.render("# Hello with Markdown!")
+    rich_md.render("# Hello with Markdown!")
 
     if implot.begin_plot("My Plot"):
-        implot.plot_line("data", [1, 2, 3, 4], [1, 4, 2, 3])
+        implot.plot_line("data", xs, ys)
         implot.end_plot()
 
 # Enable add-ons with simple flags
@@ -230,11 +262,11 @@ immapp.run(
 :::{tab-item} C++
 ```cpp
 #include "immapp/immapp.h"
-#include "imgui_md_wrapper/imgui_md_wrapper.h"
+#include "imgui_rich_md/rich_md.h"
 #include "implot/implot.h"
 
 void gui() {
-    ImGuiMd::Render("# Hello with Markdown!");
+    RichMd::Render("# Hello with Markdown!");
 
     if (ImPlot::BeginPlot("My Plot")) {
         double x[] = {1, 2, 3, 4};
@@ -267,7 +299,7 @@ int main() {
 |------|--------|-------------|
 | `with_implot` | ImPlot | 2D plotting |
 | `with_implot3d` | ImPlot3D | 3D plotting |
-| `with_markdown` | imgui_md | Markdown rendering |
+| `with_markdown` | rich_md | Markdown rendering |
 | `with_node_editor` | imgui-node-editor | Node graphs |
 | `with_tex_inspect` | imgui_tex_inspect | Texture inspector |
 
@@ -290,7 +322,7 @@ Below are demonstrations from the ImGui Bundle Interactive Manual, showcasing va
 ### Docking Demo
 
 ````{card}
-:link: https://traineq.org/ImGuiBundle/emscripten/bin/demo_docking.html
+:link: https://imgui-bundle.pages.dev/explorer/demo_docking.html
 ```{figure} ../images/demo_docking.webp
 :width: 400
 Docking Demo - Full-featured ImGui application with Hello ImGui
@@ -298,7 +330,7 @@ Docking Demo - Full-featured ImGui application with Hello ImGui
 ````
 
 
-[Docking Demo](https://traineq.org/ImGuiBundle/emscripten/bin/demo_docking.html) shows how to create a full-featured application:
+[Docking Demo](https://imgui-bundle.pages.dev/explorer/demo_docking.html) shows how to create a full-featured application:
 
 - Complex app layout (with several possible layouts)
 - Load additional fonts, possibly colored, and with emojis
@@ -313,7 +345,7 @@ Source code: [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/i
 ### ImmApp - Launch an app with addons
 
 ````{card}
-:link: https://traineq.org/ImGuiBundle/emscripten/bin/demo_assets_addons.html
+:link: https://imgui-bundle.pages.dev/explorer/demo_assets_addons.html
 ```{figure} ../images/demo_assets_addons.jpg
 :width: 400
 ImmApp with add-ons: assets, markdown, and ImPlot
@@ -322,7 +354,7 @@ ImmApp with add-ons: assets, markdown, and ImPlot
 
 Demonstrates how to use ImmApp with multiple add-ons:
 - Load and display assets (images, icons)
-- Render markdown content with imgui_md
+- Render markdown content with rich_md
 - Display interactive plots with ImPlot
 
 Source code: [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_immapp/demo_assets_addons.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_immapp/demo_assets_addons.cpp)
@@ -330,7 +362,7 @@ Source code: [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/i
 ### Custom 3D Background
 
 ````{card}
-:link: https://traineq.org/ImGuiBundle/emscripten/bin/demo_custom_background.html
+:link: https://imgui-bundle.pages.dev/explorer/demo_custom_background.html
 ```{figure} ../images/demo_custom_background.jpg
 :width: 400
 Custom 3D background with OpenGL shaders
@@ -347,22 +379,57 @@ Source code: [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/i
 ### Power Save Mode
 
 ````{card}
-:link: https://traineq.org/ImGuiBundle/emscripten/bin/demo_powersave.html
+:link: https://imgui-bundle.pages.dev/explorer/demo_powersave.html
 Demonstrates FPS idling to reduce CPU usage when the app is idle.
 ````
 
-Hello ImGui automatically reduces FPS when no user interaction is detected. Configure this with:
+Hello ImGui tries hard to save the CPU (and the battery): 3 seconds after the last user interaction, it lowers the frame rate to `fps_idle` (10 by default with `immapp.run`).
+
+Content that changes on its own (an animation, a live image, a plot of varying data) would then become choppy. Two calls keep it smooth:
+- `set_item_is_live()`, right after its widget: the app keeps its full speed while the widget is visible.
+- `request_refresh()`, from any thread, when new data arrives (a camera, a socket): the next frame comes at full speed.
+
+::::{tab-set}
+:::{tab-item} Python
+```python
+if implot.begin_plot("Live data"):
+    implot.plot_line("signal", xs, ys)
+    implot.end_plot()
+    hello_imgui.set_item_is_live()  # no idling while the plot is visible
+
+# In a thread that receives data:
+hello_imgui.request_refresh()
+```
+:::
+:::{tab-item} C++
+```cpp
+if (ImPlot::BeginPlot("Live data"))
+{
+    ImPlot::PlotLine("signal", xs.data(), ys.data(), (int)xs.size());
+    ImPlot::EndPlot();
+    HelloImGui::SetItemIsLive();  // no idling while the plot is visible
+}
+
+// In a thread that receives data:
+HelloImGui::RequestRefresh();
+```
+:::
+::::
+
+The idling settings are global: they act on the whole application. Prefer the calls above to keep some content moving.
 
 ```python
-immapp.run(gui, fps_idle=10.0)  # 10 FPS when idle
+immapp.run(gui, fps_idle=10.0)  # the frame rate when idle (0: no idling)
 
-# Or dynamically:
-runner_params = hello_imgui.get_runner_params()
-runner_params.fps_idling.fps_idle = 10.0
-runner_params.fps_idling.enable_idling = True
+# Or while the app runs:
+fps_idling = hello_imgui.get_runner_params().fps_idling
+fps_idling.fps_idle = 10.0
+fps_idling.enable_idling = False  # no idling at all
 ```
 
-* Demo: [Try online](https://traineq.org/ImGuiBundle/emscripten/bin/demo_powersave.html) |
+In a browser, frames come at the display's rate: the idle frame rate is the nearest one it allows (on a 60 Hz display: 30, 20, 15...).
+
+* Demo: [Try online](https://imgui-bundle.pages.dev/explorer/demo_powersave.html) |
 * Source code: [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_immapp/demo_powersave.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_immapp/demo_powersave.cpp)
 
 
@@ -431,7 +498,7 @@ int main()
 
 **Use cases:** game engine integration, heavy computation between frames, synchronizing with external systems, precise frame timing control.
 
-**Demo:** [Try online](https://traineq.org/ImGuiBundle/emscripten/bin/demo_custom_background.html) | [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_immapp/demo_custom_background.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_immapp/demo_custom_background.cpp)
+**Demo:** [Try online](https://imgui-bundle.pages.dev/explorer/demo_custom_background.html) | [Python](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_immapp/demo_custom_background.py) | [C++](https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_cpp/demos_immapp/demo_custom_background.cpp)
 
 ---
 

@@ -82,13 +82,18 @@ void py_init_module_implot(nb::module_& m)
     auto pyEnumProp_ =
         nb::enum_<ImPlotProp_>(m, "Prop_", nb::is_arithmetic(), nb::is_flag(), "Plotting properties. These provide syntactic sugar for creating ImPlotSpecs from (ImPlotProp,value) pairs. See ImPlotSpec documentation.")
             .value("line_color", ImPlotProp_LineColor, "line color (applies to lines, bar edges); IMPLOT_AUTO_COL will use next Colormap color or current item color")
+            .value("line_colors", ImPlotProp_LineColors, "array of colors for each line; if None, use LineColor for all lines")
             .value("line_weight", ImPlotProp_LineWeight, "line weight in pixels (applies to lines, bar edges, marker edges)")
             .value("fill_color", ImPlotProp_FillColor, "fill color (applies to shaded regions, bar faces); IMPLOT_AUTO_COL will use next Colormap color or current item color")
-            .value("fill_alpha", ImPlotProp_FillAlpha, "alpha multiplier (applies to FillColor and MarkerFillColor)")
+            .value("fill_colors", ImPlotProp_FillColors, "array of colors for each fill; if None, use FillColor for all fills")
+            .value("fill_alpha", ImPlotProp_FillAlpha, "alpha multiplier (applies to FillColor, FillColors, MarkerFillColor, and MarkerFillColors)")
             .value("marker", ImPlotProp_Marker, "marker type; specify ImPlotMarker_Auto to use the next unused marker")
             .value("marker_size", ImPlotProp_MarkerSize, "size of markers (radius) *in pixels*")
+            .value("marker_sizes", ImPlotProp_MarkerSizes, "array of sizes for each marker; if None, use MarkerSize for all markers")
             .value("marker_line_color", ImPlotProp_MarkerLineColor, "marker edge color; IMPLOT_AUTO_COL will use LineColor")
+            .value("marker_line_colors", ImPlotProp_MarkerLineColors, "array of colors for each marker edge; if None, use MarkerLineColor for all markers")
             .value("marker_fill_color", ImPlotProp_MarkerFillColor, "marker face color; IMPLOT_AUTO_COL will use LineColor")
+            .value("marker_fill_colors", ImPlotProp_MarkerFillColors, "array of colors for each marker face; if None, use MarkerFillColor for all markers")
             .value("size", ImPlotProp_Size, "size of error bar whiskers (width or height), and digital bars (height) *in pixels*")
             .value("offset", ImPlotProp_Offset, "data index offset")
             .value("stride", ImPlotProp_Stride, "data stride in bytes; IMPLOT_AUTO will result in sizeof(T) where T is the type passed to PlotX")
@@ -129,6 +134,7 @@ void py_init_module_implot(nb::module_& m)
             .value("pan_stretch", ImPlotAxisFlags_PanStretch, "panning in a locked or constrained state will cause the axis to stretch if possible")
             .value("lock_min", ImPlotAxisFlags_LockMin, "the axis minimum value will be locked when panning/zooming")
             .value("lock_max", ImPlotAxisFlags_LockMax, "the axis maximum value will be locked when panning/zooming")
+            .value("tick_labels_inside", ImPlotAxisFlags_TickLabelsInside, "axis tick labels will be drawn inside the plot area (applies only to the innermost axes)")
             .value("lock", ImPlotAxisFlags_Lock, "")
             .value("no_decorations", ImPlotAxisFlags_NoDecorations, "")
             .value("aux_default", ImPlotAxisFlags_AuxDefault, "");
@@ -177,7 +183,9 @@ void py_init_module_implot(nb::module_& m)
             .value("no_cursors", ImPlotDragToolFlags_NoCursors, "drag tools won't change cursor icons when hovered or held")
             .value("no_fit", ImPlotDragToolFlags_NoFit, "the drag tool won't be considered for plot fits")
             .value("no_inputs", ImPlotDragToolFlags_NoInputs, "lock the tool from user inputs")
-            .value("delayed", ImPlotDragToolFlags_Delayed, "tool rendering will be delayed one frame; useful when applying position-constraints");
+            .value("delayed", ImPlotDragToolFlags_Delayed, "tool rendering will be delayed one frame; useful when applying position-constraints")
+            .value("no_move", ImPlotDragToolFlags_NoMove, "the tool can't be moved; it still catches and reports clicks and hovers, but shows no move cursor")
+            .value("no_resize", ImPlotDragToolFlags_NoResize, "DragRect's corners and edges can't resize it; they still catch and report clicks and hovers, but show no resize cursor");
 
 
     auto pyEnumColormapScaleFlags_ =
@@ -386,6 +394,8 @@ void py_init_module_implot(nb::module_& m)
             .value("cross", ImPlotMarker_Cross, "a cross marker (not fill-able)")
             .value("plus", ImPlotMarker_Plus, "a plus marker (not fill-able)")
             .value("asterisk", ImPlotMarker_Asterisk, "a asterisk marker (not fill-able)")
+            .value("vertical", ImPlotMarker_Vertical, "a vertical line marker (not fill-able)")
+            .value("horizontal", ImPlotMarker_Horizontal, "a horizontal line marker (not fill-able)")
             .value("count", ImPlotMarker_COUNT, "");
 
 
@@ -432,7 +442,7 @@ void py_init_module_implot(nb::module_& m)
 
     auto pyClassImPlotSpec =
         nb::class_<ImPlotSpec>
-            (m, "Spec", " Plot item styling specification. Provide these to PlotX functions to override styling, specify\n offsetting or stride, or set optional flags. This struct can be used in the following ways:\n\n 1. By declaring and defining a struct instance:\n\n    ImPlotSpec spec;\n    spec.LineColor = ImVec4(1,0,0,1);\n    spec.LineWeight = 2.0;\n    spec.Marker = ImPlotMarker_Circle;\n    spec.Flags = ImPlotItemFlags_NoLegend | ImPlotLineFlags_Segments;\n    ImPlot::PlotLine(\"MyLine\", xs, ys, 100, spec);\n\n 2. Inline using (ImPlotProp,value) pairs (order does NOT matter):\n\n    ImPlot::PlotLine(\"MyLine\", xs, ys, 100, {\n      ImPlotProp_LineColor, ImVec4(1,0,0,1),\n      ImPlotProp_LineWeight, 2.0,\n      ImPlotProp_Marker, ImPlotMarker_Circle,\n      ImPlotProp_Flags, ImPlotItemFlags_NoLegend | ImPlotLineFlags_Segments\n    });")
+            (m, "Spec", nb::dynamic_attr(), " Plot item styling specification. Provide these to PlotX functions to override styling, specify\n offsetting or stride, or set optional flags. This struct can be used in the following ways:\n\n 1. By declaring and defining a struct instance:\n\n    ImPlotSpec spec;\n    spec.LineColor = ImVec4(1,0,0,1);\n    spec.LineWeight = 2.0;\n    spec.Marker = ImPlotMarker_Circle;\n    spec.Flags = (ImPlotItemFlags)ImPlotItemFlags_NoLegend | ImPlotLineFlags_Segments;\n    ImPlot::PlotLine(\"MyLine\", xs, ys, 100, spec);\n\n 2. Inline using (ImPlotProp,value) pairs (order does NOT matter):\n\n    ImPlot::PlotLine(\"MyLine\", xs, ys, 100, {\n      ImPlotProp_LineColor, ImVec4(1,0,0,1),\n      ImPlotProp_LineWeight, 2.0,\n      ImPlotProp_Marker, ImPlotMarker_Circle,\n      ImPlotProp_Flags, (ImPlotItemFlags)ImPlotItemFlags_NoLegend | ImPlotLineFlags_Segments\n    });")
         .def("__init__", [](ImPlotSpec * self, const std::optional<const ImVec4> & LineColor = std::nullopt, float LineWeight = 1.0f, const std::optional<const ImVec4> & FillColor = std::nullopt, float FillAlpha = 1.0f, const std::optional<const ImPlotMarker> & Marker = std::nullopt, float MarkerSize = 4, const std::optional<const ImVec4> & MarkerLineColor = std::nullopt, const std::optional<const ImVec4> & MarkerFillColor = std::nullopt, float Size = 4, int Offset = 0, int Stride = IMPLOT_AUTO, ImPlotItemFlags Flags = ImPlotItemFlags_None)
         {
             new (self) ImPlotSpec();  // placement new
@@ -470,7 +480,7 @@ void py_init_module_implot(nb::module_& m)
         .def_rw("line_color", &ImPlotSpec::LineColor, "line color (applies to lines, bar edges); IMPLOT_AUTO_COL will use next Colormap color or current item color")
         .def_rw("line_weight", &ImPlotSpec::LineWeight, "line weight in pixels (applies to lines, bar edges, marker edges)")
         .def_rw("fill_color", &ImPlotSpec::FillColor, "fill color (applies to shaded regions, bar faces); IMPLOT_AUTO_COL will use next Colormap color or current item color")
-        .def_rw("fill_alpha", &ImPlotSpec::FillAlpha, "alpha multiplier (applies to FillColor and MarkerFillColor)")
+        .def_rw("fill_alpha", &ImPlotSpec::FillAlpha, "alpha multiplier (applies to FillColor, FillColors, MarkerFillColor, and MarkerFillColors)")
         .def_rw("marker", &ImPlotSpec::Marker, "marker type; specify ImPlotMarker_Auto to use the next unused marker")
         .def_rw("marker_size", &ImPlotSpec::MarkerSize, "size of markers (radius) *in pixels*")
         .def_rw("marker_line_color", &ImPlotSpec::MarkerLineColor, "marker edge color; IMPLOT_AUTO_COL will use LineColor")
@@ -480,6 +490,163 @@ void py_init_module_implot(nb::module_& m)
         .def_rw("stride", &ImPlotSpec::Stride, "data stride in bytes; IMPLOT_AUTO will result in sizeof(T) where T is the type passed to PlotX")
         .def_rw("flags", &ImPlotSpec::Flags, "optional item flags; can be composed from common ImPlotItemFlags and/or specialized ImPlotXFlags")
         ;
+
+    pyClassImPlotSpec.def_prop_rw("line_colors",
+        [](nb::handle self) -> nb::object {
+            if (nb::hasattr(self, "_line_colors_ref"))
+                return self.attr("_line_colors_ref");
+            return nb::none();
+        },
+        [](nb::handle self, nb::object value) {
+            ImPlotSpec& spec = nb::cast<ImPlotSpec&>(self);
+            if (value.is_none()) {
+                spec.LineColors = nullptr;
+                if (nb::hasattr(self, "_line_colors_ref"))
+                    nb::delattr(self, "_line_colors_ref");
+                return;
+            }
+            if (!nb::isinstance<nb::ndarray<nb::ro>>(value))
+                throw nb::type_error("line_colors requires a np.uint32 array");
+            auto arr = nb::cast<nb::ndarray<nb::ro>>(value);
+            if (arr.dtype() != nb::dtype<uint32_t>())
+                throw nb::type_error("line_colors requires a np.uint32 array");
+            // Reject non-contiguous input (e.g. a slice): we keep the raw data
+            // pointer, so a contiguous copy would dangle. Strides are in elements.
+            if (arr.ndim() != 1 || arr.stride(0) != 1)
+                throw nb::value_error("line_colors requires a 1-D contiguous array (use np.ascontiguousarray)");
+            spec.LineColors = (ImU32*)arr.data();
+            // Keep the array alive for the Spec's lifetime, and let the getter
+            // return the very object the caller passed (identity preserved):
+            self.attr("_line_colors_ref") = value;
+        },
+        nb::arg("value").none(),
+        "array of colors (np.uint32) for each line. Must have the same length as the data arrays. If None, use LineColor for all lines.");
+
+    pyClassImPlotSpec.def_prop_rw("fill_colors",
+        [](nb::handle self) -> nb::object {
+            if (nb::hasattr(self, "_fill_colors_ref"))
+                return self.attr("_fill_colors_ref");
+            return nb::none();
+        },
+        [](nb::handle self, nb::object value) {
+            ImPlotSpec& spec = nb::cast<ImPlotSpec&>(self);
+            if (value.is_none()) {
+                spec.FillColors = nullptr;
+                if (nb::hasattr(self, "_fill_colors_ref"))
+                    nb::delattr(self, "_fill_colors_ref");
+                return;
+            }
+            if (!nb::isinstance<nb::ndarray<nb::ro>>(value))
+                throw nb::type_error("fill_colors requires a np.uint32 array");
+            auto arr = nb::cast<nb::ndarray<nb::ro>>(value);
+            if (arr.dtype() != nb::dtype<uint32_t>())
+                throw nb::type_error("fill_colors requires a np.uint32 array");
+            // Reject non-contiguous input (e.g. a slice): we keep the raw data
+            // pointer, so a contiguous copy would dangle. Strides are in elements.
+            if (arr.ndim() != 1 || arr.stride(0) != 1)
+                throw nb::value_error("fill_colors requires a 1-D contiguous array (use np.ascontiguousarray)");
+            spec.FillColors = (ImU32*)arr.data();
+            // Keep the array alive for the Spec's lifetime, and let the getter
+            // return the very object the caller passed (identity preserved):
+            self.attr("_fill_colors_ref") = value;
+        },
+        nb::arg("value").none(),
+        "array of colors (np.uint32) for each fill. Must have the same length as the data arrays. If None, use FillColor for all fills.");
+
+    pyClassImPlotSpec.def_prop_rw("marker_line_colors",
+        [](nb::handle self) -> nb::object {
+            if (nb::hasattr(self, "_marker_line_colors_ref"))
+                return self.attr("_marker_line_colors_ref");
+            return nb::none();
+        },
+        [](nb::handle self, nb::object value) {
+            ImPlotSpec& spec = nb::cast<ImPlotSpec&>(self);
+            if (value.is_none()) {
+                spec.MarkerLineColors = nullptr;
+                if (nb::hasattr(self, "_marker_line_colors_ref"))
+                    nb::delattr(self, "_marker_line_colors_ref");
+                return;
+            }
+            if (!nb::isinstance<nb::ndarray<nb::ro>>(value))
+                throw nb::type_error("marker_line_colors requires a np.uint32 array");
+            auto arr = nb::cast<nb::ndarray<nb::ro>>(value);
+            if (arr.dtype() != nb::dtype<uint32_t>())
+                throw nb::type_error("marker_line_colors requires a np.uint32 array");
+            // Reject non-contiguous input (e.g. a slice): we keep the raw data
+            // pointer, so a contiguous copy would dangle. Strides are in elements.
+            if (arr.ndim() != 1 || arr.stride(0) != 1)
+                throw nb::value_error("marker_line_colors requires a 1-D contiguous array (use np.ascontiguousarray)");
+            spec.MarkerLineColors = (ImU32*)arr.data();
+            // Keep the array alive for the Spec's lifetime, and let the getter
+            // return the very object the caller passed (identity preserved):
+            self.attr("_marker_line_colors_ref") = value;
+        },
+        nb::arg("value").none(),
+        "array of colors (np.uint32) for each marker edge. Must have the same length as the data arrays. If None, use MarkerLineColor for all markers.");
+
+    pyClassImPlotSpec.def_prop_rw("marker_fill_colors",
+        [](nb::handle self) -> nb::object {
+            if (nb::hasattr(self, "_marker_fill_colors_ref"))
+                return self.attr("_marker_fill_colors_ref");
+            return nb::none();
+        },
+        [](nb::handle self, nb::object value) {
+            ImPlotSpec& spec = nb::cast<ImPlotSpec&>(self);
+            if (value.is_none()) {
+                spec.MarkerFillColors = nullptr;
+                if (nb::hasattr(self, "_marker_fill_colors_ref"))
+                    nb::delattr(self, "_marker_fill_colors_ref");
+                return;
+            }
+            if (!nb::isinstance<nb::ndarray<nb::ro>>(value))
+                throw nb::type_error("marker_fill_colors requires a np.uint32 array");
+            auto arr = nb::cast<nb::ndarray<nb::ro>>(value);
+            if (arr.dtype() != nb::dtype<uint32_t>())
+                throw nb::type_error("marker_fill_colors requires a np.uint32 array");
+            // Reject non-contiguous input (e.g. a slice): we keep the raw data
+            // pointer, so a contiguous copy would dangle. Strides are in elements.
+            if (arr.ndim() != 1 || arr.stride(0) != 1)
+                throw nb::value_error("marker_fill_colors requires a 1-D contiguous array (use np.ascontiguousarray)");
+            spec.MarkerFillColors = (ImU32*)arr.data();
+            // Keep the array alive for the Spec's lifetime, and let the getter
+            // return the very object the caller passed (identity preserved):
+            self.attr("_marker_fill_colors_ref") = value;
+        },
+        nb::arg("value").none(),
+        "array of colors (np.uint32) for each marker face. Must have the same length as the data arrays. If None, use MarkerFillColor for all markers.");
+
+    pyClassImPlotSpec.def_prop_rw("marker_sizes",
+        [](nb::handle self) -> nb::object {
+            if (nb::hasattr(self, "_marker_sizes_ref"))
+                return self.attr("_marker_sizes_ref");
+            return nb::none();
+        },
+        [](nb::handle self, nb::object value) {
+            ImPlotSpec& spec = nb::cast<ImPlotSpec&>(self);
+            if (value.is_none()) {
+                spec.MarkerSizes = nullptr;
+                if (nb::hasattr(self, "_marker_sizes_ref"))
+                    nb::delattr(self, "_marker_sizes_ref");
+                return;
+            }
+            if (!nb::isinstance<nb::ndarray<nb::ro>>(value))
+                throw nb::type_error("marker_sizes requires a np.float32 array");
+            auto arr = nb::cast<nb::ndarray<nb::ro>>(value);
+            if (arr.dtype() != nb::dtype<float>())
+                throw nb::type_error("marker_sizes requires a np.float32 array");
+            // Reject non-contiguous input (e.g. a slice): we keep the raw data
+            // pointer, so a contiguous copy would dangle. Strides are in elements.
+            if (arr.ndim() != 1 || arr.stride(0) != 1)
+                throw nb::value_error("marker_sizes requires a 1-D contiguous array (use np.ascontiguousarray)");
+            spec.MarkerSizes = (float*)arr.data();
+            // Keep the array alive for the Spec's lifetime, and let the getter
+            // return the very object the caller passed (identity preserved):
+            self.attr("_marker_sizes_ref") = value;
+        },
+        nb::arg("value").none(),
+        "array of sizes (np.float32) for each marker. Must have the same length as the data arrays. If None, use MarkerSize for all markers.");
+
+
 
 
     auto pyClassImPlotPoint =
@@ -652,7 +819,7 @@ void py_init_module_implot(nb::module_& m)
 
     m.def("set_current_context",
         ImPlot::SetCurrentContext,
-        nb::arg("ctx"),
+        nb::arg("ctx").none(),
         "Sets the current ImPlot context.");
 
     m.def("set_imgui_context",
@@ -680,7 +847,7 @@ void py_init_module_implot(nb::module_& m)
             return BeginPlot_adapt_mutable_param_with_default_value(title_id, size, flags);
         },
         nb::arg("title_id"), nb::arg("size").none() = nb::none(), nb::arg("flags") = 0,
-        " Starts a 2D plotting context. If this function returns True, EndPlot() MUST\n be called! You are encouraged to use the following convention:\n\n if (BeginPlot(...)) {\n     PlotLine(...);\n     ...\n     EndPlot();\n }\n\n Important notes:\n\n - #title_id must be unique to the current ImGui ID scope. If you need to avoid ID\n   collisions or don't want to display a title in the plot, use double hashes\n   (e.g. \"MyPlot##HiddenIdText\" or \"##NoTitle\").\n - #size is the **frame** size of the plot widget, not the plot area. The default\n   size of plots (i.e. when ImVec2(0,0)) can be modified in your ImPlotStyle.\n\n\nPython bindings defaults:\n    If size is None, then its default value will be: ImVec2(-1,0)");
+        " Starts a 2D plotting context. If this function returns True, EndPlot() MUST\n be called! You are encouraged to use the following convention:\n\n if (BeginPlot(...)) {\n     PlotLine(...);\n     ...\n     EndPlot();\n }\n\n Important notes:\n\n - #title_id must be unique to the current ImGui ID scope. If you need to avoid ID\n   collisions or don't want to display a title in the plot, use double hashes\n   (e.g. \"MyPlot##HiddenIdText\" or \"##NoTitle\").\n - #size is the **frame** size of the plot widget, not the plot area. The default\n   size of plots (i.e. when ImVec2(0,0)) can be modified in your ImPlotStyle.\n\nPython bindings defaults:\n    If size is None, then its default value will be: ImVec2(-1,0)");
 
     m.def("end_plot",
         ImPlot::EndPlot, " Only call EndPlot() if BeginPlot() returns True! Typically called at the end\n of an if statement conditioned on BeginPlot(). See example above.");
@@ -755,7 +922,7 @@ void py_init_module_implot(nb::module_& m)
             SetupAxisLimits_adapt_mutable_param_with_default_value(axis, v_min, v_max, cond);
         },
         nb::arg("axis"), nb::arg("v_min"), nb::arg("v_max"), nb::arg("cond").none() = nb::none(),
-        " Sets an axis range limits. If ImPlotCond_Always is used, the axes limits will be locked. Inversion with v_min > v_max is not supported; use SetupAxisLimits instead.\n\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
+        " Sets an axis range limits. If ImPlotCond_Always is used, the axes limits will be locked. Inversion with v_min > v_max is not supported; use SetupAxisLimits instead.\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
     // #ifdef IMGUI_BUNDLE_PYTHON_API
     //
 
@@ -818,7 +985,7 @@ void py_init_module_implot(nb::module_& m)
             SetupAxesLimits_adapt_mutable_param_with_default_value(x_min, x_max, y_min, y_max, cond);
         },
         nb::arg("x_min"), nb::arg("x_max"), nb::arg("y_min"), nb::arg("y_max"), nb::arg("cond").none() = nb::none(),
-        " Sets the primary X and Y axes range limits. If ImPlotCond_Always is used, the axes limits will be locked (shorthand for two calls to SetupAxisLimits).\n\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
+        " Sets the primary X and Y axes range limits. If ImPlotCond_Always is used, the axes limits will be locked (shorthand for two calls to SetupAxisLimits).\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
 
     m.def("setup_legend",
         ImPlot::SetupLegend,
@@ -852,7 +1019,7 @@ void py_init_module_implot(nb::module_& m)
             SetNextAxisLimits_adapt_mutable_param_with_default_value(axis, v_min, v_max, cond);
         },
         nb::arg("axis"), nb::arg("v_min"), nb::arg("v_max"), nb::arg("cond").none() = nb::none(),
-        " Sets an upcoming axis range limits. If ImPlotCond_Always is used, the axes limits will be locked.\n\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
+        " Sets an upcoming axis range limits. If ImPlotCond_Always is used, the axes limits will be locked.\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
     // #ifdef IMGUI_BUNDLE_PYTHON_API
     //
 
@@ -895,7 +1062,7 @@ void py_init_module_implot(nb::module_& m)
             SetNextAxesLimits_adapt_mutable_param_with_default_value(x_min, x_max, y_min, y_max, cond);
         },
         nb::arg("x_min"), nb::arg("x_max"), nb::arg("y_min"), nb::arg("y_max"), nb::arg("cond").none() = nb::none(),
-        " Sets the upcoming primary X and Y axes range limits. If ImPlotCond_Always is used, the axes limits will be locked (shorthand for two calls to SetupAxisLimits).\n\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
+        " Sets the upcoming primary X and Y axes range limits. If ImPlotCond_Always is used, the axes limits will be locked (shorthand for two calls to SetupAxisLimits).\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
 
     m.def("set_next_axes_to_fit",
         ImPlot::SetNextAxesToFit, "Sets all upcoming axes to auto fit to their data.");
@@ -906,7 +1073,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotLine_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & values, double xscale = 1, double xstart = 0, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -990,7 +1157,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotLine_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -998,12 +1165,15 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_line: xs and ys must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -1030,6 +1200,28 @@ void py_init_module_implot(nb::module_& m)
                 char ys_type = _nanobind_buffer_type_to_letter_code(dtype_code_ys, sizeof_item_ys);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'ys' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != ys_type)
+                    throw std::runtime_error(
+                        std::string("plot_line: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(ys.dtype).");
                 if (ys_type == 'B')
                     ImPlot::PlotLine(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<int>(ys_count), spec);
                 else if (ys_type == 'b')
@@ -1074,7 +1266,7 @@ void py_init_module_implot(nb::module_& m)
             PlotLine_adapt_mutable_param_with_default_value(label_id, xs, ys, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("spec").none() = nb::none(),
-        "Python bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        "Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_scatter",
         [](const char * label_id, nb::ndarray<nb::ro> & values, double xscale = 1, double xstart = 0, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -1082,7 +1274,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotScatter_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & values, double xscale = 1, double xstart = 0, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -1166,7 +1358,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotScatter_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -1174,12 +1366,15 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_scatter: xs and ys must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -1206,6 +1401,28 @@ void py_init_module_implot(nb::module_& m)
                 char ys_type = _nanobind_buffer_type_to_letter_code(dtype_code_ys, sizeof_item_ys);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'ys' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != ys_type)
+                    throw std::runtime_error(
+                        std::string("plot_scatter: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(ys.dtype).");
                 if (ys_type == 'B')
                     ImPlot::PlotScatter(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<int>(ys_count), spec);
                 else if (ys_type == 'b')
@@ -1250,7 +1467,7 @@ void py_init_module_implot(nb::module_& m)
             PlotScatter_adapt_mutable_param_with_default_value(label_id, xs, ys, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("spec").none() = nb::none(),
-        "Python bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        "Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_bubbles",
         [](const char * label_id, nb::ndarray<nb::ro> & values, nb::ndarray<nb::ro> & szs, double xscale = 1, double xstart = 0, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -1258,7 +1475,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotBubbles_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & values, nb::ndarray<nb::ro> & szs, double xscale = 1, double xstart = 0, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -1266,12 +1483,15 @@ void py_init_module_implot(nb::module_& m)
                 size_t values_count = values.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (szs.ndim() == 1 && szs.stride(0) == 1))
+                if (szs.ndim() != 1 || (szs.shape(0) > 1 && szs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * szs_from_pyarray = szs.data();
                 size_t szs_count = szs.shape(0);
+                // values and szs share the same count
+                if (szs_count != values_count)
+                    throw std::runtime_error("plot_bubbles: values and szs must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -1298,6 +1518,28 @@ void py_init_module_implot(nb::module_& m)
                 char szs_type = _nanobind_buffer_type_to_letter_code(dtype_code_szs, sizeof_item_szs);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'values' shares the dtype of 'szs' (the C++ function is templated on a single type)
+                char values_type = _nanobind_buffer_type_to_letter_code(values.dtype().code, values.dtype().bits / 8);
+                if (values_type != szs_type)
+                    throw std::runtime_error(
+                        std::string("plot_bubbles: all numeric arrays must share the same dtype, ")
+                        + "but \"values\" has dtype " + _nanobind_dtype_letter_to_name(values_type)
+                        + " while \"szs\" has dtype " + _nanobind_dtype_letter_to_name(szs_type)
+                        + ". Convert them to a common dtype, e.g. values = values.astype(szs.dtype).");
                 if (szs_type == 'B')
                     ImPlot::PlotBubbles(label_id, static_cast<const uint8_t *>(values_from_pyarray), static_cast<const uint8_t *>(szs_from_pyarray), static_cast<int>(szs_count), xscale, xstart, spec);
                 else if (szs_type == 'b')
@@ -1342,7 +1584,7 @@ void py_init_module_implot(nb::module_& m)
             PlotBubbles_adapt_mutable_param_with_default_value(label_id, values, szs, xscale, xstart, spec);
         },
         nb::arg("label_id"), nb::arg("values"), nb::arg("szs"), nb::arg("xscale") = 1, nb::arg("xstart") = 0, nb::arg("spec").none() = nb::none(),
-        "Python bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        "Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_bubbles",
         [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & szs, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -1350,7 +1592,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotBubbles_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & szs, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -1358,20 +1600,26 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_bubbles: xs and ys must have the same length");
 
                 // Check if the array is 1D and C-contiguous
-                if (! (szs.ndim() == 1 && szs.stride(0) == 1))
+                if (szs.ndim() != 1 || (szs.shape(0) > 1 && szs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * szs_from_pyarray = szs.data();
                 size_t szs_count = szs.shape(0);
+                // ys and szs share the same count
+                if (szs_count != ys_count)
+                    throw std::runtime_error("plot_bubbles: ys and szs must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -1398,6 +1646,36 @@ void py_init_module_implot(nb::module_& m)
                 char szs_type = _nanobind_buffer_type_to_letter_code(dtype_code_szs, sizeof_item_szs);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'szs' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != szs_type)
+                    throw std::runtime_error(
+                        std::string("plot_bubbles: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"szs\" has dtype " + _nanobind_dtype_letter_to_name(szs_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(szs.dtype).");
+                // Ensure 'ys' shares the dtype of 'szs' (the C++ function is templated on a single type)
+                char ys_type = _nanobind_buffer_type_to_letter_code(ys.dtype().code, ys.dtype().bits / 8);
+                if (ys_type != szs_type)
+                    throw std::runtime_error(
+                        std::string("plot_bubbles: all numeric arrays must share the same dtype, ")
+                        + "but \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + " while \"szs\" has dtype " + _nanobind_dtype_letter_to_name(szs_type)
+                        + ". Convert them to a common dtype, e.g. ys = ys.astype(szs.dtype).");
                 if (szs_type == 'B')
                     ImPlot::PlotBubbles(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<const uint8_t *>(szs_from_pyarray), static_cast<int>(szs_count), spec);
                 else if (szs_type == 'b')
@@ -1442,7 +1720,7 @@ void py_init_module_implot(nb::module_& m)
             PlotBubbles_adapt_mutable_param_with_default_value(label_id, xs, ys, szs, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("szs"), nb::arg("spec").none() = nb::none(),
-        "Python bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        "Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_polygon",
         [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -1450,7 +1728,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotPolygon_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -1458,12 +1736,15 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_polygon: xs and ys must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -1490,6 +1771,28 @@ void py_init_module_implot(nb::module_& m)
                 char ys_type = _nanobind_buffer_type_to_letter_code(dtype_code_ys, sizeof_item_ys);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'ys' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != ys_type)
+                    throw std::runtime_error(
+                        std::string("plot_polygon: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(ys.dtype).");
                 if (ys_type == 'B')
                     ImPlot::PlotPolygon(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<int>(ys_count), spec);
                 else if (ys_type == 'b')
@@ -1534,7 +1837,7 @@ void py_init_module_implot(nb::module_& m)
             PlotPolygon_adapt_mutable_param_with_default_value(label_id, xs, ys, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("spec").none() = nb::none(),
-        " Plots a polygon. Points are specified in counter-clockwise order. If concave, make sure to set the Concave flag.\n\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        " Plots a polygon. Points are specified in counter-clockwise order. If concave, make sure to set the Concave flag.\n\nNote: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_stairs",
         [](const char * label_id, nb::ndarray<nb::ro> & values, double xscale = 1, double xstart = 0, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -1542,7 +1845,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotStairs_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & values, double xscale = 1, double xstart = 0, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -1626,7 +1929,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotStairs_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -1634,12 +1937,15 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_stairs: xs and ys must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -1666,6 +1972,28 @@ void py_init_module_implot(nb::module_& m)
                 char ys_type = _nanobind_buffer_type_to_letter_code(dtype_code_ys, sizeof_item_ys);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'ys' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != ys_type)
+                    throw std::runtime_error(
+                        std::string("plot_stairs: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(ys.dtype).");
                 if (ys_type == 'B')
                     ImPlot::PlotStairs(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<int>(ys_count), spec);
                 else if (ys_type == 'b')
@@ -1710,7 +2038,7 @@ void py_init_module_implot(nb::module_& m)
             PlotStairs_adapt_mutable_param_with_default_value(label_id, xs, ys, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("spec").none() = nb::none(),
-        "Python bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        "Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_shaded",
         [](const char * label_id, nb::ndarray<nb::ro> & values, double yref = 0, double xscale = 1, double xstart = 0, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -1718,7 +2046,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotShaded_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & values, double yref = 0, double xscale = 1, double xstart = 0, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -1802,7 +2130,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotShaded_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, double yref = 0, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -1810,12 +2138,15 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_shaded: xs and ys must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -1842,6 +2173,28 @@ void py_init_module_implot(nb::module_& m)
                 char ys_type = _nanobind_buffer_type_to_letter_code(dtype_code_ys, sizeof_item_ys);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'ys' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != ys_type)
+                    throw std::runtime_error(
+                        std::string("plot_shaded: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(ys.dtype).");
                 if (ys_type == 'B')
                     ImPlot::PlotShaded(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<int>(ys_count), yref, spec);
                 else if (ys_type == 'b')
@@ -1886,7 +2239,7 @@ void py_init_module_implot(nb::module_& m)
             PlotShaded_adapt_mutable_param_with_default_value(label_id, xs, ys, yref, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("yref") = 0, nb::arg("spec").none() = nb::none(),
-        "Python bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        "Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_shaded",
         [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys1, nb::ndarray<nb::ro> & ys2, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -1894,7 +2247,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotShaded_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys1, nb::ndarray<nb::ro> & ys2, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -1902,20 +2255,26 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys1.ndim() == 1 && ys1.stride(0) == 1))
+                if (ys1.ndim() != 1 || (ys1.shape(0) > 1 && ys1.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys1_from_pyarray = ys1.data();
                 size_t ys1_count = ys1.shape(0);
+                // xs and ys1 share the same count
+                if (ys1_count != xs_count)
+                    throw std::runtime_error("plot_shaded: xs and ys1 must have the same length");
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys2.ndim() == 1 && ys2.stride(0) == 1))
+                if (ys2.ndim() != 1 || (ys2.shape(0) > 1 && ys2.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys2_from_pyarray = ys2.data();
                 size_t ys2_count = ys2.shape(0);
+                // ys1 and ys2 share the same count
+                if (ys2_count != ys1_count)
+                    throw std::runtime_error("plot_shaded: ys1 and ys2 must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -1942,6 +2301,36 @@ void py_init_module_implot(nb::module_& m)
                 char ys2_type = _nanobind_buffer_type_to_letter_code(dtype_code_ys2, sizeof_item_ys2);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'ys2' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != ys2_type)
+                    throw std::runtime_error(
+                        std::string("plot_shaded: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"ys2\" has dtype " + _nanobind_dtype_letter_to_name(ys2_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(ys2.dtype).");
+                // Ensure 'ys1' shares the dtype of 'ys2' (the C++ function is templated on a single type)
+                char ys1_type = _nanobind_buffer_type_to_letter_code(ys1.dtype().code, ys1.dtype().bits / 8);
+                if (ys1_type != ys2_type)
+                    throw std::runtime_error(
+                        std::string("plot_shaded: all numeric arrays must share the same dtype, ")
+                        + "but \"ys1\" has dtype " + _nanobind_dtype_letter_to_name(ys1_type)
+                        + " while \"ys2\" has dtype " + _nanobind_dtype_letter_to_name(ys2_type)
+                        + ". Convert them to a common dtype, e.g. ys1 = ys1.astype(ys2.dtype).");
                 if (ys2_type == 'B')
                     ImPlot::PlotShaded(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys1_from_pyarray), static_cast<const uint8_t *>(ys2_from_pyarray), static_cast<int>(ys2_count), spec);
                 else if (ys2_type == 'b')
@@ -1986,7 +2375,7 @@ void py_init_module_implot(nb::module_& m)
             PlotShaded_adapt_mutable_param_with_default_value(label_id, xs, ys1, ys2, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys1"), nb::arg("ys2"), nb::arg("spec").none() = nb::none(),
-        "Python bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        "Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_bars",
         [](const char * label_id, nb::ndarray<nb::ro> & values, double bar_size = 0.67, double shift = 0, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -1994,7 +2383,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotBars_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & values, double bar_size = 0.67, double shift = 0, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2078,7 +2467,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotBars_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, double bar_size, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2086,12 +2475,15 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_bars: xs and ys must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -2118,6 +2510,28 @@ void py_init_module_implot(nb::module_& m)
                 char ys_type = _nanobind_buffer_type_to_letter_code(dtype_code_ys, sizeof_item_ys);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'ys' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != ys_type)
+                    throw std::runtime_error(
+                        std::string("plot_bars: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(ys.dtype).");
                 if (ys_type == 'B')
                     ImPlot::PlotBars(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<int>(ys_count), bar_size, spec);
                 else if (ys_type == 'b')
@@ -2162,7 +2576,7 @@ void py_init_module_implot(nb::module_& m)
             PlotBars_adapt_mutable_param_with_default_value(label_id, xs, ys, bar_size, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("bar_size"), nb::arg("spec").none() = nb::none(),
-        "Python bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        "Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
     // #ifdef IMGUI_BUNDLE_PYTHON_API
     //
 
@@ -2172,7 +2586,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotBarGroups_adapt_c_buffers = [](const std::vector<std::string> & label_ids, nb::ndarray<nb::ro> & values, double group_size = 0.67, double shift = 0, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2248,7 +2662,7 @@ void py_init_module_implot(nb::module_& m)
             PlotBarGroups_adapt_mutable_param_with_default_value(label_ids, values, group_size, shift, spec);
         },
         nb::arg("label_ids"), nb::arg("values"), nb::arg("group_size") = 0.67, nb::arg("shift") = 0, nb::arg("spec").none() = nb::none(),
-        " Plots a group of bars.\n - values should be a **1 dimension** numpy array of values.\n - label_ids should be a list of strings corresponding to bars labels\n\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        " Plots a group of bars.\n - values should be a **1 dimension** numpy array of values.\n - label_ids should be a list of strings corresponding to bars labels\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
     // #endif
     //
 
@@ -2258,7 +2672,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotErrorBars_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & err, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2266,20 +2680,26 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_error_bars: xs and ys must have the same length");
 
                 // Check if the array is 1D and C-contiguous
-                if (! (err.ndim() == 1 && err.stride(0) == 1))
+                if (err.ndim() != 1 || (err.shape(0) > 1 && err.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * err_from_pyarray = err.data();
                 size_t err_count = err.shape(0);
+                // ys and err share the same count
+                if (err_count != ys_count)
+                    throw std::runtime_error("plot_error_bars: ys and err must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -2306,6 +2726,36 @@ void py_init_module_implot(nb::module_& m)
                 char err_type = _nanobind_buffer_type_to_letter_code(dtype_code_err, sizeof_item_err);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'err' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != err_type)
+                    throw std::runtime_error(
+                        std::string("plot_error_bars: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"err\" has dtype " + _nanobind_dtype_letter_to_name(err_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(err.dtype).");
+                // Ensure 'ys' shares the dtype of 'err' (the C++ function is templated on a single type)
+                char ys_type = _nanobind_buffer_type_to_letter_code(ys.dtype().code, ys.dtype().bits / 8);
+                if (ys_type != err_type)
+                    throw std::runtime_error(
+                        std::string("plot_error_bars: all numeric arrays must share the same dtype, ")
+                        + "but \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + " while \"err\" has dtype " + _nanobind_dtype_letter_to_name(err_type)
+                        + ". Convert them to a common dtype, e.g. ys = ys.astype(err.dtype).");
                 if (err_type == 'B')
                     ImPlot::PlotErrorBars(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<const uint8_t *>(err_from_pyarray), static_cast<int>(err_count), spec);
                 else if (err_type == 'b')
@@ -2350,7 +2800,7 @@ void py_init_module_implot(nb::module_& m)
             PlotErrorBars_adapt_mutable_param_with_default_value(label_id, xs, ys, err, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("err"), nb::arg("spec").none() = nb::none(),
-        "Python bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        "Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_error_bars",
         [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & neg, nb::ndarray<nb::ro> & pos, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -2358,7 +2808,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotErrorBars_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, nb::ndarray<nb::ro> & neg, nb::ndarray<nb::ro> & pos, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2366,28 +2816,37 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_error_bars: xs and ys must have the same length");
 
                 // Check if the array is 1D and C-contiguous
-                if (! (neg.ndim() == 1 && neg.stride(0) == 1))
+                if (neg.ndim() != 1 || (neg.shape(0) > 1 && neg.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * neg_from_pyarray = neg.data();
                 size_t neg_count = neg.shape(0);
+                // ys and neg share the same count
+                if (neg_count != ys_count)
+                    throw std::runtime_error("plot_error_bars: ys and neg must have the same length");
 
                 // Check if the array is 1D and C-contiguous
-                if (! (pos.ndim() == 1 && pos.stride(0) == 1))
+                if (pos.ndim() != 1 || (pos.shape(0) > 1 && pos.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * pos_from_pyarray = pos.data();
                 size_t pos_count = pos.shape(0);
+                // neg and pos share the same count
+                if (pos_count != neg_count)
+                    throw std::runtime_error("plot_error_bars: neg and pos must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -2414,6 +2873,44 @@ void py_init_module_implot(nb::module_& m)
                 char pos_type = _nanobind_buffer_type_to_letter_code(dtype_code_pos, sizeof_item_pos);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'pos' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != pos_type)
+                    throw std::runtime_error(
+                        std::string("plot_error_bars: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"pos\" has dtype " + _nanobind_dtype_letter_to_name(pos_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(pos.dtype).");
+                // Ensure 'ys' shares the dtype of 'pos' (the C++ function is templated on a single type)
+                char ys_type = _nanobind_buffer_type_to_letter_code(ys.dtype().code, ys.dtype().bits / 8);
+                if (ys_type != pos_type)
+                    throw std::runtime_error(
+                        std::string("plot_error_bars: all numeric arrays must share the same dtype, ")
+                        + "but \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + " while \"pos\" has dtype " + _nanobind_dtype_letter_to_name(pos_type)
+                        + ". Convert them to a common dtype, e.g. ys = ys.astype(pos.dtype).");
+                // Ensure 'neg' shares the dtype of 'pos' (the C++ function is templated on a single type)
+                char neg_type = _nanobind_buffer_type_to_letter_code(neg.dtype().code, neg.dtype().bits / 8);
+                if (neg_type != pos_type)
+                    throw std::runtime_error(
+                        std::string("plot_error_bars: all numeric arrays must share the same dtype, ")
+                        + "but \"neg\" has dtype " + _nanobind_dtype_letter_to_name(neg_type)
+                        + " while \"pos\" has dtype " + _nanobind_dtype_letter_to_name(pos_type)
+                        + ". Convert them to a common dtype, e.g. neg = neg.astype(pos.dtype).");
                 if (pos_type == 'B')
                     ImPlot::PlotErrorBars(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<const uint8_t *>(neg_from_pyarray), static_cast<const uint8_t *>(pos_from_pyarray), static_cast<int>(pos_count), spec);
                 else if (pos_type == 'b')
@@ -2458,7 +2955,7 @@ void py_init_module_implot(nb::module_& m)
             PlotErrorBars_adapt_mutable_param_with_default_value(label_id, xs, ys, neg, pos, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("neg"), nb::arg("pos"), nb::arg("spec").none() = nb::none(),
-        "Python bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        "Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_stems",
         [](const char * label_id, nb::ndarray<nb::ro> & values, double ref = 0, double scale = 1, double start = 0, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -2466,7 +2963,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotStems_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & values, double ref = 0, double scale = 1, double start = 0, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2550,7 +3047,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotStems_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, double ref = 0, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2558,12 +3055,15 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_stems: xs and ys must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -2590,6 +3090,28 @@ void py_init_module_implot(nb::module_& m)
                 char ys_type = _nanobind_buffer_type_to_letter_code(dtype_code_ys, sizeof_item_ys);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'ys' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != ys_type)
+                    throw std::runtime_error(
+                        std::string("plot_stems: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(ys.dtype).");
                 if (ys_type == 'B')
                     ImPlot::PlotStems(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<int>(ys_count), ref, spec);
                 else if (ys_type == 'b')
@@ -2634,7 +3156,7 @@ void py_init_module_implot(nb::module_& m)
             PlotStems_adapt_mutable_param_with_default_value(label_id, xs, ys, ref, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("ref") = 0, nb::arg("spec").none() = nb::none(),
-        "Python bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        "Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_inf_lines",
         [](const char * label_id, nb::ndarray<nb::ro> & values, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -2642,7 +3164,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotInfLines_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & values, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2718,7 +3240,7 @@ void py_init_module_implot(nb::module_& m)
             PlotInfLines_adapt_mutable_param_with_default_value(label_id, values, spec);
         },
         nb::arg("label_id"), nb::arg("values"), nb::arg("spec").none() = nb::none(),
-        " Plots infinite vertical or horizontal lines (e.g. for references or asymptotes).\n\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        " Plots infinite vertical or horizontal lines (e.g. for references or asymptotes).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("plot_pie_chart",
         [](const std::vector<std::string> & label_ids, nb::ndarray<nb::ro> & values, double x, double y, double radius, const char * label_fmt = "%.1f", double angle0 = 90, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -2726,7 +3248,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotPieChart_adapt_c_buffers = [](const char * const label_ids[], nb::ndarray<nb::ro> & values, double x, double y, double radius, const char * label_fmt = "%.1f", double angle0 = 90, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2804,6 +3326,8 @@ void py_init_module_implot(nb::module_& m)
                 label_ids_ptrs.reserve(label_ids.size());
                 for (const auto& v: label_ids)
                     label_ids_ptrs.push_back(v.c_str());
+                if (label_ids.size() != static_cast<size_t>(values.shape(0)))
+                    throw std::runtime_error("plot_pie_chart: label_ids and values must have the same length");
 
                 PlotPieChart_adapt_mutable_param_with_default_value(label_ids_ptrs.data(), values, x, y, radius, label_fmt, angle0, spec);
             };
@@ -2819,7 +3343,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotHistogram_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & values, int bins = ImPlotBin_Sturges, double bar_scale = 1.0, ImPlotRange range = ImPlotRange(), const ImPlotSpec & spec = ImPlotSpec()) -> double
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (values.ndim() == 1 && values.stride(0) == 1))
+                if (values.ndim() != 1 || (values.shape(0) > 1 && values.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2903,7 +3427,7 @@ void py_init_module_implot(nb::module_& m)
             return PlotHistogram_adapt_mutable_param_with_default_value(label_id, values, bins, bar_scale, range, spec);
         },
         nb::arg("label_id"), nb::arg("values"), nb::arg("bins") = ImPlotBin_Sturges, nb::arg("bar_scale") = 1.0, nb::arg("range").none() = nb::none(), nb::arg("spec").none() = nb::none(),
-        " Plots a horizontal histogram. #bins can be a positive integer or an ImPlotBin_ method. If #range is left unspecified, the min/max of #values will be used as the range.\n Otherwise, outlier values outside of the range are not binned. The largest bin count or density is returned.\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * range: Range()\n        * spec: Spec()");
+        " Plots a horizontal histogram. #bins can be a positive integer or an ImPlotBin_ method. If #range is left unspecified, the min/max of #values will be used as the range.\n Otherwise, outlier values outside of the range are not binned. The largest bin count or density is returned.\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * range: Range()\n        * spec: Spec()");
 
     m.def("plot_histogram_2d",
         [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, int x_bins = ImPlotBin_Sturges, int y_bins = ImPlotBin_Sturges, const std::optional<const ImPlotRect> & range = std::nullopt, const std::optional<const ImPlotSpec> & spec = std::nullopt) -> double
@@ -2911,7 +3435,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotHistogram2D_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, int x_bins = ImPlotBin_Sturges, int y_bins = ImPlotBin_Sturges, ImPlotRect range = ImPlotRect(), const ImPlotSpec & spec = ImPlotSpec()) -> double
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -2919,12 +3443,15 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_histogram_2d: xs and ys must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -2951,6 +3478,28 @@ void py_init_module_implot(nb::module_& m)
                 char ys_type = _nanobind_buffer_type_to_letter_code(dtype_code_ys, sizeof_item_ys);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'ys' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != ys_type)
+                    throw std::runtime_error(
+                        std::string("plot_histogram_2d: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(ys.dtype).");
                 if (ys_type == 'B')
                     return ImPlot::PlotHistogram2D(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<int>(ys_count), x_bins, y_bins, range, spec);
                 else if (ys_type == 'b')
@@ -3003,7 +3552,7 @@ void py_init_module_implot(nb::module_& m)
             return PlotHistogram2D_adapt_mutable_param_with_default_value(label_id, xs, ys, x_bins, y_bins, range, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("x_bins") = ImPlotBin_Sturges, nb::arg("y_bins") = ImPlotBin_Sturges, nb::arg("range").none() = nb::none(), nb::arg("spec").none() = nb::none(),
-        " Plots two dimensional, bivariate histogram as a heatmap. #x_bins and #y_bins can be a positive integer or an ImPlotBin. If #range is left unspecified, the min/max of\n #xs an #ys will be used as the ranges. Otherwise, outlier values outside of range are not binned. The largest bin count or density is returned.\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * range: Rect()\n        * spec: Spec()");
+        " Plots two dimensional, bivariate histogram as a heatmap. #x_bins and #y_bins can be a positive integer or an ImPlotBin. If #range is left unspecified, the min/max of\n #xs an #ys will be used as the ranges. Otherwise, outlier values outside of range are not binned. The largest bin count or density is returned.\n\nNote: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * range: Rect()\n        * spec: Spec()");
 
     m.def("plot_digital",
         [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -3011,7 +3560,7 @@ void py_init_module_implot(nb::module_& m)
             auto PlotDigital_adapt_c_buffers = [](const char * label_id, nb::ndarray<nb::ro> & xs, nb::ndarray<nb::ro> & ys, const ImPlotSpec & spec = ImPlotSpec())
             {
                 // Check if the array is 1D and C-contiguous
-                if (! (xs.ndim() == 1 && xs.stride(0) == 1))
+                if (xs.ndim() != 1 || (xs.shape(0) > 1 && xs.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
@@ -3019,12 +3568,15 @@ void py_init_module_implot(nb::module_& m)
                 size_t xs_count = xs.shape(0);
 
                 // Check if the array is 1D and C-contiguous
-                if (! (ys.ndim() == 1 && ys.stride(0) == 1))
+                if (ys.ndim() != 1 || (ys.shape(0) > 1 && ys.stride(0) != 1))
                     throw std::runtime_error("The array must be 1D and contiguous");
 
                 // convert nb::ndarray to C standard buffer (const)
                 const void * ys_from_pyarray = ys.data();
                 size_t ys_count = ys.shape(0);
+                // xs and ys share the same count
+                if (ys_count != xs_count)
+                    throw std::runtime_error("plot_digital: xs and ys must have the same length");
 
                 using np_uint_l = uint64_t;
                 using np_int_l = int64_t;
@@ -3051,6 +3603,28 @@ void py_init_module_implot(nb::module_& m)
                 char ys_type = _nanobind_buffer_type_to_letter_code(dtype_code_ys, sizeof_item_ys);
 
                 // call the correct template version by casting
+                // Map a dtype letter code to a human-readable numpy dtype name (used in the error message below)
+                auto _nanobind_dtype_letter_to_name = [](char letter) -> const char *
+                {
+                    switch (letter)
+                    {
+                        case 'B': return "uint8";   case 'b': return "int8";
+                        case 'H': return "uint16";  case 'h': return "int16";
+                        case 'I': return "uint32";  case 'i': return "int32";
+                        case 'L': return "uint64";  case 'l': return "int64";
+                        case 'f': return "float32"; case 'd': return "float64";
+                        case 'g': return "longdouble";
+                        default:  return "<unsupported>";
+                    }
+                };
+                // Ensure 'xs' shares the dtype of 'ys' (the C++ function is templated on a single type)
+                char xs_type = _nanobind_buffer_type_to_letter_code(xs.dtype().code, xs.dtype().bits / 8);
+                if (xs_type != ys_type)
+                    throw std::runtime_error(
+                        std::string("plot_digital: all numeric arrays must share the same dtype, ")
+                        + "but \"xs\" has dtype " + _nanobind_dtype_letter_to_name(xs_type)
+                        + " while \"ys\" has dtype " + _nanobind_dtype_letter_to_name(ys_type)
+                        + ". Convert them to a common dtype, e.g. xs = xs.astype(ys.dtype).");
                 if (ys_type == 'B')
                     ImPlot::PlotDigital(label_id, static_cast<const uint8_t *>(xs_from_pyarray), static_cast<const uint8_t *>(ys_from_pyarray), static_cast<int>(ys_count), spec);
                 else if (ys_type == 'b')
@@ -3095,7 +3669,7 @@ void py_init_module_implot(nb::module_& m)
             PlotDigital_adapt_mutable_param_with_default_value(label_id, xs, ys, spec);
         },
         nb::arg("label_id"), nb::arg("xs"), nb::arg("ys"), nb::arg("spec").none() = nb::none(),
-        "Python bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        "Note: all array arguments must share the same dtype (e.g. xs = xs.astype(ys.dtype)).\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
     // #ifdef IMGUI_HAS_TEXTURES
     //
 
@@ -3139,7 +3713,7 @@ void py_init_module_implot(nb::module_& m)
             PlotImage_adapt_mutable_param_with_default_value(label_id, tex_ref, bounds_min, bounds_max, uv0, uv1, tint_col, spec);
         },
         nb::arg("label_id"), nb::arg("tex_ref"), nb::arg("bounds_min"), nb::arg("bounds_max"), nb::arg("uv0").none() = nb::none(), nb::arg("uv1").none() = nb::none(), nb::arg("tint_col").none() = nb::none(), nb::arg("spec").none() = nb::none(),
-        " Plots an axis-aligned image. #bounds_min/bounds_max are in plot coordinates (y-up) and #uv0/uv1 are in texture coordinates (y-down).\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * uv0: ImVec2(0, 0)\n        * uv1: ImVec2(1, 1)\n        * tint_col: ImVec4(1, 1, 1, 1)\n        * spec: Spec()");
+        " Plots an axis-aligned image. #bounds_min/bounds_max are in plot coordinates (y-up) and #uv0/uv1 are in texture coordinates (y-down).\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * uv0: ImVec2(0, 0)\n        * uv1: ImVec2(1, 1)\n        * tint_col: ImVec4(1, 1, 1, 1)\n        * spec: Spec()");
     // #endif
     //
 
@@ -3169,7 +3743,7 @@ void py_init_module_implot(nb::module_& m)
             PlotText_adapt_mutable_param_with_default_value(text, x, y, pix_offset, spec);
         },
         nb::arg("text"), nb::arg("x"), nb::arg("y"), nb::arg("pix_offset").none() = nb::none(), nb::arg("spec").none() = nb::none(),
-        " Plots a centered text label at point x,y with an optional pixel offset. Text color can be changed with ImPlot::PushStyleColor(ImPlotCol_InlayText, ...).\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * pix_offset: ImVec2(0,0)\n        * spec: Spec()");
+        " Plots a centered text label at point x,y with an optional pixel offset. Text color can be changed with ImPlot::PushStyleColor(ImPlotCol_InlayText, ...).\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * pix_offset: ImVec2(0,0)\n        * spec: Spec()");
 
     m.def("plot_dummy",
         [](const char * label_id, const std::optional<const ImPlotSpec> & spec = std::nullopt)
@@ -3190,7 +3764,7 @@ void py_init_module_implot(nb::module_& m)
             PlotDummy_adapt_mutable_param_with_default_value(label_id, spec);
         },
         nb::arg("label_id"), nb::arg("spec").none() = nb::none(),
-        " Plots a dummy item (i.e. adds a legend entry colored by ImPlotCol_Line)\n\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
+        " Plots a dummy item (i.e. adds a legend entry colored by ImPlotCol_Line)\n\nPython bindings defaults:\n    If spec is None, then its default value will be: Spec()");
 
     m.def("drag_point",
         [](int id, double x, double y, const ImVec4 & col, float size = 4, ImPlotDragToolFlags flags = 0, std::optional<bool> out_clicked = std::nullopt, std::optional<bool> out_hovered = std::nullopt, std::optional<bool> out_held = std::nullopt) -> std::tuple<bool, double, double, std::optional<bool>, std::optional<bool>, std::optional<bool>>
@@ -3493,7 +4067,7 @@ void py_init_module_implot(nb::module_& m)
             return GetPlotMousePos_adapt_mutable_param_with_default_value(x_axis, y_axis);
         },
         nb::arg("x_axis").none() = nb::none(), nb::arg("y_axis").none() = nb::none(),
-        " Returns the mouse position in x,y coordinates of the current plot. Passing IMPLOT_AUTO uses the current axes.\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * x_axis: IMPLOT_AUTO\n        * y_axis: IMPLOT_AUTO");
+        " Returns the mouse position in x,y coordinates of the current plot. Passing IMPLOT_AUTO uses the current axes.\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * x_axis: IMPLOT_AUTO\n        * y_axis: IMPLOT_AUTO");
 
     m.def("get_plot_limits",
         [](const std::optional<const ImAxis> & x_axis = std::nullopt, const std::optional<const ImAxis> & y_axis = std::nullopt) -> ImPlotRect
@@ -3522,7 +4096,7 @@ void py_init_module_implot(nb::module_& m)
             return GetPlotLimits_adapt_mutable_param_with_default_value(x_axis, y_axis);
         },
         nb::arg("x_axis").none() = nb::none(), nb::arg("y_axis").none() = nb::none(),
-        " Returns the current plot axis range.\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * x_axis: IMPLOT_AUTO\n        * y_axis: IMPLOT_AUTO");
+        " Returns the current plot axis range.\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * x_axis: IMPLOT_AUTO\n        * y_axis: IMPLOT_AUTO");
 
     m.def("is_plot_hovered",
         ImPlot::IsPlotHovered, "Returns True if the plot area in the current plot is hovered.");
@@ -3565,7 +4139,7 @@ void py_init_module_implot(nb::module_& m)
             return GetPlotSelection_adapt_mutable_param_with_default_value(x_axis, y_axis);
         },
         nb::arg("x_axis").none() = nb::none(), nb::arg("y_axis").none() = nb::none(),
-        " Returns the current plot box selection bounds. Passing IMPLOT_AUTO uses the current axes.\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * x_axis: IMPLOT_AUTO\n        * y_axis: IMPLOT_AUTO");
+        " Returns the current plot box selection bounds. Passing IMPLOT_AUTO uses the current axes.\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * x_axis: IMPLOT_AUTO\n        * y_axis: IMPLOT_AUTO");
 
     m.def("cancel_plot_selection",
         ImPlot::CancelPlotSelection, "Cancels a the current plot box selection.");
@@ -3589,7 +4163,12 @@ void py_init_module_implot(nb::module_& m)
             HideNextItem_adapt_mutable_param_with_default_value(hidden, cond);
         },
         nb::arg("hidden") = true, nb::arg("cond").none() = nb::none(),
-        " Hides or shows the next plot item (i.e. as if it were toggled from the legend).\n Use ImPlotCond_Always if you need to forcefully set this every frame.\n\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
+        " Hides or shows the next plot item (i.e. as if it were toggled from the legend).\n Use ImPlotCond_Always if you need to forcefully set this every frame.\n\nPython bindings defaults:\n    If cond is None, then its default value will be: Cond_Once");
+
+    m.def("is_item_hidden",
+        ImPlot::IsItemHidden,
+        nb::arg("label_id"),
+        " Returns True if the plot item #label_id in the current plot is hidden (i.e. toggled off from the legend or by HideNextItem).\n Can be called before the item is submitted (e.g. to skip expensive work for a hidden item), in which case it reports\n the state from the previous frame. Returns False for items that have never been submitted. See also IsLastItemHidden.");
 
     m.def("begin_aligned_plots",
         ImPlot::BeginAlignedPlots,
@@ -3682,14 +4261,14 @@ void py_init_module_implot(nb::module_& m)
         "Undo temporary style color modification(s). Undo multiple pushes at once by increasing count.");
 
     m.def("push_style_var",
-        nb::overload_cast<ImPlotStyleVar, float>(ImPlot::PushStyleVar),
-        nb::arg("idx"), nb::arg("val"),
-        "Temporarily modify a style variable of float type. Don't forget to call PopStyleVar!");
-
-    m.def("push_style_var",
         nb::overload_cast<ImPlotStyleVar, int>(ImPlot::PushStyleVar),
         nb::arg("idx"), nb::arg("val"),
         "Temporarily modify a style variable of int type. Don't forget to call PopStyleVar!");
+
+    m.def("push_style_var",
+        nb::overload_cast<ImPlotStyleVar, float>(ImPlot::PushStyleVar),
+        nb::arg("idx"), nb::arg("val"),
+        "Temporarily modify a style variable of float type. Don't forget to call PopStyleVar!");
 
     m.def("push_style_var",
         nb::overload_cast<ImPlotStyleVar, const ImVec2 &>(ImPlot::PushStyleVar),
@@ -3703,6 +4282,9 @@ void py_init_module_implot(nb::module_& m)
 
     m.def("get_last_item_color",
         ImPlot::GetLastItemColor, "Gets the last item primary color (i.e. its legend icon color)");
+
+    m.def("is_last_item_hidden",
+        ImPlot::IsLastItemHidden, "Returns True if the last plot item is hidden (i.e. toggled off from the legend or by HideNextItem).");
 
     m.def("get_style_color_name",
         ImPlot::GetStyleColorName,
@@ -3771,7 +4353,7 @@ void py_init_module_implot(nb::module_& m)
             return GetColormapSize_adapt_mutable_param_with_default_value(cmap);
         },
         nb::arg("cmap").none() = nb::none(),
-        " Returns the size of a colormap.\n\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT_AUTO");
+        " Returns the size of a colormap.\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT_AUTO");
 
     m.def("get_colormap_color",
         [](int idx, const std::optional<const ImPlotColormap> & cmap = std::nullopt) -> ImVec4
@@ -3793,7 +4375,7 @@ void py_init_module_implot(nb::module_& m)
             return GetColormapColor_adapt_mutable_param_with_default_value(idx, cmap);
         },
         nb::arg("idx"), nb::arg("cmap").none() = nb::none(),
-        " Returns a color from a colormap given an index >= 0 (modulo will be performed).\n\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT_AUTO");
+        " Returns a color from a colormap given an index >= 0 (modulo will be performed).\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT_AUTO");
 
     m.def("sample_colormap",
         [](float t, const std::optional<const ImPlotColormap> & cmap = std::nullopt) -> ImVec4
@@ -3815,7 +4397,7 @@ void py_init_module_implot(nb::module_& m)
             return SampleColormap_adapt_mutable_param_with_default_value(t, cmap);
         },
         nb::arg("t"), nb::arg("cmap").none() = nb::none(),
-        " Sample a color from the current colormap given t between 0 and 1.\n\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT_AUTO");
+        " Sample a color from the current colormap given t between 0 and 1.\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT_AUTO");
 
     m.def("colormap_scale",
         [](const char * label, double scale_min, double scale_max, const std::optional<const ImVec2> & size = std::nullopt, const char * format = "%g", ImPlotColormapScaleFlags flags = 0, const std::optional<const ImPlotColormap> & cmap = std::nullopt)
@@ -3843,7 +4425,7 @@ void py_init_module_implot(nb::module_& m)
             ColormapScale_adapt_mutable_param_with_default_value(label, scale_min, scale_max, size, format, flags, cmap);
         },
         nb::arg("label"), nb::arg("scale_min"), nb::arg("scale_max"), nb::arg("size").none() = nb::none(), nb::arg("format") = "%g", nb::arg("flags") = 0, nb::arg("cmap").none() = nb::none(),
-        " Shows a vertical color scale with linear spaced ticks using the specified color map. Use double hashes to hide label (e.g. \"##NoLabel\"). If scale_min > scale_max, the scale to color mapping will be reversed.\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * size: ImVec2(0,0)\n        * cmap: IMPLOT_AUTO");
+        " Shows a vertical color scale with linear spaced ticks using the specified color map. Use double hashes to hide label (e.g. \"##NoLabel\"). If scale_min > scale_max, the scale to color mapping will be reversed.\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * size: ImVec2(0,0)\n        * cmap: IMPLOT_AUTO");
 
     m.def("colormap_slider",
         [](const char * label, float t, ImVec4 * out = nullptr, const char * format = "", const std::optional<const ImPlotColormap> & cmap = std::nullopt) -> std::tuple<bool, float>
@@ -3872,7 +4454,7 @@ void py_init_module_implot(nb::module_& m)
             return ColormapSlider_adapt_modifiable_immutable_to_return(label, t, out, format, cmap);
         },
         nb::arg("label"), nb::arg("t"), nb::arg("out") = nb::none(), nb::arg("format") = "", nb::arg("cmap").none() = nb::none(),
-        " Shows a horizontal slider with a colormap gradient background. Optionally returns the color sampled at t in [0 1].\n\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT_AUTO");
+        " Shows a horizontal slider with a colormap gradient background. Optionally returns the color sampled at t in [0 1].\n\nPython bindings defaults:\n    If cmap is None, then its default value will be: IMPLOT_AUTO");
 
     m.def("colormap_button",
         [](const char * label, const std::optional<const ImVec2> & size = std::nullopt, const std::optional<const ImPlotColormap> & cmap = std::nullopt) -> bool
@@ -3901,7 +4483,7 @@ void py_init_module_implot(nb::module_& m)
             return ColormapButton_adapt_mutable_param_with_default_value(label, size, cmap);
         },
         nb::arg("label"), nb::arg("size").none() = nb::none(), nb::arg("cmap").none() = nb::none(),
-        " Shows a button with a colormap gradient background.\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * size: ImVec2(0,0)\n        * cmap: IMPLOT_AUTO");
+        " Shows a button with a colormap gradient background.\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * size: ImVec2(0,0)\n        * cmap: IMPLOT_AUTO");
 
     m.def("bust_color_cache",
         [](std::optional<std::string> plot_title_id = std::nullopt)
@@ -4051,7 +4633,7 @@ void py_init_module_implot(nb::module_& m)
             return ShowDemoWindow_MaybeDocked_adapt_modifiable_immutable_to_return(create_window, p_open, initial_extra_flags, window_pos, window_size);
         },
         nb::arg("create_window"), nb::arg("p_open").none() = nb::none(), nb::arg("initial_extra_flags") = 0, nb::arg("window_pos").none() = nb::none(), nb::arg("window_size").none() = nb::none(),
-        " Bundle: ShowDemoWindow_MaybeDocked is ShowDemoWindow, but can be used without creating an ImGui window.\n\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * window_pos: ImVec2(0, 0)\n        * window_size: ImVec2(0, 0)");
+        " Bundle: ShowDemoWindow_MaybeDocked is ShowDemoWindow, but can be used without creating an ImGui window.\n\nPython bindings defaults:\n    If any of the params below is None, then its default value below will be used:\n        * window_pos: ImVec2(0, 0)\n        * window_size: ImVec2(0, 0)");
     // #endif
     ////////////////////    </generated_from:implot.h>    ////////////////////
 
@@ -4084,7 +4666,8 @@ void implot_binding_manual(nb::module_& m)
 
     // Add a new colormap, inputs are np.array[uint32]
     m.def("add_colormap",
-        [](const char * name, const nb::ndarray<> & cols, bool qual=true)
+        // c_contig: a view (a slice of a colormap table) is copied by nanobind, not read with its strides ignored
+        [](const char * name, const nb::ndarray<nb::ro, nb::c_contig> & cols, bool qual=true)
         {
             const void * values_from_pyarray = cols.data();
 
@@ -4172,9 +4755,10 @@ void implot_binding_manual(nb::module_& m)
 
     // PlotHeatmap, cf https://github.com/pthom/imgui_bundle/issues/81
     m.def("plot_heatmap",
-          [](const char * label_id, const nb::ndarray<> & values, double scale_min = 0, double scale_max=0, const char * label_fmt="%.1f", const ImPlotPoint& bounds_min=ImPlotPoint(0,0), const ImPlotPoint& bounds_max=ImPlotPoint(1,1), const ImPlotSpec &spec = ImPlotSpec())
+          // c_contig: a view (np.flipud(img), a slice) is copied by nanobind, not read with its strides ignored
+          [](const char * label_id, const nb::ndarray<nb::ro, nb::c_contig> & values, double scale_min = 0, double scale_max=0, const char * label_fmt="%.1f", const ImPlotPoint& bounds_min=ImPlotPoint(0,0), const ImPlotPoint& bounds_max=ImPlotPoint(1,1), const ImPlotSpec &spec = ImPlotSpec())
           {
-              auto PlotHeatmap_adapt_c_buffers = [](const char * label_id, const nb::ndarray<> & values, double scale_min = 0, double scale_max=0, const char * label_fmt="%.1f",  const ImPlotPoint& bounds_min=ImPlotPoint(0,0), const ImPlotPoint& bounds_max=ImPlotPoint(1,1),  const ImPlotSpec &spec = ImPlotSpec())
+              auto PlotHeatmap_adapt_c_buffers = [](const char * label_id, const nb::ndarray<nb::ro, nb::c_contig> & values, double scale_min = 0, double scale_max=0, const char * label_fmt="%.1f",  const ImPlotPoint& bounds_min=ImPlotPoint(0,0), const ImPlotPoint& bounds_max=ImPlotPoint(1,1),  const ImPlotSpec &spec = ImPlotSpec())
               {
                   // convert nb::array to C standard buffer (const)
                   const void * values_from_pyarray = values.data();

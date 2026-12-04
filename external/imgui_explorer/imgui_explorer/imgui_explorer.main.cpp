@@ -2,6 +2,7 @@
 #include "hello_imgui/hello_imgui_font.h"
 #include "immapp/runner.h"
 #include "imgui_explorer.h"
+#include "src/demo_code_viewer.h"
 #include "imgui.h"
 #include <algorithm>
 #include <cctype>
@@ -40,6 +41,47 @@ std::string ParseLibraryArg(int argc, char** argv)
     return libName;
 }
 
+// The section to open: ?demo=<section> in the URL, --demo <section> on the command line (a path such as
+// "Plots/Line Plots", or words of it)
+std::string ParseDemoArg(int argc, char** argv)
+{
+#ifdef __EMSCRIPTEN__
+    (void)argc; (void)argv;
+    const char* result = emscripten_run_script_string("new URLSearchParams(window.location.search).get('demo') || ''");
+    return result ? result : "";
+#else
+    for (int i = 1; i < argc - 1; ++i)
+        if (std::string(argv[i]) == "--demo")
+            return argv[i + 1];
+    return "";
+#endif
+}
+
+// Whether the page takes the pictures of the API pages (ci_scripts/api_pictures.py adds &shot=1 to its links)
+bool IsPictureMode()
+{
+#ifdef __EMSCRIPTEN__
+    return emscripten_run_script_int("new URLSearchParams(window.location.search).has('shot') ? 1 : 0") != 0;
+#else
+    return false;
+#endif
+}
+
+// The code's language: ?lang=python (or cpp) in the URL, --lang python on the command line
+std::string ParseLangArg(int argc, char** argv)
+{
+#ifdef __EMSCRIPTEN__
+    (void)argc; (void)argv;
+    const char* result = emscripten_run_script_string("new URLSearchParams(window.location.search).get('lang') || ''");
+    return result ? result : "";
+#else
+    for (int i = 1; i < argc - 1; ++i)
+        if (std::string(argv[i]) == "--lang")
+            return argv[i + 1];
+    return "";
+#endif
+}
+
 
 int main(int argc, char** argv)
 {
@@ -50,21 +92,38 @@ int main(int argc, char** argv)
         if (sl == "implot")  return ImGuiExplorerLibrary::ImPlot;
         if (sl == "implot3d")return ImGuiExplorerLibrary::ImPlot3D;
         if (sl == "imanim")  return ImGuiExplorerLibrary::ImAnim;
+        if (sl == "imguikit" || sl == "imgui_kit") return ImGuiExplorerLibrary::ImGuiKit;
+        if (sl == "imguitouch" || sl == "imgui_touch") return ImGuiExplorerLibrary::ImGuiTouch;
         return std::nullopt;
     };
     std::optional<ImGuiExplorerLibrary> library = libraryFromString(ParseLibraryArg(argc, argv));
+    DemoCodeViewer_EnableLinks(ParseDemoArg(argc, argv));
+    std::string lang = ParseLangArg(argc, argv);
+    if (lang == "python")
+        DemoCodeViewer_SetShowPython(true);
 
     HelloImGui::RunnerParams runnerParams;
 
-    runnerParams.appWindowParams.windowTitle = "Dear ImGui Explorer: An Interactive Manual for Dear ImGui, ImPlot & ImPlot3D";
+    runnerParams.appWindowParams.windowTitle = "Dear ImGui Explorer: An Interactive Manual for Dear ImGui and its libraries";
     runnerParams.appWindowParams.windowGeometry.size = {1400, 900};
     runnerParams.imGuiWindowParams.configWindowsMoveFromTitleBarOnly = false;
     runnerParams.imGuiWindowParams.defaultImGuiWindowType = HelloImGui::DefaultImGuiWindowType::ProvideFullScreenWindow;
     runnerParams.imGuiWindowParams.enableViewports = false;
 
-    runnerParams.callbacks.ShowGui = [library]() { ShowImGuiExplorerGui_Cpp(library, true); };
+    runnerParams.callbacks.ShowGui = []() { ShowImGuiExplorerGui_Cpp(std::nullopt, true); };
+    runnerParams.callbacks.PostInit = [lang, library]() {
+        if (lang == "python" || lang == "cpp")  // a link's language becomes the remembered one (a lasting pref)
+            HelloImGui::SaveLastingPref("code_language", lang);
+        // A link's library is selected in the switch. ImAnim, out of the switch by default, joins it
+        if (library == ImGuiExplorerLibrary::ImAnim)
+            SetImGuiExplorerLibraries({ImGuiExplorerLibrary::ImGui, ImGuiExplorerLibrary::ImPlot,
+                                       ImGuiExplorerLibrary::ImPlot3D, ImGuiExplorerLibrary::ImAnim,
+                                       ImGuiExplorerLibrary::ImGuiTouch, ImGuiExplorerLibrary::ImGuiKit});
+        if (library.has_value())
+            SelectImGuiExplorerLibrary(library.value());
+    };
 
-    runnerParams.fpsIdling.fpsIdle = 24.f; // When idling, keep a reasonable framerate
+    runnerParams.fpsIdling.fpsIdle = 30.f; // The demos animate, and are not ours to mark as live (SetItemIsLive)
 
     runnerParams.iniClearPreviousSettings = true; // start with a clean layout each time (for demo purposes)
 
@@ -80,6 +139,10 @@ int main(int argc, char** argv)
     runnerParams.callbacks.SetupImGuiConfig = [] {
         ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     };
+    if (IsPictureMode())  // opaque windows: the demo's windows (Examples, Tools) show nothing of the windows below
+        runnerParams.callbacks.PreNewFrame = [] {  // (at each frame: hello_imgui applies its theme after PostInit)
+            ImGui::GetStyle().Colors[ImGuiCol_WindowBg].w = 1.f;
+        };
 
     ImmApp::AddOnsParams addons;
     addons.withMarkdown = true;

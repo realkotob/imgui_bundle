@@ -58,7 +58,7 @@ function(add_imgui_bundle_bindings)
         if(NOT IMGUI_BUNDLE_WITH_IMMAPP AND pybind_file MATCHES "immapp/bindings")
             set(include_file FALSE)
         endif()
-        if(NOT IMGUI_BUNDLE_WITH_IMGUI_MD AND pybind_file MATCHES "imgui_md/bindings")
+        if(NOT IMGUI_BUNDLE_WITH_IMGUI_RICH_MD AND pybind_file MATCHES "imgui_rich_md/bindings")
             set(include_file FALSE)
         endif()
         if(NOT IMGUI_BUNDLE_WITH_IMFILEDIALOG AND pybind_file MATCHES "ImFileDialog/bindings")
@@ -105,6 +105,16 @@ function(add_imgui_bundle_bindings)
         ${filtered_pybind_files}
         )
 
+    # Manually-maintained bindings live outside the autogen file list.
+    # The webgl bridge is Pyodide-only (uses emscripten + Pyodide js interop).
+    if(IMGUI_BUNDLE_BUILD_PYODIDE)
+        list(APPEND python_module_sources ${bindings_main_folder}/pybind_webgl.cpp)
+        # The test engine's coroutine, as a Pyodide task
+        if(HELLOIMGUI_WITH_TEST_ENGINE)
+            list(APPEND python_module_sources ${bindings_main_folder}/pybind_test_engine_pyodide.cpp)
+        endif()
+    endif()
+
     nanobind_add_module(${python_native_module_name} ${python_module_sources})
 
     # Propagate WITH flags to bindings so preprocessor conditionals work
@@ -115,7 +125,10 @@ function(add_imgui_bundle_bindings)
         target_compile_definitions(${python_native_module_name} PRIVATE IMGUI_BUNDLE_DISABLE_IMMAPP)
     endif()
 
-    litgen_setup_module(${bound_library} ${python_native_module_name} ${python_wrapper_module_name} ${IMGUI_BUNDLE_PATH}/bindings)
+    # Deploy the native module to site-packages only (empty editable_bindings_folder):
+    # the editable install loads it from there, so we no longer copy it into bindings/
+    # (that was only for the legacy PYTHONPATH=bindings workflow).
+    litgen_setup_module(${bound_library} ${python_native_module_name} ${python_wrapper_module_name} "")
 
     # add immvision type casters
     if (IMGUI_BUNDLE_WITH_IMMVISION)

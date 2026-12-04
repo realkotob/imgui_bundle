@@ -69,11 +69,13 @@ struct type_caster<ImmVision::ImageBuffer>
 
     bool from_python(handle src, uint8_t flags, cleanup_list *cleanup) noexcept
     {
-        if (!isinstance<ndarray<>>(src))
+        // ndarray<ro>: read-only arrays too (np.asarray of a Pillow image, np.frombuffer...), which a plain ndarray<>
+        // refuses. ImmVision only reads the images it receives (its API takes const ImageBuffer&).
+        if (!isinstance<ndarray<ro>>(src))
             return false;
         try
         {
-            auto a = nanobind::cast<ndarray<>>(src);
+            auto a = nanobind::cast<ndarray<ro>>(src);
 
             if (a.ndim() < 2 || a.ndim() > 3)
                 return false;
@@ -109,7 +111,7 @@ struct type_caster<ImmVision::ImageBuffer>
                     (int)a.dtype().code, (int)a.dtype().bits, e.what());
                 return false;
             }
-            value.data     = (void*)a.data();
+            value.data     = const_cast<void*>(a.data());  // never written: see ndarray<ro> above
             // a.stride(0) is in elements; step is in bytes
             size_t elem_bytes = a.dtype().bits / 8;
             value.step     = (size_t)a.stride(0) * elem_bytes;
@@ -166,10 +168,10 @@ struct type_caster<ImmVision::ImageBuffer>
             nanobind::object owner = nanobind::capsule(heap_buf,
                 [](void* p) noexcept { delete static_cast<ImmVision::ImageBuffer*>(p); });
 
-            ndarray<> a(heap_buf->data, ndim, shape, owner, strides, dt);
+            ndarray<numpy> a(heap_buf->data, ndim, shape, owner, strides, dt);
 
-            return ndarray_export(a.handle(), nanobind::numpy::value,
-                                  rv_policy::reference, cleanup);
+            // Export via the public ndarray caster (ndarray_export changed signature in nanobind 3)
+            return type_caster<ndarray<numpy>>::from_cpp(a, rv_policy::reference, cleanup);
         }
         catch (...)
         {

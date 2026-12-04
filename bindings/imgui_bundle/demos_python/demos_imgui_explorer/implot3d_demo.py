@@ -5,8 +5,25 @@
 # provided by Dear ImGui Bundle. It is not guaranteed to be up-to-date
 # with the latest version of the C++ code, but it should be close enough.
 ###############################################################################
+"""ImPlot3D: the full demo
+
+Rotatable, zoomable 3D plots in Python with [ImPlot3D](https://github.com/brenocq/implot3d): lines, scatter,
+surfaces, meshes and more. A port of implot3d_demo.cpp: browse it next to its code in the [Dear ImGui
+Explorer](https://pthom.github.io/imgui_explorer/?lib=implot3d).
+"""
 from imgui_bundle import imgui, immapp, implot3d, imgui_ctx, ImVec4, ImVec2, IM_COL32
-from imgui_bundle.demos_python.demos_imgui_explorer.implot3d_meshes import make_cube_mesh, make_sphere_mesh, make_duck_mesh
+try:
+    from imgui_bundle.demos_python.demos_imgui_explorer.implot3d_libs.implot3d_meshes import (
+        make_cube_mesh, make_sphere_mesh, make_duck_mesh)
+except ImportError:
+    # Pyodide playground: demos_python/ is stripped from the slim wheel,
+    # so the meshes file is delivered separately via examples.json `bundle_folders`
+    # (see implot3d_libs/manifest.json).
+    import sys
+    _meshes_dir = "/home/pyodide/implot3d_libs"
+    if _meshes_dir not in sys.path:
+        sys.path.insert(0, _meshes_dir)
+    from implot3d_meshes import make_cube_mesh, make_sphere_mesh, make_duck_mesh  # type: ignore
 import numpy as np
 from numpy.typing import NDArray
 
@@ -187,12 +204,12 @@ def demo_triangle_plots():
         static.ys = np.array(ys, dtype=np.float32)
         static.zs = np.array(zs, dtype=np.float32)
         # Initialize triangle flags
-        static.flags = implot3d.TriangleFlags_.none.value
+        static.flags = implot3d.TriangleFlags_.none
 
     # Triangle flags UI
-    _, static.flags = checkbox_flag(static.flags, implot3d.TriangleFlags_.no_lines.value, "NoLines")
-    _, static.flags = checkbox_flag(static.flags, implot3d.TriangleFlags_.no_fill.value, "NoFill")
-    _, static.flags = checkbox_flag(static.flags, implot3d.TriangleFlags_.no_markers.value, "NoMarkers")
+    _, static.flags = checkbox_flag(static.flags, implot3d.TriangleFlags_.no_lines, "NoLines")
+    _, static.flags = checkbox_flag(static.flags, implot3d.TriangleFlags_.no_fill, "NoFill")
+    _, static.flags = checkbox_flag(static.flags, implot3d.TriangleFlags_.no_markers, "NoMarkers")
 
     if implot3d.begin_plot("Triangle Plots"):
         implot3d.setup_axes_limits(-1, 1, -1, 1, -0.5, 1.5)
@@ -262,11 +279,11 @@ def demo_quad_plots():
             -1, -1, -1, -1
         ], dtype=np.float32)
 
-        static.flags = implot3d.QuadFlags_.none.value
+        static.flags = implot3d.QuadFlags_.none
 
-    _, static.flags = checkbox_flag(static.flags, implot3d.QuadFlags_.no_lines.value, "NoLines")
-    _, static.flags = checkbox_flag(static.flags, implot3d.QuadFlags_.no_fill.value, "NoFill")
-    _, static.flags = checkbox_flag(static.flags, implot3d.QuadFlags_.no_markers.value, "NoMarkers")
+    _, static.flags = checkbox_flag(static.flags, implot3d.QuadFlags_.no_lines, "NoLines")
+    _, static.flags = checkbox_flag(static.flags, implot3d.QuadFlags_.no_fill, "NoFill")
+    _, static.flags = checkbox_flag(static.flags, implot3d.QuadFlags_.no_markers, "NoMarkers")
 
     if implot3d.begin_plot("Quad Plots"):
         implot3d.setup_axes_limits(-1.5, 1.5, -1.5, 1.5, -1.5, 1.5)
@@ -345,15 +362,21 @@ def demo_surface_plots():
         static.custom_range = False
         static.range_min = -1.0
         static.range_max = 1.0
-        static.flags = implot3d.SurfaceFlags_.none.value
+        static.flags = implot3d.SurfaceFlags_.none
 
-    _, static.flags = checkbox_flag(static.flags, implot3d.SurfaceFlags_.no_lines.value, "NoLines")
-    _, static.flags = checkbox_flag(static.flags, implot3d.SurfaceFlags_.no_fill.value, "NoFill")
-    _, static.flags = checkbox_flag(static.flags, implot3d.SurfaceFlags_.no_markers.value, "NoMarkers")
+    _, static.flags = checkbox_flag(static.flags, implot3d.SurfaceFlags_.no_lines, "NoLines")
+    _, static.flags = checkbox_flag(static.flags, implot3d.SurfaceFlags_.no_fill, "NoFill")
+    _, static.flags = checkbox_flag(static.flags, implot3d.SurfaceFlags_.no_markers, "NoMarkers")
 
     # Update time-dependent Z values
     static.t += imgui.get_io().delta_time
     static.zs[:] = np.sin(2 * static.t + np.sqrt(static.xs ** 2 + static.ys ** 2))
+
+    # Custom per-point color: R=x, G=y, B=z (each remapped from [-1,1] to [0,1])
+    custom_colors = np.array([
+        IM_COL32(int((x + 1) * 0.5 * 255), int((y + 1) * 0.5 * 255), int((z + 1) * 0.5 * 255), 255)
+        for x, y, z in zip(static.xs, static.ys, static.zs)  # noqa
+    ], dtype=np.uint32)
 
     # UI: Choose fill color
     imgui.text("Fill color")
@@ -373,9 +396,18 @@ def demo_surface_plots():
         imgui.same_line()
         _, static.sel_colormap = imgui.combo("##SurfaceColormap", static.sel_colormap, static.colormaps)
 
+    # Custom per-point colors
+    if imgui.radio_button("Custom Per-Point", static.selected_fill == 2):
+        static.selected_fill = 2
+    if static.selected_fill == 2:
+        imgui.same_line()
+        imgui.text_disabled("R=x, G=y, B=z")
+
     imgui.unindent()
 
-    # UI: Custom range selection
+    # UI: Custom range selection (only applies to Colormap mode)
+    if static.selected_fill != 1:
+        imgui.begin_disabled()
     _, static.custom_range = imgui.checkbox("Custom range", static.custom_range)
     imgui.indent()
     if not static.custom_range:
@@ -387,6 +419,8 @@ def demo_surface_plots():
     if not static.custom_range:
         imgui.end_disabled()
     imgui.unindent()
+    if static.selected_fill != 1:
+        imgui.end_disabled()
 
     # Begin plot
     if static.selected_fill == 1:
@@ -400,6 +434,8 @@ def demo_surface_plots():
 
         if static.selected_fill == 0:
             spec.fill_color = ImVec4(*static.solid_color)
+        elif static.selected_fill == 2:
+            spec.fill_colors = custom_colors
 
         # Plot the surface
         if static.custom_range:
@@ -644,7 +680,7 @@ def demo_plot_flags():
     static = demo_plot_flags
 
     if not hasattr(static, "flags"):
-        static.flags = implot3d.Flags_.none.value
+        static.flags = implot3d.Flags_.none
 
     flag_info = [
         (implot3d.Flags_.no_title, "Hide plot title"),
@@ -741,26 +777,26 @@ def demo_legend_options():
     static = demo_legend_options
 
     if not hasattr(static, "loc"):
-        static.loc = implot3d.Location_.east.value
+        static.loc = implot3d.Location_.east
         static.flags = 0
 
-    _, static.loc = imgui.checkbox_flags("North", static.loc, implot3d.Location_.north.value)
+    _, static.loc = imgui.checkbox_flags("North", static.loc, implot3d.Location_.north)
     imgui.same_line()
-    _, static.loc = imgui.checkbox_flags("South", static.loc, implot3d.Location_.south.value)
+    _, static.loc = imgui.checkbox_flags("South", static.loc, implot3d.Location_.south)
     imgui.same_line()
-    _, static.loc = imgui.checkbox_flags("West", static.loc, implot3d.Location_.west.value)
+    _, static.loc = imgui.checkbox_flags("West", static.loc, implot3d.Location_.west)
     imgui.same_line()
-    _, static.loc = imgui.checkbox_flags("East", static.loc, implot3d.Location_.east.value)
+    _, static.loc = imgui.checkbox_flags("East", static.loc, implot3d.Location_.east)
 
-    _, static.flags = imgui.checkbox_flags("ImPlot3DLegendFlags_Horizontal", static.flags, implot3d.LegendFlags_.horizontal.value)
+    _, static.flags = imgui.checkbox_flags("ImPlot3DLegendFlags_Horizontal", static.flags, implot3d.LegendFlags_.horizontal)
     imgui.same_line()
     help_marker("Legend entries will be displayed horizontally")
 
-    _, static.flags = imgui.checkbox_flags("ImPlot3DLegendFlags_NoButtons", static.flags, implot3d.LegendFlags_.no_buttons.value)
+    _, static.flags = imgui.checkbox_flags("ImPlot3DLegendFlags_NoButtons", static.flags, implot3d.LegendFlags_.no_buttons)
     imgui.same_line()
     help_marker("Legend icons will not function as hide/show buttons")
 
-    _, static.flags = imgui.checkbox_flags("ImPlot3DLegendFlags_NoHighlightItem", static.flags, implot3d.LegendFlags_.no_highlight_item.value)
+    _, static.flags = imgui.checkbox_flags("ImPlot3DLegendFlags_NoHighlightItem", static.flags, implot3d.LegendFlags_.no_highlight_item)
     imgui.same_line()
     help_marker("Plot items will not be highlighted when their legend entry is hovered")
 
@@ -913,6 +949,208 @@ def demo_nan_values():
         # implot3d.set_next_marker_style(implot3d.Marker_.square)
         implot3d.plot_line("Line", data1, data2, data3, spec=implot3d.Spec(
             flags=static.flags, marker=implot3d.Marker_.square))
+        implot3d.end_plot()
+
+
+def demo_per_index_colors():
+    IMGUI_DEMO_MARKER("Plots/Per-Index Colors")
+    static = demo_per_index_colors
+
+    if not hasattr(static, "initialized"):
+        static.initialized = True
+
+    # Colorful Lines
+    t = imgui.get_time()
+    xs1 = np.linspace(0, 1, 1001, dtype=np.float64)
+    ys1 = 0.5 + 0.5 * np.sin(50 * (xs1 + t / 10))
+    zs1 = 0.5 + 0.5 * np.cos(50 * (xs1 + t / 10))
+    hues1 = np.linspace(0, 1, 1001, dtype=np.float64)
+    colors1 = np.array([
+        imgui.color_convert_float4_to_u32(ImVec4(*imgui.color_convert_hsv_to_rgb(h, 0.8, 0.9), 1.0))
+        for h in hues1
+    ], dtype=np.uint32)
+
+    xs2 = np.linspace(0, 1, 20, dtype=np.float64)
+    ys2 = xs2 * xs2
+    zs2 = xs2 * ys2
+    colors2 = np.array([
+        imgui.color_convert_float4_to_u32(implot3d.sample_colormap(t_val, implot3d.Colormap_.viridis))
+        for t_val in np.linspace(0, 1, 20)
+    ], dtype=np.uint32)
+
+    if implot3d.begin_plot("Colorful Lines"):
+        spec1 = implot3d.Spec()
+        spec1.line_colors = colors1
+        implot3d.plot_line("f(x)", xs1, ys1, zs1, spec=spec1)
+
+        spec2 = implot3d.Spec(marker=implot3d.Marker_.circle, flags=implot3d.LineFlags_.segments)
+        spec2.line_colors = colors2
+        spec2.marker_fill_colors = colors2
+        spec2.marker_line_colors = colors2
+        implot3d.plot_line("g(x)", xs2, ys2, zs2, spec=spec2)
+        implot3d.end_plot()
+
+    # Colorful Scatter
+    rng = np.random.RandomState(0)
+    xs_scatter1 = np.linspace(0, 1, 100, dtype=np.float64)
+    ys_scatter1 = xs_scatter1 + 0.1 * rng.rand(100)
+    zs_scatter1 = xs_scatter1 + 0.1 * rng.rand(100)
+    hues_scatter1 = np.linspace(0, 1, 100, dtype=np.float64)
+    colors_scatter1_fill = np.array([
+        imgui.color_convert_float4_to_u32(ImVec4(*imgui.color_convert_hsv_to_rgb(h, 0.8, 0.9), 1.0))
+        for h in hues_scatter1
+    ], dtype=np.uint32)
+    colors_scatter1_line = np.array([
+        imgui.color_convert_float4_to_u32(ImVec4(*imgui.color_convert_hsv_to_rgb(h, 0.9, 0.7), 1.0))
+        for h in hues_scatter1
+    ], dtype=np.uint32)
+    sizes_scatter1 = (2.0 + 4.0 * rng.rand(100)).astype(np.float32)
+
+    xs_scatter2 = (0.25 + 0.2 * rng.rand(50)).astype(np.float64)
+    ys_scatter2 = (0.50 + 0.2 * rng.rand(50)).astype(np.float64)
+    zs_scatter2 = (0.75 + 0.2 * rng.rand(50)).astype(np.float64)
+    colors_scatter2 = np.array([
+        imgui.color_convert_float4_to_u32(implot3d.sample_colormap(t_val, implot3d.Colormap_.viridis))
+        for t_val in np.linspace(0, 1, 50)
+    ], dtype=np.uint32)
+    sizes_scatter2 = (2.0 + 4.0 * rng.rand(50)).astype(np.float32)
+
+    if implot3d.begin_plot("Colorful Scatter"):
+        spec_s1 = implot3d.Spec()
+        spec_s1.marker_fill_colors = colors_scatter1_fill
+        spec_s1.marker_line_colors = colors_scatter1_line
+        spec_s1.marker_sizes = sizes_scatter1
+        implot3d.plot_scatter("Data 1", xs_scatter1, ys_scatter1, zs_scatter1, spec=spec_s1)
+
+        spec_s2 = implot3d.Spec(marker=implot3d.Marker_.square, fill_alpha=0.5)
+        spec_s2.marker_fill_colors = colors_scatter2
+        spec_s2.marker_line_colors = colors_scatter2
+        spec_s2.marker_sizes = sizes_scatter2
+        implot3d.plot_scatter("Data 2", xs_scatter2, ys_scatter2, zs_scatter2, spec=spec_s2)
+        implot3d.end_plot()
+
+    # Colorful Triangles (pyramid with per-vertex fill colors)
+    # Apex
+    ax, ay, az = 0.0, 0.0, 1.0
+    # Square base corners
+    cx = [-0.5, 0.5, 0.5, -0.5]
+    cy = [-0.5, -0.5, 0.5, 0.5]
+    cz = [0.0, 0.0, 0.0, 0.0]
+    xs_list: list[float] = []
+    ys_list: list[float] = []
+    zs_list: list[float] = []
+    for i in range(4):
+        j = (i + 1) % 4
+        xs_list.extend([ax, cx[i], cx[j]])
+        ys_list.extend([ay, cy[i], cy[j]])
+        zs_list.extend([az, cz[i], cz[j]])
+    # Bottom face: two triangles
+    xs_list.extend([cx[0], cx[1], cx[2], cx[0], cx[2], cx[3]])
+    ys_list.extend([cy[0], cy[1], cy[2], cy[0], cy[2], cy[3]])
+    zs_list.extend([cz[0], cz[1], cz[2], cz[0], cz[2], cz[3]])
+
+    xs_tri = np.array(xs_list, dtype=np.float64)
+    ys_tri = np.array(ys_list, dtype=np.float64)
+    zs_tri = np.array(zs_list, dtype=np.float64)
+    # Hot colormap sampled by z: bottom (z=0) is cold, apex (z=1) is hot
+    colors_tri = np.array([
+        imgui.color_convert_float4_to_u32(implot3d.sample_colormap(0.5 * z, implot3d.Colormap_.hot))
+        for z in zs_tri
+    ], dtype=np.uint32)
+
+    if implot3d.begin_plot("Colorful Triangles"):
+        implot3d.setup_axes_limits(-1, 1, -1, 1, -0.5, 1.5)
+        spec_tri = implot3d.Spec(fill_alpha=0.8)
+        spec_tri.fill_colors = colors_tri
+        implot3d.plot_triangle("Pyramid", xs_tri, ys_tri, zs_tri, spec=spec_tri)
+        implot3d.end_plot()
+
+    # Colorful Quads (cube [0,1]^3 with per-vertex RGB colors: R=x, G=y, B=z)
+    # 6 faces, 4 vertices each = 24 vertices
+    faces = [
+        # +X face
+        [(1,0,0), (1,1,0), (1,1,1), (1,0,1)],
+        # -X face
+        [(0,0,0), (0,1,0), (0,1,1), (0,0,1)],
+        # +Y face
+        [(0,1,0), (1,1,0), (1,1,1), (0,1,1)],
+        # -Y face
+        [(0,0,0), (1,0,0), (1,0,1), (0,0,1)],
+        # +Z face
+        [(0,0,1), (1,0,1), (1,1,1), (0,1,1)],
+        # -Z face
+        [(0,0,0), (1,0,0), (1,1,0), (0,1,0)],
+    ]
+    xs_quad = np.array([v[0] for f in faces for v in f], dtype=np.float64)
+    ys_quad = np.array([v[1] for f in faces for v in f], dtype=np.float64)
+    zs_quad = np.array([v[2] for f in faces for v in f], dtype=np.float64)
+    colors_quad = np.array([
+        IM_COL32(int(x * 255), int(y * 255), int(z * 255), 255)
+        for x, y, z in zip(xs_quad, ys_quad, zs_quad)  # noqa
+    ], dtype=np.uint32)
+
+    if implot3d.begin_plot("Colorful Quads"):
+        implot3d.setup_axes_limits(-0.5, 1.5, -0.5, 1.5, -0.5, 1.5)
+        spec_quad = implot3d.Spec(fill_alpha=0.8)
+        spec_quad.fill_colors = colors_quad
+        implot3d.plot_quad("Cube", xs_quad, ys_quad, zs_quad, spec=spec_quad)
+        implot3d.end_plot()
+
+    # Gouraud-shaded Duck (yellow duck lit by a point light with ambient)
+    if not hasattr(static, "duck_fill_colors"):
+        duck_mesh = make_duck_mesh()
+        vtx_count = len(duck_mesh.points)
+        idx_count = len(duck_mesh.idx)
+
+        # Extract vertex positions as numpy arrays
+        vtx_x = np.array([p.x for p in duck_mesh.points], dtype=np.float64)
+        vtx_y = np.array([p.y for p in duck_mesh.points], dtype=np.float64)
+        vtx_z = np.array([p.z for p in duck_mesh.points], dtype=np.float64)
+        idxs = np.array(duck_mesh.idx, dtype=np.uint32)
+
+        # Accumulate area-weighted face normals into each vertex
+        vtx_normals = np.zeros((vtx_count, 3), dtype=np.float64)
+        for i in range(0, idx_count, 3):
+            i0, i1, i2 = idxs[i], idxs[i + 1], idxs[i + 2]
+            p0 = np.array([vtx_x[i0], vtx_y[i0], vtx_z[i0]])
+            p1 = np.array([vtx_x[i1], vtx_y[i1], vtx_z[i1]])
+            p2 = np.array([vtx_x[i2], vtx_y[i2], vtx_z[i2]])
+            fn = np.cross(p1 - p0, p2 - p0)  # area-weighted face normal
+            vtx_normals[i0] += fn
+            vtx_normals[i1] += fn
+            vtx_normals[i2] += fn
+
+        # Normalize
+        lengths = np.linalg.norm(vtx_normals, axis=1, keepdims=True)
+        lengths = np.maximum(lengths, 1e-8)
+        vtx_normals /= lengths
+
+        # Lighting: yellow duck, warm point light, soft ambient
+        light_pos = np.array([2.0, 2.0, 3.0])
+        duck_col = np.array([1.0, 0.85, 0.1])
+        light_col = np.array([1.0, 0.95, 0.8])
+        ambient = np.array([0.15, 0.12, 0.03])
+
+        vtx_colors = np.zeros(vtx_count, dtype=np.uint32)
+        for v in range(vtx_count):
+            pos = np.array([vtx_x[v], vtx_y[v], vtx_z[v]])
+            to_light = light_pos - pos
+            to_light /= max(np.linalg.norm(to_light), 1e-8)
+            diff = max(0.0, np.dot(vtx_normals[v], to_light))
+            r = min(1.0, ambient[0] + duck_col[0] * light_col[0] * diff)
+            g = min(1.0, ambient[1] + duck_col[1] * light_col[1] * diff)
+            b = min(1.0, ambient[2] + duck_col[2] * light_col[2] * diff)
+            vtx_colors[v] = IM_COL32(int(r * 255), int(g * 255), int(b * 255), 255)
+
+        # Map per-vertex colors to index-buffer slots for Gouraud interpolation
+        static.duck_fill_colors = vtx_colors[idxs]
+        static.duck_mesh = duck_mesh
+
+    if implot3d.begin_plot("Gouraud Duck"):
+        implot3d.setup_axes_limits(-1, 1, -1, 1, -1, 1)
+        spec_duck = implot3d.Spec(flags=implot3d.MeshFlags_.no_lines)
+        spec_duck.fill_colors = static.duck_fill_colors
+        implot3d.plot_mesh("Duck", static.duck_mesh, spec=spec_duck)
         implot3d.end_plot()
 
 
@@ -1072,7 +1310,7 @@ def demo_axis_constraints():
     changed, val = imgui.drag_float2("Zoom Constraints", static.zoom_constraints, 0.01)
     if changed:
         static.zoom_constraints = [val[0], val[1]]
-    _, static.flags = imgui.checkbox_flags("ImPlot3DAxisFlags_PanStretch", static.flags, implot3d.AxisFlags_.pan_stretch.value)
+    _, static.flags = imgui.checkbox_flags("ImPlot3DAxisFlags_PanStretch", static.flags, implot3d.AxisFlags_.pan_stretch)
 
     if implot3d.begin_plot("##AxisConstraints", size=(-1, 0)):
         implot3d.setup_axes("X", "Y", "Z", static.flags, static.flags, static.flags)
@@ -1098,13 +1336,13 @@ def demo_equal_axes():
         static.helix_xs = 0.5 * np.cos(angles)
         static.helix_ys = 0.5 * np.sin(angles)
         static.helix_zs = np.linspace(-1, 1, 360)
-        static.flags = implot3d.Flags_.equal.value
+        static.flags = implot3d.Flags_.equal
 
     square_xs = np.array([-0.5, 0.5, 0.5, -0.5, -0.5], dtype=np.float32)
     square_ys = np.array([-0.5, -0.5, 0.5, 0.5, -0.5], dtype=np.float32)
     square_zs = np.array([-0.5, -0.5, -0.5, -0.5, -0.5], dtype=np.float32)
 
-    _, static.flags = imgui.checkbox_flags("ImPlot3DFlags_Equal", static.flags, implot3d.Flags_.equal.value)
+    _, static.flags = imgui.checkbox_flags("ImPlot3DFlags_Equal", static.flags, implot3d.Flags_.equal)
 
     if implot3d.begin_plot("##EqualAxes", size=(-1, 0), flags=static.flags):
         implot3d.setup_axes("X-Axis", "Y-Axis", "Z-Axis")
@@ -1123,24 +1361,24 @@ def demo_auto_fitting_data():
     imgui.bullet_text("Disable AutoFit on an axis to fix its range.")
 
     if not hasattr(static, "xflags"):
-        static.xflags = implot3d.AxisFlags_.none.value
-        static.yflags = implot3d.AxisFlags_.none.value
-        static.zflags = implot3d.AxisFlags_.auto_fit.value
+        static.xflags = implot3d.AxisFlags_.none
+        static.yflags = implot3d.AxisFlags_.none
+        static.zflags = implot3d.AxisFlags_.auto_fit
         static.data_x = np.arange(101) * 0.1
         static.data_y = np.arange(101) * 0.1
         static.data_z = 1 + np.sin(np.arange(101) / 10.0)
 
     imgui.text_unformatted("X: ")
     imgui.same_line()
-    _, static.xflags = imgui.checkbox_flags("ImPlot3DAxisFlags_AutoFit##X", static.xflags, implot3d.AxisFlags_.auto_fit.value)
+    _, static.xflags = imgui.checkbox_flags("ImPlot3DAxisFlags_AutoFit##X", static.xflags, implot3d.AxisFlags_.auto_fit)
 
     imgui.text_unformatted("Y: ")
     imgui.same_line()
-    _, static.yflags = imgui.checkbox_flags("ImPlot3DAxisFlags_AutoFit##Y", static.yflags, implot3d.AxisFlags_.auto_fit.value)
+    _, static.yflags = imgui.checkbox_flags("ImPlot3DAxisFlags_AutoFit##Y", static.yflags, implot3d.AxisFlags_.auto_fit)
 
     imgui.text_unformatted("Z: ")
     imgui.same_line()
-    _, static.zflags = imgui.checkbox_flags("ImPlot3DAxisFlags_AutoFit##Z", static.zflags, implot3d.AxisFlags_.auto_fit.value)
+    _, static.zflags = imgui.checkbox_flags("ImPlot3DAxisFlags_AutoFit##Z", static.zflags, implot3d.AxisFlags_.auto_fit)
 
     if implot3d.begin_plot("##AutoFitting"):
         implot3d.setup_axes("X-Axis", "Y-Axis", "Z-Axis", static.xflags, static.yflags, static.zflags)
@@ -1159,23 +1397,23 @@ def demo_mouse_picking():
     if not hasattr(static, "points"):
         static.points = []  # : list[implot3d.Point]
         static.rays = []  # : list[implot3d.Ray]
-        static.selected_plane = implot3d.ImPlane3D_.xy.value
+        static.selected_plane = implot3d.ImPlane3D_.xy
         static.mask_plane = True
 
     imgui.bullet_text("Click anywhere in the plot to place points/rays.")
 
-    _, static.selected_plane = imgui.radio_button("XY-Plane", static.selected_plane, implot3d.ImPlane3D_.xy.value)
+    _, static.selected_plane = imgui.radio_button("XY-Plane", static.selected_plane, implot3d.ImPlane3D_.xy)
     imgui.same_line()
-    _, static.selected_plane = imgui.radio_button("XZ-Plane", static.selected_plane, implot3d.ImPlane3D_.xz.value)
+    _, static.selected_plane = imgui.radio_button("XZ-Plane", static.selected_plane, implot3d.ImPlane3D_.xz)
     imgui.same_line()
-    _, static.selected_plane = imgui.radio_button("YZ-Plane", static.selected_plane, implot3d.ImPlane3D_.yz.value)
+    _, static.selected_plane = imgui.radio_button("YZ-Plane", static.selected_plane, implot3d.ImPlane3D_.yz)
 
     _, static.mask_plane = imgui.checkbox("Mask Plane", static.mask_plane)
     if imgui.button("Clear"):
         static.points.clear()
         static.rays.clear()
 
-    if implot3d.begin_plot("Mouse Picking", size=(-1, 0), flags=implot3d.Flags_.no_clip.value):
+    if implot3d.begin_plot("Mouse Picking", size=(-1, 0), flags=implot3d.Flags_.no_clip):
         implot3d.setup_axes("X-Axis", "Y-Axis", "Z-Axis")
         implot3d.setup_axes_limits(-1, 1, -1, 1, -1, 1)
 
@@ -1376,12 +1614,12 @@ def demo_custom_per_point_style():
     static = demo_custom_per_point_style
 
     imgui.bullet_text("Demonstrates per-point coloring using colormap sampling.")
-    imgui.bullet_text("Each point calls SetNextMarkerStyle with a sampled color.")
+    imgui.bullet_text("Uses per-index color arrays for efficient batch rendering.")
     imgui.bullet_text("All points share the same label for a single legend entry.")
 
     if not hasattr(static, "marker_size"):
         static.marker_size = 4.0
-        static.cmap = implot3d.Colormap_.viridis.value
+        static.cmap = implot3d.Colormap_.viridis
 
     _, static.marker_size = imgui.slider_float("Marker Size", static.marker_size, 2.0, 10.0)
     if imgui.begin_combo("Colormap", implot3d.get_colormap_name(static.cmap)):
@@ -1410,14 +1648,28 @@ def demo_custom_per_point_style():
                     z = r * np.sin(v) + z_offset
 
                     if torus == 0:
-                        t = (z - (z_offset - r)) / (2.0 * r)
+                        t_val = (z - (z_offset - r)) / (2.0 * r)
                     elif torus == 1:
-                        t = (np.cos(v) + 1.0) / 2.0
+                        t_val = (np.cos(v) + 1.0) / 2.0
                     else:
-                        t = (np.cos(u) + 1.0) / 2.0
+                        t_val = (np.cos(u) + 1.0) / 2.0
 
-                    static.torus_data[torus, idx] = [x, y, z, t]
+                    static.torus_data[torus, idx] = [x, y, z, t_val]
                     idx += 1
+
+    # Precompute per-point colors and flat XYZ arrays for each torus
+    xs = np.zeros((3, 400), dtype=np.float32)
+    ys = np.zeros((3, 400), dtype=np.float32)
+    zs = np.zeros((3, 400), dtype=np.float32)
+    point_colors = np.zeros((3, 400), dtype=np.uint32)
+    for torus in range(3):
+        xs[torus] = static.torus_data[torus, :, 0]
+        ys[torus] = static.torus_data[torus, :, 1]
+        zs[torus] = static.torus_data[torus, :, 2]
+        point_colors[torus] = np.array([
+            imgui.color_convert_float4_to_u32(implot3d.sample_colormap(float(static.torus_data[torus, i, 3]), static.cmap))
+            for i in range(400)
+        ], dtype=np.uint32)
 
     if implot3d.begin_plot("##PerPointStyle", size=(-1, 0)):
         implot3d.setup_axes("X", "Y", "Z")
@@ -1431,21 +1683,13 @@ def demo_custom_per_point_style():
         ]
 
         for torus in range(3):
-            point_count = 400
-            for i in range(point_count):
-                x = float(static.torus_data[torus, i, 0])
-                y = float(static.torus_data[torus, i, 1])
-                z = float(static.torus_data[torus, i, 2])
-                t = float(static.torus_data[torus, i, 3])
-
-                color = implot3d.sample_colormap(t, static.cmap)
-                spec = implot3d.Spec(marker=implot3d.Marker_.circle, marker_size=static.marker_size, marker_fill_color=color)
-                implot3d.plot_scatter(labels[torus],
-                                      np.array([x], dtype=np.float32),
-                                      np.array([y], dtype=np.float32),
-                                      np.array([z], dtype=np.float32), spec=spec)
+            spec = implot3d.Spec(marker=implot3d.Marker_.circle, marker_size=static.marker_size)
+            spec.marker_fill_colors = point_colors[torus]
+            spec.marker_line_colors = point_colors[torus]
+            implot3d.plot_scatter(labels[torus], xs[torus], ys[torus], zs[torus], spec=spec)
             # Override legend color with PlotDummy
-            implot3d.plot_dummy(labels[torus], spec=implot3d.Spec(line_color=legend_colors[torus]))
+            implot3d.plot_dummy(labels[torus], spec=implot3d.Spec(
+                marker_fill_color=legend_colors[torus], marker_line_color=legend_colors[torus]))
 
         implot3d.end_plot()
 
@@ -1590,6 +1834,7 @@ def show_all_demos():
             demo_header("Legend Options", demo_legend_options)
             demo_header("Markers and Text", demo_markers_and_text)
             demo_header("NaN Values", demo_nan_values)
+            demo_header("Per-Index Colors", demo_per_index_colors)
             imgui.end_tab_item()
 
         if imgui.begin_tab_item_simple("Axes"):
@@ -1623,8 +1868,6 @@ def show_all_demos():
             imgui.end_tab_item()
 
         imgui.end_tab_bar()
-
-    IMGUI_DEMO_MARKER("end")
 
 
 def show_demo_window():
@@ -1680,7 +1923,21 @@ def show_demo_window_maybe_docked(create_window: bool):
 
 
 def main():
-    immapp.run(show_demo_window, with_implot3d=True)
+    from imgui_bundle import immapp, rich_md
+    def gui():
+        rich_md.render("""
+        Below is `implot3d.show_demo_window()`
+
+        Open [Dear ImGui Explorer](https://pthom.github.io/imgui_explorer/) (online) for a more complete version,
+        with access to the source code for each demo.
+        """)
+        imgui.separator()
+        imgui.set_next_window_pos(imgui.get_cursor_pos())
+        imgui.set_next_window_size(imgui.get_content_region_avail())
+        imgui.begin("ImPlot3d Demo##aaa", None, imgui.WindowFlags_.menu_bar | imgui.WindowFlags_.no_title_bar)
+        show_demo_window_maybe_docked(False)
+        imgui.end()
+    immapp.run(gui, window_size=(900, 900), with_markdown=True, with_implot3d=True)
 
 
 if __name__ == "__main__":

@@ -60,6 +60,7 @@ Below is the folder structure of Dear ImGui Bundle repository.
 │     └── tests_python_gui/                 GUI tests (require display)
 │
 ├── ci_scripts/                             CI/CD scripts (Docker, Pyodide local builds)
+├── cloudflare/                             The demos' API, a Cloudflare Worker (demos_api/)
 ├── _plans/                                 Specs, plans, and todos for features
 ├── logo/                                   Project logo files
 └── builds/                                 Build output directories (default, claude_*, etc.)
@@ -93,7 +94,8 @@ bindings/imgui_bundle/
 ├── imgui_command_palette.pyi               VSCode-style command palette
 ├── imgui_explorer.pyi                      Interactive widget explorer
 ├── imgui_knobs.pyi                         Knob/dial widgets
-├── imgui_md.pyi                            Markdown rendering
+├── imgui_md.pyi                            Former name of rich_md (alias)
+├── imgui_microtex.pyi                      Native LaTeX math rendering (used by rich_md)
 ├── imgui_node_editor.pyi                   Node graph editor
 ├── imgui_tex_inspect.pyi                   Texture inspector
 ├── imgui_toggle.pyi                        Toggle switches
@@ -102,6 +104,7 @@ bindings/imgui_bundle/
 ├── imspinner.pyi                           Spinner/loading widgets
 ├── nanovg.pyi                              Vector graphics
 ├── portable_file_dialogs.pyi               OS-native file dialogs
+├── rich_md.pyi                             Markdown rendering
 │
 │   ── Subpackages with their own stubs ─────────────────────────────
 │
@@ -230,7 +233,14 @@ external/
 │   ── Text editing & markdown (with bindings) ──────────────────────
 │
 ├── ImGuiColorTextEdit/                     Code editor with syntax highlighting
-├── imgui_md/                               Markdown rendering (MD4C-based)
+├── imgui_rich_md/                          Markdown rendering (MD4C-based)
+│     ├── imgui_rich_md/                    Submodule: the library (pthom/imgui_rich_md, md4c nested)
+│     ├── bindings/                         Python bindings (generate_rich_md.py)
+│     ├── hosts/                            HelloImGui host (textures, assets, fonts)
+│     └── compat/                           Include shims for the former imgui_md_wrapper paths
+├── imgui_microtex/                         Native LaTeX math rendering (MicroTeX + FreeType backend)
+│     ├── MicroTeX/                         Submodule (forked, branch imgui_bundle)
+│     └── imgui_microtex/                   Our wrapper: public API + FreeType graphics backend
 │
 │   ── Tools (with bindings) ────────────────────────────────────────
 │
@@ -318,6 +328,7 @@ The documentation is structured as a Jupyter Book and published as a website + P
 ```
 docs/book/
 ├── _toc.yml                                Table of contents
+├── _toc_pdf.yml                            The same, for the PDF (generated: lists demos_pdf.md)
 ├── myst.yml                                MyST Markdown configuration
 │
 ├── intro/                                  Introduction
@@ -326,8 +337,12 @@ docs/book/
 │     ├── key_features.md                   Feature list, library catalog, FAQ
 │     ├── imm_gui.md                        The immediate mode paradigm explained
 │     ├── interactive_manuals.md            Online demos & explorer
-│     ├── examples_gallery.md               Curated examples
-│     └── resources.md                      Links & resources
+│     ├── demos.md                          Demos & tutorials (generated: ci_scripts/playground_examples_docs.py)
+│     ├── demos_pdf.md                      The same without its grids, for the PDF (generated)
+│     ├── examples_gallery.md               Apps made with Dear ImGui Bundle
+│     ├── resources.md                      Links & resources (includes bindings/imgui_bundle/demos_assets/resources.md)
+│     └── ai_guide.md                       For AI assistants (the deploy also publishes it as /llms.txt, and the
+│                                           pages for users in plain text as /llms-full.txt: ci_scripts/llms_book.py)
 │
 ├── python/                                 For Python users
 │     ├── python_imgui_intro.md             ImGui introduction for Python developers

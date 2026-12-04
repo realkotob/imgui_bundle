@@ -17,7 +17,7 @@
 
 namespace HelloImGui
 {
-// @@md#DpiAwareParams
+// ::code DpiAwareParams
 
 //
 // Hello ImGui will try its best to automatically handle DPI scaling for you.
@@ -38,7 +38,7 @@ namespace HelloImGui
 //    (2) Either by setting them in a `hello_imgui.ini` file. See hello_imgui/hello_imgui_example.ini for more info
 // Note: if several methods are used, the order of priority is (1) > (2)
 //
-// For more information, see the documentation on DPI handling, here: https://pthom.github.io/hello_imgui/book/doc_api.html#handling-screens-with-high-dpi
+// For more information, see the documentation on DPI handling, here: https://pthom.github.io/hello_imgui/book/doc-api/#handling-screens-with-high-dpi
 //
 struct DpiAwareParams
 {
@@ -58,24 +58,19 @@ struct DpiAwareParams
     //  However, if it fails you may set its value manually.
     //  If it is set to 0, Hello ImGui will compute it automatically,
     //  and the resulting value will be stored in `dpiWindowSizeFactor`.
+    //
+    //  This factor is also applied to fonts and widget sizes:
+    //  Hello ImGui sets `ImGui::GetStyle().FontScaleDpi = dpiWindowSizeFactor`,
+    //  so that fonts are scaled at display time (via the dynamic font atlas),
+    //  and it calls `ImGui::GetStyle().ScaleAllSizes()` to scale paddings/spacings.
     float dpiWindowSizeFactor = 0.0f;
-
-    // `DpiFontLoadingFactor`
-    //     factor by which font size should be multiplied at loading time to get a similar visible size on different OSes.
-    //     This is equal to dpiWindowSizeFactor
-    //  The size will be equivalent to a size given for a 96 PPI screen
-    float DpiFontLoadingFactor() const {
-        return dpiWindowSizeFactor;
-    }
-
 };
 
 // ----------------------------------------------------------------------------
 
-// @@md
+// ::endcode
 
-/**
-@@md#DocEmToVec2
+/*::md DocEmToVec2
 
 Special care must be taken in order to correctly handle screen with high DPI
  (for example, almost all recent laptops screens).
@@ -87,10 +82,9 @@ Otherwise, widgets might be misplaced or too small on different screens and/or O
 Instead, you should use scale your widgets and windows relatively to the font size,
 as is done with the [em CSS Unit](https://www.w3schools.com/cssref/css_units.php).
 
-@@md
-**/
+*/
 
-// @@md#EmToVec2
+// ::code EmToVec2
 //  __HelloImGui::EmToVec2()__ returns an ImVec2 that you can use to size
 //  or place your widgets in a DPI independent way.
 //  Values are in multiples of the font size (i.e. as in the em CSS unit).
@@ -108,7 +102,7 @@ ImVec2 PixelsToEm(ImVec2 pixels);
 // __HelloImGui::PixelSizeToEm()__ converts a size in pixels coord to a size in em units
 float  PixelSizeToEm(float pixelSize);
 
-// @@md
+// ::endcode
 
 // Returns the current DpiAwareParams, which are used
 // for font loading and window size scaling
@@ -124,10 +118,6 @@ DpiAwareParams* GetDpiAwareParams();
 //
 namespace HelloImGui
 {
-    // Multiply font sizes by this factor when loading fonts manually with ImGui::GetIO().Fonts->AddFont...
-    // (HelloImGui::LoadFontTTF does this by default)
-    float DpiFontLoadingFactor();
-
     // DpiWindowSizeFactor() is the factor by which window size should be multiplied to get a similar visible size on different OSes.
     // It returns ApplicationScreenPixelPerInch / 96 under windows and linux. Under macOS, it will return 1.
     float DpiWindowSizeFactor();
@@ -139,8 +129,7 @@ namespace HelloImGui
 // ----------------------------------------------------------------------------
 //           Handling screens with high DPI
 // ----------------------------------------------------------------------------
-/*
-@@md#HandlingScreenHighDPI
+/*::md HandlingScreenHighDPI
 
 _Note: This part is relevant only for more advanced usages. If you use `HelloImGui::LoadFont()`,
  and always use `HelloImGui::EmToVec2()` to place widgets, you do not need to worry about DPI handling_
@@ -183,7 +172,7 @@ Screen coordinates are the coordinates you use to place and size windows on the 
 
 The frame buffer size is the size of the internal buffer used by the rendering backend.
 It might be bigger than the actual window size.
-`ImVec2 ImGui::GetIO().DisplayFramebufferScale` is a factor by which the frame buffer size is bigger than the window size.
+`ImGui::GetIO().DisplayFramebufferScale` (an ImVec2) is a factor by which the frame buffer size is bigger than the window size.
 It is set by the platform backend after it was initialized, and typically reflects the scaling ratio between
 physical pixels and screen coordinates.
 
@@ -198,11 +187,11 @@ Notes:
 
 ### Using HelloImGui (recommended)
 
-[`HelloImGui::LoadFont()`](https://pthom.github.io/hello_imgui/book/doc_api.html#load-fonts) will load fonts
+[`HelloImGui::LoadFont()`](https://pthom.github.io/hello_imgui/book/doc-api/#load-fonts) will load fonts
  with the correct size, taking into account the DPI scaling.
 
 ### Using Dear ImGui
-`ImGui::GetIO().Fonts->AddFontFromFileTTF()` loads a font with a given size, in *physical pixels*.
+The font atlas, `ImGui::GetIO().Fonts`, loads a font with a given size, in *physical pixels*.
 KKDYNFONT: TBC...
 
 ## Reproducible physical window sizes (in mm or inches)
@@ -221,9 +210,8 @@ Note: DpiWindowSizeFactor() is equal to `CurrentScreenPixelPerInch / 96` under w
 
 ## Fine tune DPI Handling
 
-See [`HelloImGui::DpiAwareParams`](https://pthom.github.io/hello_imgui/book/doc_params.html#dpi-aware-params)
+See [`HelloImGui::DpiAwareParams`](https://pthom.github.io/hello_imgui/book/doc-params/#dpi-aware-params)
 for more information on how to fine tune DPI handling when using Hello ImGui.
-@@md
 */
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -235,8 +223,7 @@ for more information on how to fine tune DPI handling when using Hello ImGui.
 
 namespace HelloImGui
 {
-/**
-@@md#AssetsStructure
+/*::md AssetsStructure
 
 Assets located beside the application CMakeLists are embedded automatically.
 
@@ -252,11 +239,10 @@ my_app/
 
 Then you can load the asset "fonts/my_font.ttf", on all platforms.
 
-@@md
 */
 
 
-// @@md#LoadAssetFileData
+// ::code LoadAssetFileData
 
 struct AssetFileData
 {
@@ -279,7 +265,7 @@ AssetFileData LoadAssetFileData(const char *assetPath);
 // Note: "ImGui::GetIO().Fonts->AddFontFromMemoryTTF" takes ownership of the data
 // and will free the memory for you.
 void FreeAssetFileData(AssetFileData * assetFileData);
-// @@md
+// ::endcode
 
 // Function type to redirect asset loads. Function receives a path and
 // returns an AssetFileData structure. By default, it points to
@@ -293,7 +279,7 @@ void SetLoadAssetFileDataFunction(LoadAssetFileDataFunc func);
 // LoadAssetFileData
 AssetFileData DefaultLoadAssetFileData(const char *assetPath);
 
-// @@md#assetFileFullPath
+// ::code assetFileFullPath
 
 //`std::string AssetFileFullPath(const std::string& assetRelativeFilename)`
 // will return the path to assets.
@@ -312,9 +298,9 @@ std::string AssetFileFullPath(const std::string& assetRelativeFilename,
 // Returns true if this asset file exists
 bool AssetExists(const std::string& assetRelativeFilename);
 
-// @@md
+// ::endcode
 
-// @@md#AssetsSearchPaths
+// ::code AssetsSearchPaths
 
 // Sets the assets folder location
 // (when using this, automatic assets installation on mobile platforms may not work)
@@ -347,7 +333,7 @@ void ClearAssetsSearchPaths();
 // Return the current list of search paths.
 const std::vector<std::string>& GetAssetsSearchPaths();
 
-// @@md
+// ::endcode
 
 
 // Legacy API, kept for compatibility
@@ -401,8 +387,7 @@ extern std::string gAssetsSubfolderFolderName;  // "assets" by default
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //                       hello_imgui/hello_imgui_logger.h included by hello_imgui.h                             //
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-/**
-@@md#HelloImGui::Log
+/*::md HelloImGui::Log
 
 HelloImGui provides a simple Log utility that is able to collect message and display them with a specific widget.
 
@@ -410,7 +395,6 @@ HelloImGui provides a simple Log utility that is able to collect message and dis
 * __HelloImGui::LogClear()__ will clear the Log list
 * __HelloImGui::LogGui()__ will display the Log widget
 
-@@md
 */
 namespace HelloImGui
 {
@@ -433,13 +417,14 @@ namespace HelloImGui
 
 namespace HelloImGui
 {
-// @@md#HelloImGui::ImageFromAsset
+// ::code HelloImGui::ImageFromAsset
 
+// Images from the assets
 //
-//Images are loaded when first displayed, and then cached
+// Images are loaded when first displayed, and then cached
 // (they will be freed just before the application exits).
 //
-//For example, given this files structure:
+// For example, given this files structure:
 //```
 //├── CMakeLists.txt
 //├── assets/
@@ -459,7 +444,7 @@ namespace HelloImGui
 void ImageFromAsset(const char *assetPath, const ImVec2& size = ImVec2(0, 0),
                     const ImVec2& uv0 = ImVec2(0, 0), const ImVec2& uv1 = ImVec2(1,1));
 
-// `HelloImGui::ImageFromAsset(const char *assetPath, size, ...)`:
+// `HelloImGui::ImageFromAssetWithBg(const char *assetPath, size, ...)`:
 // will display a static image from the assets, with a colored background and a border.
 void ImageFromAssetWithBg(const char *assetPath, const ImVec2& size = ImVec2(0, 0),
             const ImVec2& uv0 = ImVec2(0, 0), const ImVec2& uv1 = ImVec2(1,1),
@@ -540,12 +525,87 @@ ImageAndSize ImageAndSizeFromEncodedData(
     const void* data, size_t dataSize,
     const std::string& cacheKey = "");
 
-// @@md
+// To upload raw RGBA pixel data to a caller-owned GPU texture, see
+// `HelloImGui::CreateTextureGpuFromRgbaData()` in `texture_gpu.h`.
+
+// `HelloImGui::FreeImageCache()`: clears the asset image cache shared by
+//  `ImageFromAsset`, `ImageAndSizeFromAsset` and `ImageAndSizeFromEncodedData`.
+//  Inside a `HelloImGui::Run()` context this is called automatically at
+//  shutdown. When using imgui_md (or any of the helpers above) without
+//  `Run()`, the cache lives until process exit unless you call this manually
+//  before destroying your GL context.
+void FreeImageCache();
+
+// ::endcode
 
 namespace internal
 {
     void Free_ImageFromAssetMap();
 }
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//                       hello_imgui/texture_gpu.h included by hello_imgui.h                                    //
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include <memory>
+
+namespace HelloImGui
+{
+// ::code TextureGpu
+
+// `HelloImGui::TextureGpu`: an opaque RAII handle that owns a GPU texture.
+//
+// `TextureGpu` is the abstract base class for backend-specific GPU texture
+// objects (OpenGL, Metal, Vulkan, DirectX11). The concrete subclasses live
+// inside `internal/` and are created by the factory functions below.
+//
+// Lifetime: the GPU resource is freed when the last `std::shared_ptr<TextureGpu>`
+// reference is dropped — there is no separate `DeleteTexture()` to call.
+//
+// Threading: a live rendering backend (GL/Metal/Vulkan/Dx11) must exist on
+// the current thread when constructing or destroying a `TextureGpu`. In
+// practice this means: only call the factories from the GUI thread, while
+// the application is running (i.e. between `HelloImGui::Run` startup and
+// shutdown). Holding a `TextureGpuPtr` across the application's lifetime
+// boundary is undefined behavior.
+class TextureGpu
+{
+public:
+    int Width = 0;
+    int Height = 0;
+    virtual ImTextureID TextureID() = 0;
+
+    TextureGpu() = default;
+    virtual ~TextureGpu();
+
+    // Backend-specific upload of an HxWx4 RGBA buffer. Internal: prefer
+    // calling the public factory `CreateTextureGpuFromRgbaData` instead.
+    virtual void _impl_StoreTexture(int width, int height, unsigned char* image_data_rgba) = 0;
+};
+
+using TextureGpuPtr = std::shared_ptr<TextureGpu>;
+
+
+// `HelloImGui::CreateTextureGpuFromRgbaData(rgbaData, width, height)`:
+// Upload raw RGBA pixel data to the GPU and return an owning handle.
+//
+// - `rgbaData` must point to `width * height * 4` bytes of 8-bit RGBA pixels
+//   (one byte per channel, row-major, no padding). The caller retains
+//   ownership of `rgbaData`; the buffer is read once during the upload and
+//   not referenced afterwards.
+// - The returned `TextureGpuPtr` owns the GPU resource: when its last
+//   reference drops, the texture is freed automatically.
+// - Returns a null `TextureGpuPtr` if the rendering backend is not
+//   supported or no live backend is available.
+//
+// Threading: must be called from the GUI thread, while a live rendering
+// backend is initialized. Calling it before `HelloImGui::Run` has set up
+// the backend (or after teardown) is undefined behavior.
+TextureGpuPtr CreateTextureGpuFromRgbaData(
+    const unsigned char* rgbaData, int width, int height);
+
+// ::endcode
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -681,25 +741,21 @@ namespace HelloImGui
 
 namespace HelloImGui
 {
-    // @@md#Fonts
+    // ::code Fonts
 
-    // When loading fonts, use
-    //          HelloImGui::LoadFont(..)
-    //      or
-    //      	HelloImGui::LoadDpiResponsiveFont()
+    // Font loading
     //
-    // Use these functions instead of ImGui::GetIO().Fonts->AddFontFromFileTTF(),
-    // because they will automatically adjust the font size to account for HighDPI,
-    // and will help you to get consistent font size across different OSes.
+    // HelloImGui::LoadFont() loads a font from the assets folder, which exists on every platform
+    // (desktop, mobile, browser), where ImGui::GetIO().Fonts->AddFontFromFileTTF() needs a file path.
+    // Its parameters can also merge the font into the previous one, or load its color glyphs.
+    //
+    // Fonts are loaded at their nominal size: the scaling to the screen's DPI is applied at display
+    // time by ImGui (ImGui::GetStyle().FontScaleDpi, set by the runner).
 
     //
     // Font loading parameters: several options are available (color, merging, range, ...)
     struct FontLoadingParams
     {
-        // if true, the font size will be adjusted automatically to account for HighDPI
-        //
-        bool adjustSizeToDpi = true;
-
         // if true, the font will be merged to the last font
         bool mergeToLastFont = false;
 
@@ -716,24 +772,27 @@ namespace HelloImGui
     };
 
 
-    // Loads a font with the specified parameters
+    // Loads a font (from the assets by default), with the loading parameters above
     ImFont* LoadFont(
         const std::string & fontFilename, float fontSize,
         const FontLoadingParams & params = {});
 
+    // Loads a font from the assets, with an ImGui font config
     ImFont* LoadFontTTF(
         const std::string & fontFilename,
         float fontSize,
         ImFontConfig config = ImFontConfig()
     );
 
+    // Loads a font from the assets and merges the icons of Font Awesome into it
+    // (Font Awesome 4 or 6, as set by RunnerParams.callbacks.defaultIconFont)
     ImFont* LoadFontTTF_WithFontAwesomeIcons(
         const std::string & fontFilename,
         float fontSize,
         ImFontConfig configFont = ImFontConfig()
     );
 
-    // @@md
+    // ::endcode
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -760,7 +819,8 @@ namespace HelloImGui
     using ScreenPosition = std::array<int, 2>;
     using ScreenSize = std::array<int, 2>;
 
-    // Note: note related to DPI and high resolution screens:
+    // Screen coordinates and high DPI screens
+    //
     // ScreenPosition and ScreenSize are in "Screen Coordinates":
     // Screen coordinates *might* differ from real pixel on high dpi screens; but this depends on the OS.
     // - For example, on apple a retina screenpixel size 3456x2052 might be seen as 1728x1026 in screen coordinates
@@ -850,7 +910,7 @@ enum class WindowSizeMeasureMode
 
 
 
-// @@md#WindowGeometry
+// ::code WindowGeometry
 //
 // WindowGeometry is a struct that defines the window geometry.
 struct WindowGeometry
@@ -861,6 +921,7 @@ struct WindowGeometry
     // used if fullScreenMode==NoFullScreen and sizeAuto==false. Default=(800, 600)
     // The size will be handled as if it was specified for a 96PPI screen
     // (i.e. a given size will correspond to the same physical size on different screens, whatever their DPI)
+    // In a browser, a popup window (opened by window.open) is resized to this size; a tab is not.
     ScreenSize size = DefaultWindowSize;
 
     // If sizeAuto=true, adapt the app window size to the presented widgets.
@@ -930,8 +991,16 @@ struct WindowGeometry
     //  Note: this flag is intended to be used during execution, not at startup
     //  (use sizeAuto at startup).
     bool resizeAppWindowAtNextFrame = false;
+
+    // `followMonitorScale`: _bool_, default=false (experimental, Windows with GLFW only; with SDL, the window keeps
+    //  its size in pixels).
+    //  If true, the window and the GUI follow a change of scale when the window moves to a monitor
+    //  with another scale: Windows resizes the window, and the fonts and the style follow.
+    //  During a drag, the content is redrawn once when the window reaches the other monitor.
+    //  If false, the window keeps its size in pixels.
+    bool followMonitorScale = false;
 };
-// @@md
+// ::endcode
 
 
 // If there is a notch on the iPhone, you should not display inside these insets
@@ -944,7 +1013,7 @@ struct EdgeInsets
 };
 
 
-// @@md#AppWindowParams
+// ::code AppWindowParams
 //
 // AppWindowParams is a struct that defines the application window display params.
 //See https://raw.githubusercontent.com/pthom/hello_imgui/master/src/hello_imgui/doc_src/hello_imgui_diagram.jpg
@@ -973,6 +1042,7 @@ struct AppWindowParams
     // `hidden`: _bool, default = false_. Should the window be hidden.
     // This is taken into account dynamically (you can show/hide the window with this).
     // Full screen windows cannot be hidden.
+    // The environment variable HELLOIMGUI_TEST_HIDDEN_WINDOWS=1 hides every window (for automated tests, screenshots).
     bool hidden = false;
 
     // `topMost`: _bool, default = false_. Should the window stay on top of other windows.
@@ -1044,7 +1114,7 @@ struct AppWindowParams
     // (This API is not stable, as the name suggests, and this is not supported)
     bool repaintDuringResize_GotchaReentrantRepaint = false;
 };
-// @@md
+// ::endcode
 
 }  // namespace HelloImGui
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1054,7 +1124,7 @@ struct AppWindowParams
 
 namespace HelloImGui
 {
-// @@md#DefaultImGuiWindowType
+// ::code DefaultImGuiWindowType
 
 // `DefaultImGuiWindowType` is an enum class that defines whether a full screen background
 // window is provided or not
@@ -1068,10 +1138,10 @@ enum class DefaultImGuiWindowType
     // (except for ImGui's default "debug" window)
     NoDefaultWindow
 };
-// @@md
+// ::endcode
 
 
-// @@md#ImGuiWindowParams
+// ::code ImGuiWindowParams
 
 // `ImGuiWindowParams` is a struct that defines the ImGui inner windows params
 // These settings affect the imgui inner windows inside the application window.
@@ -1191,7 +1261,7 @@ struct ImGuiWindowParams
     ImVec4 backgroundColor = ImVec4(0.f, 0.f, 0.f, 0.f);
 
 };
-// @@md
+// ::endcode
 
 }  // namespace HelloImGui
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1228,7 +1298,7 @@ namespace HelloImGui
 {
 // --------------------------------------------------------------------------------------------------------------------
 
-// @@md#VoidFunction_AnyEventCallback
+// ::code VoidFunction_AnyEventCallback
 
 // VoidFunctionPointer can hold any void(void) function.
 using VoidFunction = std::function<void(void)>;
@@ -1243,12 +1313,16 @@ VoidFunction SequenceFunctions(const VoidFunction& f1, const VoidFunction& f2);
 using AnyEventCallback = std::function<bool(void * backendEvent)>;
 inline AnyEventCallback EmptyEventCallback() {return {}; }
 
-// @@md
+// ConfirmExitCallback can hold any bool(void) function (return true to allow exit).
+using ConfirmExitCallback = std::function<bool(void)>;
+inline ConfirmExitCallback EmptyConfirmExitCallback() { return {}; }
+
+// ::endcode
 
 
 // --------------------------------------------------------------------------------------------------------------------
 
-// @@md#MobileCallbacks
+// ::code MobileCallbacks
 
 // MobileCallbacks is a struct that contains callbacks that are called by the application
 // when running under "Android, iOS and WinRT".
@@ -1276,12 +1350,12 @@ struct MobileCallbacks
     // (before and after entering background or foreground).
     VoidFunction OnResume = EmptyVoidFunction();
 };
-// @@md
+// ::endcode
 
 
 // --------------------------------------------------------------------------------------------------------------------
 
-// @@md#EdgeToolbar
+// ::code EdgeToolbar
 
 // EdgeToolbarType: location of an Edge Toolbar
 enum class EdgeToolbarType
@@ -1316,16 +1390,14 @@ struct EdgeToolbar
 
 std::vector<EdgeToolbarType> AllEdgeToolbarTypes();
 std::string EdgeToolbarTypeName(EdgeToolbarType e);
-// @@md
+// ::endcode
 
 
 // --------------------------------------------------------------------------------------------------------------------
 
-// @@md#DefaultIconFont
+// ::code DefaultIconFont
 
 // HelloImGui can optionally merge an icon font (FontAwesome 4 or 6) to the default font
-// Breaking change in v1.5.0:
-// - the default icon font is now FontAwesome 6, which includes many more icons.
 // - you need to include manually icons_font_awesome_4.h or icons_font_awesome_6.h:
 //     #include "hello_imgui/icons_font_awesome_6.h" or #include "hello_imgui/icons_font_awesome_4.h"
 enum class DefaultIconFont
@@ -1334,12 +1406,66 @@ enum class DefaultIconFont
     FontAwesome4,
     FontAwesome6
 };
-// @@md
+// ::endcode
 
 
 // --------------------------------------------------------------------------------------------------------------------
 
-// @@md#RunnerCallbacks
+// ::code CallbackSlot
+// The slots of RunnerCallbacks where add-ons may add their own callbacks (RunnerCallbacks::AddCallback), beside the
+// app's own function (which a plain assignment replaces).
+enum class CallbackSlot
+{
+    PostInit_AddPlatformBackendCallbacks,
+    PostInit,
+    SetupImGuiConfig,
+    SetupImGuiStyle,
+    RegisterTests,
+    PreNewFrame,
+    PostNewFrame,
+    BeforeImGuiRender,
+    BeforeSwap,
+    AfterSwap,
+    PostRenderDockableWindows,
+    ThemeChanged,
+    BeforeExit,
+    BeforeExit_PostCleanup,
+
+    // Synonyms
+    BeforeGui = PostNewFrame,      // the frame has started (ImGui::NewFrame), nothing is drawn yet
+    AfterGui = BeforeImGuiRender,  // after the whole GUI (menus, windows, status bar), before ImGui::Render
+};
+
+// Where an added callback runs, relative to the slot's own function (the app's).
+// Default: before it in the setup slots and PreNewFrame, after it elsewhere (in reverse order in the exit slots).
+enum class CallbackOrder
+{
+    Default,
+    Before,
+    After,
+};
+
+// The id of an added callback (0: none)
+using CallbackId = ImGuiID;
+// ::endcode
+
+
+// An added callback (internal)
+struct AddedCallback_
+{
+    CallbackId Id = 0;
+    CallbackSlot Slot = CallbackSlot::PostInit;
+    VoidFunction Callback;
+    std::string Owner;
+    CallbackOrder Order = CallbackOrder::Default;
+    bool Once = false;         // CallSoon, CallLater: removed once called
+    int DueFrame = -1;         // CallSoon: the runner's first frame where it may run
+    double DueTime = -1.;      // CallLater: the runner's clock time from which it may run
+};
+struct RunnerCallbacksInternal_;
+
+
+// ::code RunnerCallbacks
 // RunnerCallbacks is a struct that contains the callbacks
 // that are called by the application
 //
@@ -1371,7 +1497,7 @@ struct RunnerCallbacks
     //  Also, remember to call ImGui::SameLine() between items.
     VoidFunction ShowStatus = EmptyVoidFunction();
 
-    // `EdgesToolbars`:
+    // `edgesToolbars`:
     // A dict that contains toolbars that can be placed on the edges of the App window
     std::map<EdgeToolbarType, EdgeToolbar> edgesToolbars;
 
@@ -1398,6 +1524,8 @@ struct RunnerCallbacks
     // `EnqueuePostInit`: Add a function that will be called once after OpenGL
     //  and ImGui are inited, but before the backend callback are initialized.
     //  (this will modify the `PostInit` callback by appending the new callback (using `SequenceFunctions`)
+    //  Note: the function joins the app's own `PostInit`. If the app assigns `PostInit` afterwards, it is lost.
+    //  A library should use `AddCallback(CallbackSlot::PostInit, ...)` instead, which keeps it.
     void EnqueuePostInit(const VoidFunction& callback);
 
     // `LoadAdditionalFonts`: default=_LoadDefaultFont_WithFontAwesome*.
@@ -1430,6 +1558,23 @@ struct RunnerCallbacks
 
     // --------------- Exit sequence callbacks -------------------
 
+    // `ConfirmExit`: Called when the user requests to close the window
+    //  (window close button, Cmd-Q / Alt-F4, or the default App/Quit menu).
+    //  Return true to proceed with the exit, false to cancel it (the app keeps running).
+    //  Use it to confirm quitting (e.g. unsaved changes, or several open documents/tabs).
+    //
+    //  Two ways to use it:
+    //    - Synchronous: pop a native/OS dialog and return the user's answer directly.
+    //    - Deferred (to show a Dear ImGui modal): return false to cancel now, raise a
+    //      flag, open your popup inside ShowGui, and set RunnerParams.appShallExit = true
+    //      yourself once the user confirms there.
+    //
+    //  IMPORTANT: this is called during event polling, *before* ImGui::NewFrame().
+    //  Do NOT call any ImGui function inside it. It is NOT called for programmatic
+    //  exits (setting RunnerParams.appShallExit = true directly is always honored).
+    //  Default: empty -> the exit proceeds immediately (the historical behavior).
+    ConfirmExitCallback ConfirmExit = EmptyConfirmExitCallback();
+
     // `BeforeExit`: You can here add a function that will be called once before exiting
     //  (when OpenGL and ImGui are still inited)
     VoidFunction BeforeExit = EmptyVoidFunction();
@@ -1437,6 +1582,8 @@ struct RunnerCallbacks
     // `EnqueueBeforeExit`: Add a function that will be called once before exiting
     //  (when OpenGL and ImGui are still inited)
     // (this will modify the `BeforeExit` callback by appending the new callback (using `SequenceFunctions`)
+    //  Note: the function joins the app's own `BeforeExit`. If the app assigns `BeforeExit` afterwards, it is lost.
+    //  A library should use `AddCallback(CallbackSlot::BeforeExit, ...)` instead, which keeps it.
     void EnqueueBeforeExit(const VoidFunction& callback);
 
     // `BeforeExit_PostCleanup`: You can here add a function that will be called once
@@ -1460,6 +1607,19 @@ struct RunnerCallbacks
     //  ImGui::Render() (which will also call ImGui::EndFrame()).
     VoidFunction BeforeImGuiRender = EmptyVoidFunction();
 
+    // `BeforeSwap`: You can here add a function that will be called at each frame,
+    //  after the Gui was rendered, but before it is swapped to the screen.
+    //  This is a good place for a full-screen post-process pass over the whole frame
+    //  (for example a color management pass): unlike with AfterSwap, what you draw
+    //  here is still part of the presented frame.
+    //  Note: with OpenGL, Metal and DirectX11, the frame is still open at this point,
+    //   so that you can draw into it. With Vulkan and DirectX12, the command buffer
+    //   was already submitted by then: you would need to submit and synchronize
+    //   your own work.
+    //  Note: this concerns the main window only: the secondary viewport windows
+    //   are rendered after this callback.
+    VoidFunction BeforeSwap = EmptyVoidFunction();
+
     // `AfterSwap`: You can here add a function that will be called at each frame,
     //  after the Gui was rendered and swapped to the screen.
     VoidFunction AfterSwap = EmptyVoidFunction();
@@ -1470,6 +1630,7 @@ struct RunnerCallbacks
     //  behind the Gui. An example use case is if you have a 3D application
     //  like a mesh editor, or game, and just want the Gui to be drawn
     //  on top of that content.
+    //  (Not supported with the Vulkan rendering backend)
     VoidFunction CustomBackground = EmptyVoidFunction();
 
     // `PostRenderDockableWindows`: Fill it with a function that will be called
@@ -1503,8 +1664,44 @@ struct RunnerCallbacks
     //  * These events are currently handled only with SDL backend.
     MobileCallbacks mobileCallbacks;
 #endif
+
+
+    // --------------- Add-on callbacks -------------------
+    // Each slot above (`PostInit`, `BeforeExit`...) holds one function: the app's.
+    // A library or an add-on adds its own functions to a slot with `AddCallback`.
+    // They are kept apart: assigning the slot (`callbacks.PostInit = f`) replaces only the app's function.
+    //
+    // When they run, relative to the app's function (CallbackOrder::Default):
+    //   - in the setup slots and PreNewFrame: before it (the app can use what they set up);
+    //   - in the exit slots: after it, in reverse order of addition (the app first releases what depends on them);
+    //   - in the other slots: after it.
+
+    // `AddCallback`: adds a callback to a slot. `owner` names who added it (e.g. "immapp"), for RemoveCallbacks.
+    CallbackId AddCallback(CallbackSlot slot, const VoidFunction& callback, const std::string& owner = "",
+                           CallbackOrder order = CallbackOrder::Default);
+
+    // `CallSoon`: calls `callback` once, at the first call of `slot` in a frame at least `afterFrames` frames after
+    // this call (0: as soon as possible, this frame if the slot is still to come; 1: the next frame). The slots called
+    // once (PostInit, BeforeExit...) ignore the count. While it waits, the app does not idle.
+    // A font or DPI change goes to CallbackSlot::PreNewFrame (before the frame starts).
+    CallbackId CallSoon(const VoidFunction& callback, int afterFrames = 1,
+                        CallbackSlot slot = CallbackSlot::BeforeGui, const std::string& owner = "");
+
+    // `CallLater`: calls `callback` once, at the first call of `slot` once `seconds` have passed (an idling app wakes
+    // up for it).
+    CallbackId CallLater(const VoidFunction& callback, double seconds,
+                         CallbackSlot slot = CallbackSlot::BeforeGui, const std::string& owner = "");
+
+    // `RemoveCallback`: removes an added callback (a CallSoon or CallLater that has not run yet is canceled)
+    void RemoveCallback(CallbackId id);
+    // `RemoveCallbacks`: removes all the callbacks added by `owner`
+    void RemoveCallbacks(const std::string& owner);
+
+private:
+    std::vector<AddedCallback_> mAddedCallbacks;
+    friend struct RunnerCallbacksInternal_;
 };
-// @@md
+// ::endcode
 
 
 // AppendCallback: legacy synonym for SequenceFunctions
@@ -1521,8 +1718,7 @@ VoidFunction AppendCallback(const VoidFunction& previousCallback, const VoidFunc
 
 namespace HelloImGui
 {
-/**
-@@md#DockingIntro
+/*::md DockingIntro
 
 HelloImGui makes it easy to use dockable windows
  (based on ImGui [docking branch](https://github.com/ocornut/imgui/tree/docking)).
@@ -1533,7 +1729,7 @@ You can define several layouts and switch between them:  each layout which will 
 HelloImGui will then provide a "View" menu with options to show/hide the dockable windows,
  restore the default layout, switch between layouts, etc.
 
-![demo docking](https://traineq.org/ImGuiBundle/HelloImGuiLayout.gif)
+![demo docking](https://imgui-bundle.pages.dev/resources/HelloImGuiLayout.gif)
 
 * Source for this example: https://github.com/pthom/hello_imgui/tree/master/src/hello_imgui_demos/hello_imgui_demodocking
 * [Video explanation on YouTube](https://www.youtube.com/watch?v=XKxmz__F4ow) (5 minutes)
@@ -1577,10 +1773,10 @@ struct DockingParams
 Inside DockingParams, the member `dockingSplits` specifies the layout, and the member `dockableWindows`
  specifies the list of dockable windows, along with their default location, and their code (given by lambdas).
 
- @@md
+*/
 
 
-@@md#DockingExample
+/*::md DockingExample
 
 Below is an example that shows how to instantiate a layout:
 
@@ -1661,7 +1857,6 @@ runnerParams.dockingParams.dockableWindows = CreateDockableWindows();
 HelloImGui::Run(runnerParams);
 ```
 
-@@md
 */
 
 /*****************************************************************************/
@@ -1671,7 +1866,7 @@ HelloImGui::Run(runnerParams);
 using DockSpaceName = std::string;
 
 
-// @@md#DockingSplit
+// ::code DockingSplit
 
 // DockingSplit is a struct that defines the way the docking splits should
 // be applied on the screen in order to create new Dock Spaces.
@@ -1710,11 +1905,11 @@ struct DockingSplit
                  ImGuiDockNodeFlags nodeFlags_ = ImGuiDockNodeFlags_None)
         : initialDock(initialDock_), newDock(newDock_), direction(direction_), ratio(ratio_), nodeFlags(nodeFlags_) {}
 };
-// @@md
+// ::endcode
 
 
 
-// @@md#DockableWindow
+// ::code DockableWindow
 
 // DockableWindow is a struct that represents a window that can be docked.
 struct DockableWindow
@@ -1803,7 +1998,7 @@ struct DockableWindow
           canBeClosed(canBeClosed_) {}
 
 };
-// @@md
+// ::endcode
 
 
 enum class DockingLayoutCondition
@@ -1814,7 +2009,7 @@ enum class DockingLayoutCondition
 };
 
 
-// @@md#DockingParams
+// ::code DockingParams
 
 // DockingParams contains all the settings concerning the docking:
 //     - list of splits
@@ -1878,7 +2073,7 @@ struct DockingParams
     // returns the ImGuiID corresponding to the dockspace with this name
     std::optional<ImGuiID> dockSpaceIdFromName(const std::string& dockSpaceName);
 };
-// @@md
+// ::endcode
 
 } // namespace HelloImGui
 
@@ -1890,7 +2085,7 @@ struct DockingParams
 namespace HelloImGui
 {
 
-// @@md#BackendPointers
+// ::code BackendPointers
 //
 // BackendPointers is a struct that contains optional pointers to the
 // backend implementations (for SDL and GLFW).
@@ -1918,7 +2113,7 @@ struct BackendPointers
     //  Only filled if the backend is SDL (or emscripten + sdl)
     void* sdlGlContext   = nullptr; /* SDL_GLContext  */
 };
-// @@md
+// ::endcode
 
 }  // namespace HelloImGui
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1931,7 +2126,7 @@ namespace HelloImGui
 {
 
 
-// @@md#RemoteParams
+// ::code RemoteParams
 
 // RemoteParams is a struct that contains the settings for displaying the application on a remote device.
 // using https://github.com/sammyfreg/netImgui
@@ -1962,7 +2157,7 @@ struct RemoteParams
     bool transmitWindowSize = false;
 };
 
-// @@md
+// ::endcode
 
 
 }  // namespace HelloImGui
@@ -1974,7 +2169,7 @@ namespace HelloImGui
 {
 // --------------------------------------------------------------------------------------------------------------------
 
-// @@md#OpenGlOptions
+// ::code OpenGlOptions
 
 // OpenGlOptions contains advanced options used at the startup of OpenGL.
 // These parameters are reserved for advanced users.
@@ -2028,20 +2223,21 @@ struct OpenGlOptions
     //     - 16: optimal if using imgui-node-editor and you want to render very small text when unzooming
     std::optional<int> AntiAliasingSamples =  std::nullopt;
 };
-// @@md
+// ::endcode
 
 
-// @@md#RendererBackendOptions
+// ::code RendererBackendOptions
 
 // `bool hasEdrSupport()`:
 // Check whether extended dynamic range (EDR), i.e. the ability to reproduce
 // intensities exceeding the standard dynamic range from 0.0-1.0, is supported.
 //
-// To leverage EDR support, you need to set `floatBuffer=true` in `RendererBackendOptions`.
-// Only the macOS Metal backend currently supports this.
+// To leverage EDR support, you need to set `requestFloatBuffer=true` in `RendererBackendOptions`.
 //
 // This currently returns false on all backends except Metal, where it checks whether
 // this is supported on the current displays.
+// On the other backends, a display's capabilities can only be queried once a window exists,
+// which is too late here: set `requestFloatBuffer=true` and read it back instead (see below).
 bool hasEdrSupport();
 
 
@@ -2050,9 +2246,17 @@ bool hasEdrSupport();
 struct RendererBackendOptions
 {
     // `requestFloatBuffer`:
-    // Set to true to request a floating-point framebuffer.
-    // Only available on Metal, if your display supports it.
+    // Set to true to request a floating-point framebuffer (required for HDR/EDR output).
+    // Only available on Metal, and on OpenGL3 + Glfw if your version of Glfw defines
+    // GLFW_FLOATBUFFER (it is ignored otherwise). Ignored by the other rendering backends.
     // Before setting this to true, first check `hasEdrSupport()`
+    // Note: HelloImGui sets this back to false if the request could not be satisfied, so you
+    // can read it back once Run() has created the window, to know what you actually got.
+    // Note: on macOS, EDR output requires the Metal backend: even with a floating point
+    // framebuffer, OpenGL surfaces are composited clamped to standard range.
+    //
+    // This is an advanced and experimental option: HDR display support is still evolving in the
+    // operating systems, in Glfw and in Wayland, so its behavior may have to change in the future.
     bool requestFloatBuffer = false;
 
     // `openGlOptions`:
@@ -2061,14 +2265,13 @@ struct RendererBackendOptions
 };
 
 
-// Note:
-// If using Metal, Vulkan or DirectX, you can find interesting pointers inside:
+// Metal, Vulkan and DirectX: the pointers to their objects are in the internal headers
 //     src/hello_imgui/internal/backend_impls/rendering_metal.h
 //     src/hello_imgui/internal/backend_impls/rendering_vulkan.h
 //     src/hello_imgui/internal/backend_impls/rendering_dx11.h
 //     src/hello_imgui/internal/backend_impls/rendering_dx12.h
 
-// @@md
+// ::endcode
 
 
 // (Private structure, not part of the public API)
@@ -2088,13 +2291,14 @@ struct OpenGlOptionsFilled_
 //                       hello_imgui/runner_params.h continued                                                  //
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+#include "imgui_touch/imgui_touch.h"  // ImGuiTouchConfig
 
 namespace HelloImGui
 {
 
 // --------------------------------------------------------------------------------------------------------------------
 
-// @@md#PlatformBackendType
+// ::code PlatformBackendType
 
 // You can select the platform backend type (SDL, GLFW) and the rendering backend type
 // via RunnerParams.platformBackendType and RunnerParams.renderingBackendType.
@@ -2122,14 +2326,14 @@ enum class RendererBackendType
     Null
 };
 
-// @@md
+// ::endcode
 
 std::string PlatformBackendTypeToString(PlatformBackendType platformBackendType);
 std::string RendererBackendTypeToString(RendererBackendType rendererBackendType);
 
 // --------------------------------------------------------------------------------------------------------------------
 
-// @@md#IniFolderType
+// ::code IniFolderType
 
 // IniFolderType is an enum which describes where is the base path to store
 // the ini file for the application settings.
@@ -2183,11 +2387,11 @@ enum class IniFolderType
 // Returns the path corresponding to the given IniFolderType
 std::string IniFolderLocation(IniFolderType iniFolderType);
 
-// @@md
+// ::endcode
 
 // --------------------------------------------------------------------------------------------------------------------
 
-// @@md#FpsIdling
+// ::code FpsIdling
 
 // FpsIdlingMode is an enum that describes the different modes of idling
 // when rendering the GUI.
@@ -2232,8 +2436,12 @@ struct FpsIdling
     // When the application is idling (no user interaction detected), its FPS
     // will be reduced to this value in order to save CPU and GPU resources.
     //
-    // For animated or real-time widgets (e.g., live video), you may need a
-    // higher idle refresh rate, or even disable idling entirely.
+    // Content that changes on its own (an animation, a live image, a plot of
+    // varying data) keeps the full speed while it changes: call
+    // HelloImGui::SetItemIsLive() after its widget, or HelloImGui::RequestRefresh().
+    //
+    // In a browser, frames come at the display's rate: the idle frame rate is the
+    // nearest one it allows (on a 60 Hz display: 30, 20, 15...).
     //
     // Set fpsIdle = 0.f for maximum refresh speed during idling.
     float fpsIdle = 9.f;
@@ -2283,7 +2491,7 @@ struct FpsIdling
     // If true, rendering is synchronized with the monitor refresh rate (commonly
     // known as *VSync*). This limits the frame rate to the display frequency
     // (e.g., 60 Hz, 120 Hz) and prevents unnecessary CPU/GPU load.
-    // *Only implemented with OpenGL*
+    // *Only implemented with OpenGL and Vulkan*
     //
     // If false, rendering runs as fast as possible, or is limited by `fpsMax`.
     // This is useful for benchmarking, offscreen rendering, or Jupyter/async workflows.
@@ -2309,11 +2517,11 @@ struct FpsIdling
     //   - The lower (stricter) limit dominates.
     float fpsMax = 0.f;
 };
-// @@md
+// ::endcode
 
 // --------------------------------------------------------------------------------------------------------------------
 
-// @@md#RunnerParams
+// ::code RunnerParams
 
 // RunnerParams contains the settings and callbacks needed to run an application.
 //
@@ -2444,14 +2652,32 @@ struct RunnerParams
     // (only used on emscripten: 0 stands for "let the app or the browser decide")
     int emscripten_fps = 0;
 
+    // `touchConfig`: _ImGuiTouchConfig (from imgui_touch)_.
+    // The touch layer, as on a phone: the swipe (a finger drags the content, with inertia and a bounce), the long
+    // press as a right click, thin scroll bars, the pinch (the font scales). See ImGuiTouchConfig in imgui_touch.h.
+    // To try the swipe with a mouse, set its scroll mode to Always (C++: `ImGuiTouchScrollMode_Always`,
+    // Python: `imgui_touch.ScrollMode_.always`).
+    // Applied when it changes (a change through ImGuiTouch::GetConfig() then stays).
+    ImGuiTouchConfig touchConfig;
+
+    // `wheelSession`: _bool, default = true_.
+    // The mouse wheel stays with the window it scrolls, as in a browser: a page scrolled with the wheel keeps
+    // scrolling when a plot or an image passes under the mouse, and the plot does not zoom; a wheel that starts on
+    // the plot zooms it. The page lets go of the wheel when the mouse moves, or 0.7 s after its last wheel event.
+    // A widget that reads io.MouseWheel itself claims the wheel while hovered, as ImPlot and ImmVision do:
+    //     if (ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY)) zoom *= powf(1.1f, ImGui::GetIO().MouseWheel);
+    // Without the claim, in a page that scrolls, the widget never sees the wheel.
+    // false: Dear ImGui's own behavior (a plot that arrives under the mouse takes the wheel).
+    bool wheelSession = true;
+
     #ifdef HELLOIMGUI_WITH_REMOTE_DISPLAY
     RemoteParams remoteParams; // Parameters for Remote display (experimental, unsupported)
     #endif
 };
-// @@md
+// ::endcode
 
 
-// @@md#IniIniSettingsLocation
+// ::code IniIniSettingsLocation
 
 // IniSettingsLocation returns the path to the ini file for the application settings.
 std::optional<std::string> IniSettingsLocation(const RunnerParams& runnerParams);
@@ -2462,11 +2688,11 @@ bool HasIniSettings(const RunnerParams& runnerParams);
 // DeleteIniSettings deletes the ini file for the application settings.
 void DeleteIniSettings(const RunnerParams& runnerParams);
 
-// @@md
+// ::endcode
 
 // --------------------------------------------------------------------------------------------------------------------
 
-// @@md#SimpleRunnerParams
+// ::code SimpleRunnerParams
 
 // SimpleRunnerParams is a struct that contains simpler params adapted for simple use cases.
 //For example, this is sufficient to run an application:
@@ -2528,7 +2754,7 @@ struct SimpleRunnerParams
 
     RunnerParams ToRunnerParams() const;
 };
-// @@md
+// ::endcode
 
 }  // namespace HelloImGui
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2545,7 +2771,7 @@ namespace HelloImGui
 
     void EndGroupColumn();   // calls ImGui::EndGroup() + ImGui::SameLine()
 
-    // @@md#WidgetWithResizeHandle
+    // ::code WidgetWithResizeHandle
 
     // WidgetWithResizeHandle: adds a resize handle to a widget
     // Example usage with ImPlot:
@@ -2569,12 +2795,12 @@ namespace HelloImGui
         std::optional<VoidFunction> onItemHovered = std::nullopt
         );
 
-    // @@md
+    // ::endcode
 
 
     // --------------------------------------------------------------------------------------------
 
-    // @@md#InputTextResizable
+    // ::code InputTextResizable
 
     // `InputTextResizable`: displays a resizable text input widget
     //
@@ -2628,7 +2854,7 @@ namespace HelloImGui
     std::string InputTextDataToString(const InputTextData& data);
     InputTextData InputTextDataFromString(const std::string& str);
 
-    // @@md
+    // ::endcode
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2647,7 +2873,6 @@ namespace HelloImGui
     #endif
      // Let SDL redefine main under iOS
     #ifdef HELLOIMGUI_IOS
-        #include <SDL.h>
     #endif
 #endif
 
@@ -2658,8 +2883,7 @@ namespace HelloImGui
 {
 
 // =========================== HelloImGui::Run ==================================
-/**
-@@md#HelloImGui::Run
+/*::md HelloImGui::Run
 
 __HelloImGui::Run()__ will run an application with a single call.
 
@@ -2679,7 +2903,6 @@ the elements in the `RunnerParams` struct, or in the simpler  `SimpleRunnerParam
 
 __HelloImGui::GetRunnerParams()__  will return the runnerParams of the current application.
 
-@@md
 */
 
 // `HelloImGui::Run(RunnerParams &)`: full signature, the most customizable version.
@@ -2702,7 +2925,7 @@ void Run(
 );
 
 // =========================== HelloImGui::ManualRender ==================================
-// @@md#HelloImGui::ManualRender
+// ::code HelloImGui::ManualRender
 
 namespace ManualRender
 {
@@ -2775,12 +2998,12 @@ namespace ManualRender
     void TearDown();
 } // namespace ManualRender
 
-// @@md
+// ::endcode
 
 
 // ============================== Utility functions ===============================
 
-// @@md#UtilityFunctions
+// ::code UtilityFunctions
 
 // `GetRunnerParams()`:  a convenience function that will return the runnerParams
 // of the current application
@@ -2788,6 +3011,57 @@ namespace ManualRender
 
 // `IsUsingHelloImGui()`: returns true if the application is using HelloImGui
     bool IsUsingHelloImGui();
+
+// `InitGlLoader()`: initializes HelloImGui's OpenGL function loader (GLAD).
+//  Required ONLY when using HelloImGui's image / texture helpers
+//  (`ImageAndSizeFromAsset`, `CreateTextureGpuFromRgbaData`, anything that
+//  uploads to a `TextureGpuOpenGl`) OUTSIDE a `HelloImGui::Run()` context.
+//  Inside `Run()`, the loader is initialized automatically.
+//
+//  Typical use case: hosting `imgui_md` in a pure GLFW + PyOpenGL Python
+//  backend, or in a vanilla Dear ImGui glfw+opengl3 C++ app.
+//
+//  Preconditions:
+//   - A GL context must be current (created by your own GLFW/SDL2/etc).
+//   - HelloImGui must be compiled with HELLOIMGUI_USE_GLFW3 or HELLOIMGUI_USE_SDL2.
+//
+//  Returns true on success, false if no supported platform backend was
+//  compiled in. Idempotent: safe to call repeatedly.
+//
+//  Note: only the OpenGL3 standalone path is supported. Metal, Vulkan and
+//  DirectX11/12 require device handles that HelloImGui's runner would
+//  normally create — they are not usable outside `Run()`.
+    bool InitGlLoader();
+
+// `SetTapOpensUrl(rectMin, rectMax, url)`: in the browser, a tap or a click on this rectangle (screen coordinates)
+//  opens the url in a new tab, whatever the browser and the pointer. Call it each frame while the button or the link
+//  is shown (several rectangles per frame: the links of a text). Returns true when the page takes the link: the
+//  caller then does nothing on the click. False outside the browser: the caller opens the url itself on the click.
+//  (imgui_touch's ImGuiTouch::SetRectOpensUrl: the page opens the tab from inside the tap's own handler, the only place
+//  every browser allows one; ImGui sees the click two frames later, too late for WebKit.)
+    bool SetTapOpensUrl(ImVec2 rectMin, ImVec2 rectMax, const std::string& url);
+
+// `SetItemTakesTouchDrags(longPressIsRightClick = true)`: call it right after a widget that is dragged (a plot, a node
+//  editor, a canvas). On a touch screen, a press on it goes to the widget at once, without the hold, even in a window
+//  that scrolls: its drags move the widget's content, in any direction (a swipe that starts on it does not scroll the
+//  window). A finger still on it for half a second, then lifted, is a right click (its context menu), unless
+//  longPressIsRightClick is false (a piano key, a fire button: a finger held still then lifted is no right click).
+    void SetItemTakesTouchDrags(bool longPressIsRightClick = true);
+
+// `SetItemIsLive(live = true)`: call it right after a widget whose content changes on its own (an animation, a live
+//  image, a plot of varying data), at each frame: while it is live and visible, the app does not idle (see
+//  RunnerParams.fpsIdling).
+    void SetItemIsLive(bool live = true);
+
+// `RequestRefresh()`: the next frame comes at full speed, even without user input: the app does not idle. Callable
+//  from any thread: call it when new data arrives (a camera, a socket), or at each frame while something that is no
+//  widget moves (a background, a drawing).
+    void RequestRefresh();
+
+// `PrefersReducedMotion()`: true when the system asks for less motion: "Reduce motion" on macOS and iOS, "Show
+//  animations in Windows" turned off, a browser's prefers-reduced-motion. An application can then skip its animations
+//  (a scroll, a transition). False where the system has no such setting (Linux, Android).
+    bool PrefersReducedMotion();
 
 // `FrameRate(durationForMean = 0.5)`: Returns the current FrameRate.
 //  May differ from ImGui::GetIO().FrameRate, since one can choose the duration
@@ -2818,12 +3092,12 @@ void ChangeWindowSize(const ScreenSize &windowSize);
 // (useful if you want to change the window size during execution)
 void UseWindowFullMonitorWorkArea();
 
-// @@md
+// ::endcode
 
 
 // ============================== Layout Utils =============================
 
-// @@md#HelloImGui::Layouts
+// ::code HelloImGui::Layouts
 
 // In advanced cases when several layouts are available, you can switch between layouts.
 // See demo inside
@@ -2847,12 +3121,12 @@ void AddDockableWindow(const DockableWindow& dockableWindow, bool forceDockspace
 // (dockableWindowName is the label of the window, as provided in the DockableWindow struct)
 void RemoveDockableWindow(const std::string& dockableWindowName);
 
-// @@md
+// ::endcode
 
 
 // ============================== User prefs Utils =============================
 
-// @@md#HelloImGui::UserPref
+// ::code HelloImGui::UserPref
 
 // You may store additional user settings in the application settings.
 // This is provided as a convenience only, and it is not intended to store large
@@ -2860,18 +3134,40 @@ void RemoveDockableWindow(const std::string& dockableWindowName);
 
 // `SaveUserPref(string userPrefName, string userPrefContent)`:
 //  Shall be called in the callback runnerParams.callbacks.BeforeExit
+//  On the web, the user prefs live in memory, like the ini file: a reload loses them. For a value that the user
+//  should find again at the next visit, use SaveLastingPref (below).
 void        SaveUserPref(const std::string& userPrefName, const std::string& userPrefContent);
 
 // `string LoadUserPref(string& userPrefName)`
 //  Shall be called in the callback runnerParams.callbacks.PostInit
 std::string LoadUserPref(const std::string& userPrefName);
-// @@md
+// ::endcode
+
+
+// ::code HelloImGui::LastingPref
+
+// Lasting prefs: small values that survive a reset of the settings (iniClearPreviousSettings, DeleteIniSettings).
+// They are stored apart from the ini file:
+//   - on the desktop, in "<ini name>_lasting.ini", next to the ini file (e.g. "My_App_lasting.ini");
+//   - on the web, in the browser's localStorage, with the key "<ini name>/<prefName>"
+//     (the ini file lives in memory there, and a reload loses it).
+// Nothing is stored when iniDisable is set.
+// Use them for choices that the user sees and can change back (a language, a zoom), never for the layout.
+
+// `SaveLastingPref(string prefName, string prefContent)`:
+//  Call it when the value changes: on the web, BeforeExit does not run when a tab closes.
+void        SaveLastingPref(const std::string& prefName, const std::string& prefContent);
+
+// `string LoadLastingPref(string prefName)`:
+//  Returns "" if the pref was never saved. Call it in PostInit, or later: after its first read, it is cheap
+//  enough to call at each frame (so that several views of an app can share a pref).
+std::string LoadLastingPref(const std::string& prefName);
+// ::endcode
 
 
 // ============================== Menus defaults =============================
 
-/**
-@@md#MenuIntro
+/*::md MenuIntro
 
 Hello ImGui provides a default menu and status bar, which you can customize by using the params:
         `RunnerParams.imGuiWindowParams.` `showMenuBar` / `showMenu_App` / `showMenu_View`
@@ -2881,9 +3177,8 @@ If you want to fully customize the menu:
 * implement the callback `RunnerParams.callbacks.ShowMenus`:
   it can optionally call `ShowViewMenu` and `ShowAppMenu` (see below).
 
-@@md
 */
-// @@md#MenuFunctions
+// ::code MenuFunctions
 
 // `ShowViewMenu(RunnerParams & runnerParams)`:
 // shows the View menu (where you can select the layout and docked windows visibility
@@ -2892,6 +3187,6 @@ void ShowViewMenu(RunnerParams & runnerParams);
 // `ShowAppMenu(RunnerParams & runnerParams)`:
 // shows the default App menu (including the Quit item)
 void ShowAppMenu(RunnerParams & runnerParams);
-// @@md
+// ::endcode
 
 }

@@ -1,13 +1,21 @@
 # -*- coding: utf-8 -*-
 from __future__ import absolute_import
 
+# Workaround for PyOpenGL 3.1.6+ on Wayland: GLFW uses X11/XWayland but PyOpenGL
+# defaults to Wayland EGL, causing a context mismatch. Force the X11 backend.
+# Must be set before any `import OpenGL` happens (the import below pulls it in).
+# See https://github.com/pthom/imgui_bundle/issues/321
+import os
+if os.getenv("XDG_SESSION_TYPE") == "wayland" and not os.getenv("PYOPENGL_PLATFORM"):
+    os.environ["PYOPENGL_PLATFORM"] = "x11"
+
 from imgui_bundle import imgui
 import glfw  # pip install glfw
 
 from imgui_bundle.python_backends import compute_fb_scale
 from .opengl_backend_programmable import ProgrammablePipelineRenderer
 
-from typing import Dict
+from typing import Dict, Any
 
 GlfwKey = int
 
@@ -15,7 +23,7 @@ GlfwKey = int
 class GlfwRenderer(ProgrammablePipelineRenderer):
     key_map: Dict[GlfwKey, imgui.Key]
 
-    def __init__(self, window, attach_callbacks: bool = True):
+    def __init__(self, window: Any, attach_callbacks: bool = True) -> None:
         super(GlfwRenderer, self).__init__()
         self.window = window
 
@@ -27,11 +35,11 @@ class GlfwRenderer(ProgrammablePipelineRenderer):
             glfw.set_char_callback(self.window, self.char_callback)
             glfw.set_scroll_callback(self.window, self.scroll_callback)
 
-        self.io.display_size = glfw.get_framebuffer_size(self.window)
+        self.io.display_size = imgui.ImVec2(*glfw.get_framebuffer_size(self.window))
 
         def get_clipboard_text(_ctx: imgui.internal.Context) -> str:
             s = glfw.get_clipboard_string(self.window)
-            return s.decode()
+            return s.decode()  # type: ignore
 
         def set_clipboard_text(_ctx: imgui.internal.Context, text: str) -> None:
             glfw.set_clipboard_string(self.window, text)
@@ -173,7 +181,7 @@ class GlfwRenderer(ProgrammablePipelineRenderer):
         # Application Keys
         key_map[glfw.KEY_MENU] = imgui.Key.menu
 
-    def keyboard_callback(self, window, glfw_key: int, scancode, action, mods):
+    def keyboard_callback(self, window, glfw_key: int, scancode, action, mods) -> None:  # type: ignore
         # perf: local for faster access
         io = self.io
         if glfw_key not in self.key_map:
@@ -199,7 +207,7 @@ class GlfwRenderer(ProgrammablePipelineRenderer):
             io.add_input_character(char)
 
     def resize_callback(self, window, width, height):
-        self.io.display_size = width, height
+        self.io.display_size = imgui.ImVec2(width, height)
 
     def mouse_callback(self, *args, **kwargs):
         if glfw.get_window_attrib(self.window, glfw.FOCUSED):
@@ -220,8 +228,8 @@ class GlfwRenderer(ProgrammablePipelineRenderer):
         window_size = glfw.get_window_size(self.window)
         fb_size = glfw.get_framebuffer_size(self.window)
 
-        io.display_size = window_size
-        io.display_framebuffer_scale = compute_fb_scale(window_size, fb_size)
+        io.display_size = imgui.ImVec2(*window_size)
+        io.display_framebuffer_scale = imgui.ImVec2(*compute_fb_scale(window_size, fb_size))
         io.delta_time = 1.0 / 60
 
         current_time = glfw.get_time()

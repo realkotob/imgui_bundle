@@ -24,6 +24,14 @@ function(add_imgui imgui_dir)
         # For python bindings we add opengl2 and/or opengl3 backends, unless disabled
         if (IMGUI_BUNDLE_BUILD_PYTHON AND NOT IMGUI_BUNDLE_PYTHON_DISABLE_OPENGL2)
             target_sources(imgui PRIVATE ${imgui_dir}/backends/imgui_impl_opengl2.cpp ${imgui_dir}/backends/imgui_impl_opengl2.h)
+            if (UNIX AND NOT APPLE AND NOT EMSCRIPTEN)
+                # imgui_impl_opengl2 calls GL functions directly (no runtime loader), so imgui
+                # must declare the GL link dependency itself: this places libGL after libimgui.a
+                # in the link line, otherwise linkers defaulting to --as-needed (e.g. Alpine)
+                # drop libGL and leave gl* symbols unresolved.
+                find_package(OpenGL REQUIRED)
+                target_link_libraries(imgui PUBLIC OpenGL::GL)
+            endif()
         endif()
         if (IMGUI_BUNDLE_BUILD_PYTHON AND NOT IMGUI_BUNDLE_PYTHON_DISABLE_OPENGL3)
             target_sources(imgui PRIVATE ${imgui_dir}/backends/imgui_impl_opengl3.cpp ${imgui_dir}/backends/imgui_impl_opengl3.h)
@@ -35,7 +43,10 @@ function(add_imgui imgui_dir)
             $<BUILD_INTERFACE:${HELLOIMGUI_IMGUI_SOURCE_DIR}/misc/cpp>
             $<BUILD_INTERFACE:${HELLOIMGUI_IMGUI_SOURCE_DIR}/misc/freetype>
         )
-        target_compile_definitions(imgui PUBLIC IMGUI_USER_CONFIG="${IMGUI_BUNDLE_CMAKE_PATH}/imgui_bundle_config.h")
+        # IMGUI_USER_CONFIG: absolute path in the build tree; from an install, the header
+        # sits at the root of include/ and is found via the include path
+        target_compile_definitions(imgui PUBLIC
+            "IMGUI_USER_CONFIG=\"$<BUILD_INTERFACE:${IMGUI_BUNDLE_CMAKE_PATH}/imgui_bundle_config.h>$<INSTALL_INTERFACE:imgui_bundle_config.h>\"")
         lg_disable_warning_exception_in_destructor(imgui)
         if(PROJECT_IS_TOP_LEVEL AND NOT SKBUILD)
             install(TARGETS imgui DESTINATION lib)

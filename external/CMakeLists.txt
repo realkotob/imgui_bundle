@@ -117,6 +117,9 @@ if(IMGUI_BUNDLE_WITH_IMPLOT)
     target_compile_definitions(implot PRIVATE "IMPLOT_CUSTOM_NUMERIC_TYPES=(signed char)(unsigned char)(signed short)(unsigned short)(signed int)(unsigned int)(signed long)(unsigned long)(signed long long)(unsigned long long)(float)(double)(long double)")
     _target_force_include(implot ${IMGUI_BUNDLE_CMAKE_PATH}/imgui_bundle_config.h)
     lg_disable_warning_exception_in_destructor(implot)
+    if(MSVC)
+        target_compile_options(implot PRIVATE /bigobj)
+    endif()
     target_compile_definitions(imgui_bundle INTERFACE IMGUI_BUNDLE_WITH_IMPLOT)
     set(IMGUI_BUNDLE_WITH_IMPLOT ON CACHE INTERNAL "" FORCE)
 endif()
@@ -149,6 +152,14 @@ if(IMGUI_BUNDLE_WITH_IMGUI_NODE_EDITOR)
         target_compile_definitions(imgui_node_editor PRIVATE IMGUI_BUNDLE_DISABLE_IMMAPP)
     endif()
 
+    # Handwritten wrappers, only needed by the python bindings
+    if (IMGUI_BUNDLE_BUILD_PYTHON)
+        target_sources(imgui_node_editor PRIVATE
+            imgui-node-editor/imgui_node_editor_pywrappers/imgui_node_editor_pywrappers.cpp
+            imgui-node-editor/imgui_node_editor_pywrappers/imgui_node_editor_pywrappers.h
+        )
+    endif()
+
     target_compile_definitions(imgui_bundle INTERFACE IMGUI_BUNDLE_WITH_IMGUI_NODE_EDITOR)
     set(IMGUI_BUNDLE_WITH_IMGUI_NODE_EDITOR ON CACHE INTERNAL "" FORCE)
 endif()
@@ -179,7 +190,15 @@ endif()
 if(IMGUI_BUNDLE_WITH_IMGUIZMO)
     add_simple_external_library_with_sources(imguizmo ImGuizmo)
     add_additional_sources_to_external_library(imguizmo ImGuizmo ImGuizmoPure)
-
+    add_additional_sources_to_external_library(imguizmo ImGuizmo ImGuizmo/src)
+    target_include_directories(imguizmo PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/ImGuizmo/ImGuizmo/src>)
+    if(IMGUI_BUNDLE_INSTALL_CPP)
+        # In-tree, ImGuizmo/src is an include dir (#include "ImGuizmo.h"): keep the same include paths from an install
+        file(GLOB imguizmo_headers ${CMAKE_CURRENT_SOURCE_DIR}/ImGuizmo/ImGuizmo/src/*.h)
+        install(FILES ${imguizmo_headers} DESTINATION include)
+        file(GLOB imguizmo_pure_headers ${CMAKE_CURRENT_SOURCE_DIR}/ImGuizmo/ImGuizmoPure/*.h)
+        install(FILES ${imguizmo_pure_headers} DESTINATION include/ImGuizmoPure)
+    endif()
     target_compile_definitions(imgui_bundle INTERFACE IMGUI_BUNDLE_WITH_IMGUIZMO)
     set(IMGUI_BUNDLE_WITH_IMGUIZMO ON CACHE INTERNAL "" FORCE)
 endif()
@@ -238,6 +257,10 @@ if(IMGUI_BUNDLE_WITH_NANOVG)
     add_simple_external_library(nvg_imgui nanovg)
     target_link_libraries(nvg_imgui PUBLIC nanovg hello_imgui)
     file(GLOB_RECURSE nvg_imgui_sources nanovg/nvg_imgui/*.cpp nanovg/nvg_imgui/*.h)
+    if(IMGUI_BUNDLE_INSTALL_CPP)
+        file(GLOB nvg_imgui_headers nanovg/nvg_imgui/*.h)
+        install(FILES ${nvg_imgui_headers} DESTINATION include/nvg_imgui)
+    endif()
     if (HELLOIMGUI_HAS_METAL)
         set(nvg_imgui_sources ${nvg_imgui_sources}
             nanovg/nvg_imgui/nvg_mtl_hello_imgui.mm
@@ -282,67 +305,105 @@ endif()
 # Build ImguiColorTextEdit
 add_subdirectory(ImGuiColorTextEdit)
 
-# Build imgui_md (requires hello_imgui and immapp for the wrapper)
-if(IMGUI_BUNDLE_WITH_IMGUI_MD AND IMGUI_BUNDLE_WITH_HELLO_IMGUI)
-    add_simple_external_library(imgui_md imgui_md)
-    target_sources(imgui_md PRIVATE
-        imgui_md/imgui_md/imgui_md.cpp
-        imgui_md/imgui_md/imgui_md.h
-        imgui_md/md4c/src/md4c.c
-        imgui_md/md4c/src/md4c.h
-        imgui_md/imgui_md_wrapper/imgui_md_wrapper.cpp
-        imgui_md/imgui_md_wrapper/imgui_md_wrapper.h
-    )
-    if(APPLE)
-        # warning: 'OFF_MAX' macro redefined
-        # MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/limits.h:140:9: #define OFF_MAX         LLONG_MAX
-        set_source_files_properties(imgui_md/md4c/src/md4c.c PROPERTIES COMPILE_OPTIONS "-Wno-macro-redefined")
+# Build imgui_rich_md (the bundle's host, assets, FreeType and stb_image come from hello_imgui)
+if(IMGUI_BUNDLE_WITH_IMGUI_RICH_MD AND IMGUI_BUNDLE_WITH_HELLO_IMGUI)
+    # The markdown stack is imgui_rich_md (external/imgui_rich_md, target imgui_rich_md). The bundle sets its
+    # options and dependency dirs, then adds its host (assets, textures, fonts through HelloImGui), the
+    # MicroTeX Level 2 adapter (formula textures on HelloImGui::TextureGpu), and the historical include paths.
+    option(IMGUI_RICHMD_WITH_CODE_EDITOR "Code blocks with syntax highlighting in markdown (ImGuiColorTextEdit)" ON)
+    # IMGUI_RICHMD_WITH_LATEX is derived from the bundle-level IMGUI_BUNDLE_WITH_MICROTEX option, and needs FreeType
+    if(DEFINED IMGUI_BUNDLE_WITH_MICROTEX AND IMGUI_BUNDLE_WITH_MICROTEX AND HELLOIMGUI_USE_FREETYPE)
+        set(_IMGUI_RICHMD_LATEX_DEFAULT ON)
+    else()
+        set(_IMGUI_RICHMD_LATEX_DEFAULT OFF)
     endif()
-    target_include_directories(imgui_md PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/imgui_md/md4c/src>)
-    target_include_directories(imgui_md PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/imgui_md/imgui_md_wrapper>)
-    target_link_libraries(imgui_md PUBLIC hello_imgui imgui_color_text_edit fplus immapp)
-    if(EMSCRIPTEN)
-        target_link_options(imgui_md PUBLIC -sFETCH)
+    option(IMGUI_RICHMD_WITH_LATEX "Enable native LaTeX rendering in markdown (via MicroTeX)" ${_IMGUI_RICHMD_LATEX_DEFAULT})
+    if(IMGUI_RICHMD_WITH_LATEX AND NOT HELLOIMGUI_USE_FREETYPE)
+        message(FATAL_ERROR "IMGUI_RICHMD_WITH_LATEX requires FreeType (normally provided by HelloImGui). "
+                            "Either enable HELLOIMGUI_USE_FREETYPE or set IMGUI_RICHMD_WITH_LATEX=OFF.")
     endif()
-
-    # URL image download for C++ desktop (using system libcurl)
-    if(EMSCRIPTEN OR IOS OR ANDROID OR IMGUI_BUNDLE_BUILD_PYTHON)
+    # URL image download: libcurl on desktop C++, emscripten fetch on the web (not in Pyodide side modules,
+    # where Python installs a JS fetch() callback; -sFETCH would also force a non-PIC library into the link)
+    if(IOS OR ANDROID OR IMGUI_BUNDLE_BUILD_PYTHON AND NOT EMSCRIPTEN)
         set(_IMGUI_MD_DOWNLOAD_DEFAULT OFF)
     else()
         set(_IMGUI_MD_DOWNLOAD_DEFAULT ON)
     endif()
-    option(IMGUI_RICHMD_WITH_DOWNLOAD_IMAGES
-           "Enable URL image download in markdown (requires libcurl)" ${_IMGUI_MD_DOWNLOAD_DEFAULT})
-    if(IMGUI_RICHMD_WITH_DOWNLOAD_IMAGES)
-        find_package(CURL)
-        if(CURL_FOUND)
-            target_sources(imgui_md PRIVATE
-                imgui_md/imgui_md_wrapper/imgui_md_url_download.cpp
-                imgui_md/imgui_md_wrapper/imgui_md_url_download.h
-            )
-            target_link_libraries(imgui_md PRIVATE CURL::libcurl)
-            target_compile_definitions(imgui_md PUBLIC IMGUI_RICHMD_WITH_DOWNLOAD_IMAGES)
-            message(STATUS "imgui_md: URL image download enabled (using system libcurl)")
-        else()
-            message(WARNING
-                "IMGUI_RICHMD_WITH_DOWNLOAD_IMAGES is ON but libcurl was not found. "
-                "URL images in markdown will be disabled. "
-                "Install libcurl: macOS (already present), "
-                "Linux: apt install libcurl4-openssl-dev, "
-                "Windows: vcpkg install curl")
-            set(IMGUI_RICHMD_WITH_DOWNLOAD_IMAGES OFF)
+    option(IMGUI_RICHMD_WITH_DOWNLOAD_IMAGES "Enable URL image download in markdown (requires libcurl)" ${_IMGUI_MD_DOWNLOAD_DEFAULT})
+    if(IMGUI_BUNDLE_BUILD_PYODIDE)
+        set(IMGUI_RICHMD_EMSCRIPTEN_FETCH OFF)
+        set(IMGUI_RICHMD_WASM_EXCEPTIONS OFF)  # the side module already builds with exceptions on
+    endif()
+    option(IMGUI_RICHMD_EMBED_ASSETS "Embed the markdown fonts and images in the imgui_rich_md library (the bundle serves them from its assets folder)" OFF)
+    set(IMGUI_RICHMD_STB_IMAGE_IMPLEMENTATION OFF)  # provided by HelloImGui
+    set(IMGUI_RICHMD_MICROTEX_DIR ${CMAKE_CURRENT_LIST_DIR}/imgui_microtex/MicroTeX)
+    set(IMGUI_RICHMD_INSTALL ${IMGUI_BUNDLE_INSTALL_CPP})
+    add_subdirectory(imgui_rich_md/imgui_rich_md)
+
+    # The bundle's host, include shims and bindings (external/imgui_rich_md/{hosts,compat,bindings}), the MicroTeX
+    # texture adapter (external/imgui_microtex); the former target names stay as aliases
+    add_library(imgui_md ALIAS imgui_rich_md)
+    target_sources(imgui_rich_md PRIVATE imgui_rich_md/hosts/hello_imgui_host.cpp)
+    target_compile_definitions(imgui_rich_md PRIVATE IMGUI_RICHMD_HOST_HELLO_IMGUI)
+    target_include_directories(imgui_rich_md PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/imgui_rich_md/compat>)  # imgui_md_wrapper/*.h
+    target_link_libraries(imgui_rich_md PUBLIC hello_imgui)
+    target_link_libraries(imgui_bundle INTERFACE imgui_rich_md)
+    if(HELLOIMGUI_USE_SDL2)
+        target_compile_definitions(imgui_rich_md PRIVATE IMGUI_RICHMD_EMSCRIPTEN_SDL2)  # clipboard to the browser
+    endif()
+    if(IMGUI_BUNDLE_BUILD_PYTHON)
+        target_compile_definitions(imgui_rich_md PUBLIC IMGUI_RICHMD_DEFAULT_SNIPPET_LANGUAGE_PYTHON)
+    endif()
+    if(IMGUI_RICHMD_WITH_LATEX)
+        target_sources(imgui_rich_md_latex PRIVATE imgui_microtex/imgui_microtex/imgui_microtex.cpp imgui_microtex/imgui_microtex/imgui_microtex.h)
+        target_include_directories(imgui_rich_md_latex PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/imgui_microtex>)
+        target_link_libraries(imgui_rich_md_latex PUBLIC hello_imgui)
+        add_library(imgui_microtex ALIAS imgui_rich_md_latex)
+        message(STATUS "imgui_rich_md: native LaTeX rendering enabled (via MicroTeX)")
+    endif()
+    if(IMGUI_RICHMD_LINKS_CURL)
+        message(STATUS "imgui_rich_md: URL image download enabled (using system libcurl)")
+    endif()
+    set(IMGUI_BUNDLE_LINKS_CURL ${IMGUI_RICHMD_LINKS_CURL} CACHE INTERNAL "imgui_rich_md links libcurl (read by imgui_bundle-config.cmake.in)" FORCE)
+    hello_imgui_msvc_target_group_sources(imgui_rich_md)
+
+    if(IMGUI_BUNDLE_INSTALL_CPP)
+        ibd_add_installable_dependency(imgui_rich_md)
+        # the historical include paths
+        install(FILES imgui_rich_md/compat/imgui_md_wrapper/imgui_md_wrapper.h imgui_rich_md/compat/imgui_md_wrapper/imgui_md_host.h DESTINATION include/imgui_md_wrapper)
+        if(IMGUI_RICHMD_WITH_CODE_EDITOR)
+            install(FILES imgui_rich_md/compat/imgui_md_wrapper/backends/code_editor/snippets.h DESTINATION include/imgui_md_wrapper/backends/code_editor)
+        endif()
+        if(IMGUI_RICHMD_WITH_LATEX)
+            ibd_add_installable_dependency(microtex)
+            ibd_add_installable_dependency(imgui_rich_md_latex)
+            install(FILES imgui_microtex/imgui_microtex/imgui_microtex.h DESTINATION include/imgui_microtex)
+            # MicroTeX is added with EXCLUDE_FROM_ALL, which also discards its own install() rules,
+            # while its exported target advertises include/microtex. Install the headers it would
+            # have installed (same list as MicroTeX/lib/CMakeLists.txt, "installation" section).
+            set(_microtex_lib ${CMAKE_CURRENT_LIST_DIR}/imgui_microtex/MicroTeX/lib)
+            install(FILES
+                ${CMAKE_CURRENT_BINARY_DIR}/imgui_rich_md/imgui_rich_md/microtex_build/lib/microtexconfig.h
+                ${_microtex_lib}/microtexexport.h ${_microtex_lib}/microtex.h ${_microtex_lib}/microtexapi.h
+                DESTINATION include/microtex)
+            install(FILES ${_microtex_lib}/utils/types.h DESTINATION include/microtex/utils)
+            install(FILES ${_microtex_lib}/render/render.h DESTINATION include/microtex/render)
+            install(FILES ${_microtex_lib}/unimath/font_src.h ${_microtex_lib}/unimath/font_meta.h
+                DESTINATION include/microtex/unimath)
+            install(FILES ${_microtex_lib}/graphic/graphic.h ${_microtex_lib}/graphic/font_style.h ${_microtex_lib}/graphic/graphic_basic.h
+                DESTINATION include/microtex/graphic)
         endif()
     endif()
 
-    hello_imgui_msvc_target_group_sources(imgui_md)
-    if(IMGUI_BUNDLE_INSTALL_CPP)
-        install(FILES imgui_md/imgui_md_wrapper/imgui_md_wrapper.h DESTINATION include/imgui_md_wrapper)
+    if(IMGUI_BUNDLE_WITH_MICROTEX)
+        target_compile_definitions(imgui_bundle INTERFACE IMGUI_BUNDLE_WITH_MICROTEX)
     endif()
-
-    target_compile_definitions(imgui_bundle INTERFACE IMGUI_BUNDLE_WITH_IMGUI_MD)
-    set(IMGUI_BUNDLE_WITH_IMGUI_MD ON CACHE INTERNAL "" FORCE)
+    target_compile_definitions(imgui_bundle INTERFACE
+        IMGUI_BUNDLE_WITH_IMGUI_RICH_MD
+        IMGUI_BUNDLE_WITH_IMGUI_MD)  # former name, for user code that tests it
+    set(IMGUI_BUNDLE_WITH_IMGUI_RICH_MD ON CACHE INTERNAL "" FORCE)
 else()
-    message(STATUS "Skipping imgui_md (disabled or hello_imgui not available)")
+    message(STATUS "Skipping imgui_rich_md (disabled or hello_imgui not available)")
 endif()
 
 
@@ -351,9 +412,25 @@ endif()
 ###############################################################################
 # Build imgui-knobs
 add_simple_external_library_with_sources(imgui_knobs imgui-knobs)
+# Build imgui_kit and imgui_touch (their tests and their own CMakeLists.txt are for the standalone builds)
+add_simple_external_library_with_sources(imgui_kit imgui_kit)
+add_simple_external_library_with_sources(imgui_touch imgui_touch)
+# A pinch on a plot or on a node editor zooms it: ImPlot, ImPlot3D and imgui-node-editor call imgui_touch's adapters
+# (ImGuiTouch::SetRectPinchAsWheel and its kin; a commit of their forks, behind IMGUI_BUNDLE_WITH_IMGUI_TOUCH)
+foreach(lib implot implot3d imgui_node_editor)
+    if (TARGET ${lib})
+        target_link_libraries(${lib} PRIVATE imgui_touch)
+        target_compile_definitions(${lib} PRIVATE IMGUI_BUNDLE_WITH_IMGUI_TOUCH)
+    endif()
+endforeach()
 # Build imspinner
-add_simple_external_library_with_sources(imspinner imspinner)
-target_compile_definitions(imspinner PUBLIC IMSPINNER_DEMO)
+add_simple_external_library(imspinner imspinner)
+target_sources(imspinner PRIVATE ${CMAKE_CURRENT_LIST_DIR}/imspinner/imspinner_bundle.cpp)
+if(IMGUI_BUNDLE_INSTALL_CPP)
+    # Install only imspinner*.h (skip the cimspinner* C-API headers)
+    file(GLOB imspinner_headers ${CMAKE_CURRENT_LIST_DIR}/imspinner/imspinner/imspinner*.h)
+    install(FILES ${imspinner_headers} DESTINATION include/imspinner)
+endif()
 # Build imgui_toggle
 add_simple_external_library_with_sources(imgui_toggle imgui_toggle)
 # Build imgui_command_palette

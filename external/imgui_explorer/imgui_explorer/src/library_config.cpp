@@ -5,6 +5,8 @@
 #endif
 #include "implot/implot.h"
 #include "implot3d/implot3d.h"
+#include "imgui_kit/imgui_kit.h"
+#include "imgui_touch/imgui_touch.h"
 #include <algorithm>
 #include <cctype>
 
@@ -109,7 +111,9 @@ std::vector<LibraryConfig> CreateLibraryConfigs()
         };
         cfg.frameSetup = nullptr;
         cfg.showDemoWindow = ShowImGuiDemoWindow_AutoReopen;
+        cfg.demoWindowName = "Dear ImGui Demo";
         cfg.introText = "Dear ImGui";
+        cfg.apiModules = {"imgui", "imgui.internal"};
         cfg.links = {
             {"Repository", "https://github.com/ocornut/imgui"},
             {"FAQ", "https://github.com/ocornut/imgui/blob/master/docs/FAQ.md"},
@@ -141,7 +145,9 @@ std::vector<LibraryConfig> CreateLibraryConfigs()
             ImPlot::ShowDemoWindow_MaybeDocked(true, nullptr,
                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize, pos, size);
         };
+        cfg.demoWindowName = "ImPlot Demo";
         cfg.introText = "ImPlot - Immediate Mode Plotting for Dear ImGui";
+        cfg.apiModules = {"implot", "implot.internal"};
         cfg.links = {
             {"Repository", "https://github.com/epezent/implot"},
         };
@@ -170,7 +176,9 @@ std::vector<LibraryConfig> CreateLibraryConfigs()
             ImPlot3D::ShowDemoWindow_MaybeDocked(true, nullptr,
                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize, pos, size);
         };
+        cfg.demoWindowName = "ImPlot3D Demo";
         cfg.introText = "ImPlot3D - Immediate Mode 3D Plotting for Dear ImGui";
+        cfg.apiModules = {"implot3d", "implot3d.internal"};
         cfg.links = {
             {"Repository", "https://github.com/brenocq/implot3d/"},
         };
@@ -205,6 +213,7 @@ std::vector<LibraryConfig> CreateLibraryConfigs()
         };
         cfg.showDemoWindow = ShowImAnimDemos;
         cfg.introText = "ImAnim - Animation Engine for Dear ImGui";
+        cfg.apiModules = {"im_anim"};
         cfg.links = {
             {"Repository", "https://github.com/soufianekhiat/ImAnim"},
             {"Docs", "https://github.com/soufianekhiat/ImAnim/tree/main/docs"},
@@ -212,6 +221,70 @@ std::vector<LibraryConfig> CreateLibraryConfigs()
         configs.push_back(std::move(cfg));
     }
 #endif // #ifdef IMGUI_BUNDLE_WITH_IMANIM
+
+    // imgui_touch
+    {
+        LibraryConfig cfg;
+        cfg.name = "ImGuiTouch";
+        cfg.files = {
+            {"imgui_touch_demo", true, false,
+             "https://github.com/pthom/imgui_touch/blob/main/imgui_touch_demo.cpp",
+             "https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_imgui_explorer/imgui_touch_demo.py"},
+            {"imgui_touch", true, true,
+             "https://github.com/pthom/imgui_touch/blob/main/imgui_touch.h",
+             "https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/imgui_touch.pyi",
+             "imgui_touch.pyi"},
+        };
+        cfg.frameSetup = nullptr;
+        cfg.showDemoWindow = [](ImVec2 pos, ImVec2 size) {
+            ImGui::SetNextWindowPos(pos);
+            ImGui::SetNextWindowSize(size);
+            if (ImGui::Begin("ImGuiTouch Demo", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize))
+                ImGuiTouch::ShowDemoContents();
+            ImGui::End();
+        };
+        cfg.demoWindowName = "ImGuiTouch Demo";
+        cfg.introText = "ImGuiTouch - A touch screen for Dear ImGui, as on a phone";
+        cfg.noteMarkdown = "> [!NOTE]\n"
+                           "> ImGuiTouch is new: its API may still change.";
+        cfg.apiModules = {"imgui_touch"};
+        cfg.links = {
+            {"Repository", "https://github.com/pthom/imgui_touch"},
+        };
+        configs.push_back(std::move(cfg));
+    }
+
+    // imgui_kit
+    {
+        LibraryConfig cfg;
+        cfg.name = "ImGuiKit";
+        cfg.files = {
+            {"imgui_kit_demo", true, false,
+             "https://github.com/pthom/imgui_kit/blob/main/imgui_kit_demo.cpp",
+             "https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/demos_python/demos_imgui_explorer/imgui_kit_demo.py"},
+            {"imgui_kit", true, true,
+             "https://github.com/pthom/imgui_kit/blob/main/imgui_kit.h",
+             "https://github.com/pthom/imgui_bundle/blob/main/bindings/imgui_bundle/imgui_kit.pyi",
+             "imgui_kit.pyi"},
+        };
+        cfg.frameSetup = nullptr;
+        cfg.showDemoWindow = [](ImVec2 pos, ImVec2 size) {
+            ImGui::SetNextWindowPos(pos);
+            ImGui::SetNextWindowSize(size);
+            if (ImGui::Begin("ImGuiKit Demo", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize))
+                ImGuiKit::ShowDemoContents();
+            ImGui::End();
+        };
+        cfg.demoWindowName = "ImGuiKit Demo";
+        cfg.introText = "ImGuiKit - Small, standalone additions to Dear ImGui";
+        cfg.noteMarkdown = "> [!NOTE]\n"
+                           "> ImGuiKit is new: its API may still change.";
+        cfg.apiModules = {"imgui_kit"};
+        cfg.links = {
+            {"Repository", "https://github.com/pthom/imgui_kit"},
+        };
+        configs.push_back(std::move(cfg));
+    }
 
     return configs;
 }

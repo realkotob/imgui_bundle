@@ -138,7 +138,7 @@ namespace pfd
 """
 
 
-def main():
+def main() -> None:
     print("autogenerate_portable_file_dialogs")
     # input_cpp_header = CPP_HEADERS_DIR + "/portable_file_dialogs.h"
     output_cpp_pydef_file = PYDEF_DIR + "/pybind_portable_file_dialogs.cpp"
@@ -149,7 +149,14 @@ def main():
     options.use_nanobind()
 
     options.namespaces_root = ["pfd"]
+    # In the comments' backticks, C++ names become Python names: `ImGui::Text()` -> `imgui.text()`
+    options.comments_python_names_in_backticks = True
+    options.comments_python_modules = {"pfd": "portable_file_dialogs", "ImGui": "imgui"}
+    options.comments_python_names_of_other_modules = {
+        "imgui": litgen.python_names_in_stub(STUB_DIR + "/imgui/__init__.pyi")
+    }
     options.namespace_exclude__regex = ""
+    options.original_signature_flag_show = True
     options.python_run_black_formatter = True
 
     generator = litgen.LitgenGenerator(options)

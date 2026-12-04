@@ -58,61 +58,6 @@ void py_init_module_immapp_cpp(nb::module_& m)
     ////////////////////    </generated_from:immapp.h>    ////////////////////
 
 
-    ////////////////////    <generated_from:immapp_widgets.h>    ////////////////////
-    // #ifdef IMGUI_BUNDLE_WITH_IMPLOT_AND_IMGUI_NODE_EDITOR
-    //
-
-    m.def("begin_plot_in_node_editor",
-        [](const char * title_id, const std::optional<const ImVec2> & size = std::nullopt, ImPlotFlags flags = 0) -> bool
-        {
-            auto BeginPlotInNodeEditor_adapt_mutable_param_with_default_value = [](const char * title_id, const std::optional<const ImVec2> & size = std::nullopt, ImPlotFlags flags = 0) -> bool
-            {
-
-                const ImVec2& size_or_default = [&]() -> const ImVec2 {
-                    if (size.has_value())
-                        return size.value();
-                    else
-                        return ImVec2(-1,0);
-                }();
-
-                auto lambda_result = ImmApp::BeginPlotInNodeEditor(title_id, size_or_default, flags);
-                return lambda_result;
-            };
-
-            return BeginPlotInNodeEditor_adapt_mutable_param_with_default_value(title_id, size, flags);
-        },
-        nb::arg("title_id"), nb::arg("size").none() = nb::none(), nb::arg("flags") = 0,
-        "Python bindings defaults:\n    If size is None, then its default value will be: ImVec2(-1,0)");
-
-    m.def("end_plot_in_node_editor",
-        ImmApp::EndPlotInNodeEditor);
-
-    m.def("show_resizable_plot_in_node_editor",
-        ImmApp::ShowResizablePlotInNodeEditor,
-        nb::arg("title_id"), nb::arg("size_pixels"), nb::arg("plot_function"), nb::arg("flags") = 0, nb::arg("resize_handle_size_em") = 1.0f,
-        " ShowResizablePlotInNodeEditor: shows a resizable plot inside a node\n Returns the new size of the plot");
-
-    m.def("show_resizable_plot_in_node_editor_em",
-        ImmApp::ShowResizablePlotInNodeEditor_Em,
-        nb::arg("title_id"), nb::arg("size_em"), nb::arg("plot_function"), nb::arg("flags") = 0, nb::arg("resize_handle_size_em") = 1.0f,
-        " ShowResizablePlotInNodeEditor_Em: shows a resizable plot inside a node\n Returns the new size of the plot. Units are in em.");
-    // #endif
-    // #ifdef IMGUI_BUNDLE_WITH_IMGUI_NODE_EDITOR
-    //
-
-    m.def("widget_with_resize_handle_in_node_editor",
-        ImmApp::WidgetWithResizeHandle_InNodeEditor,
-        nb::arg("id"), nb::arg("gui_function"), nb::arg("resize_handle_size_em") = 1.0f,
-        " WidgetWithResizeHandle_InNodeEditor: shows a resizable widget inside a node\n Returns the new size of the widget.");
-
-    m.def("widget_with_resize_handle_in_node_editor_em",
-        ImmApp::WidgetWithResizeHandle_InNodeEditor_Em,
-        nb::arg("id"), nb::arg("gui_function"), nb::arg("resize_handle_size_em") = 1.0f,
-        " WidgetWithResizeHandle_InNodeEditor_Em: shows a resizable widget inside a node\n Returns the new size of the widget. Size is in em.");
-    // #endif
-    ////////////////////    </generated_from:immapp_widgets.h>    ////////////////////
-
-
     ////////////////////    <generated_from:runner.h>    ////////////////////
     // #ifdef IMGUI_BUNDLE_WITH_IMGUI_NODE_EDITOR
     //
@@ -129,7 +74,7 @@ void py_init_module_immapp_cpp(nb::module_& m)
     auto pyClassAddOnsParams =
         nb::class_<ImmApp::AddOnsParams>
             (m, "AddOnsParams", "///////////////////////////////////////////////////////////////////////////////////////\n\n AddOnParams: require specific ImGuiBundle packages (markdown, node editor, texture viewer)\n to be initialized at startup.\n\n/////////////////////////////////////////////////////////////////////////////////////")
-        .def("__init__", [](ImmApp::AddOnsParams * self, bool withImplot = false, bool withImplot3d = false, bool withMarkdown = false, bool withNodeEditor = false, bool withTexInspect = false, bool withImAnim = false, std::optional<NodeEditorConfig> withNodeEditorConfig = std::nullopt, bool updateNodeEditorColorsFromImguiColors = true, std::optional<ImGuiMd::MarkdownOptions> withMarkdownOptions = std::nullopt)
+        .def("__init__", [](ImmApp::AddOnsParams * self, bool withImplot = false, bool withImplot3d = false, bool withMarkdown = false, bool withNodeEditor = false, bool withTexInspect = false, bool withImAnim = false, bool withLatex = false, std::optional<NodeEditorConfig> withNodeEditorConfig = std::nullopt, bool updateNodeEditorColorsFromImguiColors = true, std::optional<RichMd::MarkdownOptions> withMarkdownOptions = std::nullopt)
         {
             new (self) ImmApp::AddOnsParams();  // placement new
             auto r_ctor_ = self;
@@ -139,22 +84,24 @@ void py_init_module_immapp_cpp(nb::module_& m)
             r_ctor_->withNodeEditor = withNodeEditor;
             r_ctor_->withTexInspect = withTexInspect;
             r_ctor_->withImAnim = withImAnim;
+            r_ctor_->withLatex = withLatex;
             r_ctor_->withNodeEditorConfig = withNodeEditorConfig;
             r_ctor_->updateNodeEditorColorsFromImguiColors = updateNodeEditorColorsFromImguiColors;
             r_ctor_->withMarkdownOptions = withMarkdownOptions;
         },
-        nb::arg("with_implot") = false, nb::arg("with_implot3d") = false, nb::arg("with_markdown") = false, nb::arg("with_node_editor") = false, nb::arg("with_tex_inspect") = false, nb::arg("with_im_anim") = false, nb::arg("with_node_editor_config").none() = nb::none(), nb::arg("update_node_editor_colors_from_imgui_colors") = true, nb::arg("with_markdown_options").none() = nb::none()
+        nb::arg("with_implot") = false, nb::arg("with_implot3d") = false, nb::arg("with_markdown") = false, nb::arg("with_node_editor") = false, nb::arg("with_tex_inspect") = false, nb::arg("with_im_anim") = false, nb::arg("with_latex") = false, nb::arg("with_node_editor_config").none() = nb::none(), nb::arg("update_node_editor_colors_from_imgui_colors") = true, nb::arg("with_markdown_options").none() = nb::none()
         )
         .def_rw("with_implot", &ImmApp::AddOnsParams::withImplot, "Set withImplot=True if you need to plot graphs with implot")
-        .def_rw("with_implot3d", &ImmApp::AddOnsParams::withImplot3d, "Set withImplot3=True if you need to plot 3 graphs with implot3")
+        .def_rw("with_implot3d", &ImmApp::AddOnsParams::withImplot3d, "Set withImplot3d=True if you need to plot 3 graphs with implot3d")
         .def_rw("with_markdown", &ImmApp::AddOnsParams::withMarkdown, " Set withMarkdown=True if you need to render Markdown\n (alternatively, you can set withMarkdownOptions)")
         .def_rw("with_node_editor", &ImmApp::AddOnsParams::withNodeEditor, " Set withNodeEditor=True if you need to render a node editor\n (alternatively, you can set withNodeEditorConfig)")
         .def_rw("with_tex_inspect", &ImmApp::AddOnsParams::withTexInspect, "Set withTexInspect=True if you need to use imgui_tex_inspect")
         .def_rw("with_im_anim", &ImmApp::AddOnsParams::withImAnim, " Set withImAnim=True if you need to use ImAnim.\n If True, then iam_update_begin_frame() and iam_clip_update() will be called automatically at each frame")
+        .def_rw("with_latex", &ImmApp::AddOnsParams::withLatex, " Set withLatex=True to enable native LaTeX math rendering in markdown\n (via MicroTeX). Implies withMarkdown=True. The $...$ and $$...$$\n syntaxes will be parsed as inline / display math formulas.\n Requires building with IMGUI_BUNDLE_WITH_MICROTEX=ON (default when FreeType is available).")
         // #ifdef IMGUI_BUNDLE_WITH_IMGUI_NODE_EDITOR
         //
-        .def_rw("with_node_editor_config", &ImmApp::AddOnsParams::withNodeEditorConfig, "You can tweak NodeEditorConfig (but this is optional)")
-        .def_rw("update_node_editor_colors_from_imgui_colors", &ImmApp::AddOnsParams::updateNodeEditorColorsFromImguiColors, " If True, the node editor colors will be updated from the ImGui colors\n (i.e. if using a light theme, the node editor will use a light theme, etc.)\n This is called after runnerParams.callbacks.SetupImGuiStyle, in which you can set the ImGui style.\n If you set this to False, you can set the node editor style manually.\n (Note: you can also the theme via RunnerParams.imguiParams.tweakedTheme)")
+        .def_rw("with_node_editor_config", &ImmApp::AddOnsParams::withNodeEditorConfig, " You can tweak NodeEditorConfig (but this is optional).\n Without it, ImmApp's node editor sets ForceWindowContentWidthToNodeWidth: widgets inside a node use the node's\n width (a config of your own keeps the node editor's default, False).")
+        .def_rw("update_node_editor_colors_from_imgui_colors", &ImmApp::AddOnsParams::updateNodeEditorColorsFromImguiColors, " If True, the colors of every node editor follow the ImGui colors\n (i.e. if using a light theme, the node editor will use a light theme, etc.)\n They are set at the start of each ed::Begin(): push your own colors (ed::PushStyleColor) after it.\n If you set this to False, you can set the node editor style manually.\n (Note: you can also the theme via RunnerParams.imguiParams.tweakedTheme)")
         // #endif
         //
         .def_rw("with_markdown_options", &ImmApp::AddOnsParams::withMarkdownOptions, "You can tweak MarkdownOptions (but this is optional)")
@@ -204,9 +151,9 @@ void py_init_module_immapp_cpp(nb::module_& m)
         "Python bindings defaults:\n    If addOnsParams is None, then its default value will be: AddOnsParams()");
 
     m.def("run",
-        [](const VoidFunction & guiFunction, const std::string & windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, const std::optional<const ScreenSize> & windowSize = std::nullopt, float fpsIdle = 10.f, bool topMost = false, bool iniDisable = false, bool withImplot = false, bool withImplot3d = false, bool withMarkdown = false, bool withNodeEditor = false, bool withTexInspect = false, bool withImAnim = false, const std::optional<NodeEditorConfig> & withNodeEditorConfig = std::nullopt, const std::optional<ImGuiMd::MarkdownOptions> & withMarkdownOptions = std::nullopt)
+        [](const VoidFunction & guiFunction, const std::string & windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, const std::optional<const ScreenSize> & windowSize = std::nullopt, float fpsIdle = 10.f, bool topMost = false, bool iniDisable = false, bool withImplot = false, bool withImplot3d = false, bool withMarkdown = false, bool withNodeEditor = false, bool withTexInspect = false, bool withImAnim = false, bool withLatex = false, const std::optional<NodeEditorConfig> & withNodeEditorConfig = std::nullopt, const std::optional<RichMd::MarkdownOptions> & withMarkdownOptions = std::nullopt)
         {
-            auto Run_adapt_mutable_param_with_default_value = [](const VoidFunction & guiFunction, const std::string & windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, const std::optional<const ScreenSize> & windowSize = std::nullopt, float fpsIdle = 10.f, bool topMost = false, bool iniDisable = false, bool withImplot = false, bool withImplot3d = false, bool withMarkdown = false, bool withNodeEditor = false, bool withTexInspect = false, bool withImAnim = false, const std::optional<NodeEditorConfig> & withNodeEditorConfig = std::nullopt, const std::optional<ImGuiMd::MarkdownOptions> & withMarkdownOptions = std::nullopt)
+            auto Run_adapt_mutable_param_with_default_value = [](const VoidFunction & guiFunction, const std::string & windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, const std::optional<const ScreenSize> & windowSize = std::nullopt, float fpsIdle = 10.f, bool topMost = false, bool iniDisable = false, bool withImplot = false, bool withImplot3d = false, bool withMarkdown = false, bool withNodeEditor = false, bool withTexInspect = false, bool withImAnim = false, bool withLatex = false, const std::optional<NodeEditorConfig> & withNodeEditorConfig = std::nullopt, const std::optional<RichMd::MarkdownOptions> & withMarkdownOptions = std::nullopt)
             {
 
                 const ScreenSize& windowSize_or_default = [&]() -> const ScreenSize {
@@ -216,18 +163,18 @@ void py_init_module_immapp_cpp(nb::module_& m)
                         return DefaultWindowSize;
                 }();
 
-                ImmApp::Run(guiFunction, windowTitle, windowSizeAuto, windowRestorePreviousGeometry, windowSize_or_default, fpsIdle, topMost, iniDisable, withImplot, withImplot3d, withMarkdown, withNodeEditor, withTexInspect, withImAnim, withNodeEditorConfig, withMarkdownOptions);
+                ImmApp::Run(guiFunction, windowTitle, windowSizeAuto, windowRestorePreviousGeometry, windowSize_or_default, fpsIdle, topMost, iniDisable, withImplot, withImplot3d, withMarkdown, withNodeEditor, withTexInspect, withImAnim, withLatex, withNodeEditorConfig, withMarkdownOptions);
             };
 
-            Run_adapt_mutable_param_with_default_value(guiFunction, windowTitle, windowSizeAuto, windowRestorePreviousGeometry, windowSize, fpsIdle, topMost, iniDisable, withImplot, withImplot3d, withMarkdown, withNodeEditor, withTexInspect, withImAnim, withNodeEditorConfig, withMarkdownOptions);
+            Run_adapt_mutable_param_with_default_value(guiFunction, windowTitle, windowSizeAuto, windowRestorePreviousGeometry, windowSize, fpsIdle, topMost, iniDisable, withImplot, withImplot3d, withMarkdown, withNodeEditor, withTexInspect, withImAnim, withLatex, withNodeEditorConfig, withMarkdownOptions);
         },
-        nb::arg("gui_function"), nb::arg("window_title") = "", nb::arg("window_size_auto") = false, nb::arg("window_restore_previous_geometry") = false, nb::arg("window_size").none() = nb::none(), nb::arg("fps_idle") = 10.f, nb::arg("top_most") = false, nb::arg("ini_disable") = false, nb::arg("with_implot") = false, nb::arg("with_implot3d") = false, nb::arg("with_markdown") = false, nb::arg("with_node_editor") = false, nb::arg("with_tex_inspect") = false, nb::arg("with_im_anim") = false, nb::arg("with_node_editor_config").none() = nb::none(), nb::arg("with_markdown_options").none() = nb::none(),
-        "///////////////////////////////////////////////////////////////////////////////////////\n\n Helpers to run an app from Python (using named parameters)\n\n/////////////////////////////////////////////////////////////////////////////////////\n Helper to run an app inside imgui_bundle, using HelloImGui:\n\n (HelloImGui::SimpleRunnerParams)\n     - `guiFunction`: the function that will render the ImGui widgets\n     - `windowTitle`: title of the window\n     - `windowSizeAuto`: if True, autosize the window from its inner widgets\n     - `windowRestorePreviousGeometry`: if True, restore window size and position from last run\n     - `windowSize`: size of the window\n     - `fpsIdle`: fps of the application when idle\n\n (ImmApp::AddOnsParams)\n     - `with_implot`: if True, then a context for implot will be created/destroyed automatically\n     - `with_markdown` / `with_markdown_options`: if specified, then  the markdown context will be initialized\n       (i.e. required fonts will be loaded)\n     - `with_node_editor` / `with_node_editor_config`: if specified, then a context for imgui_node_editor\n       will be created automatically.\n\n\nPython bindings defaults:\n    If windowSize is None, then its default value will be: DefaultWindowSize");
+        nb::arg("gui_function"), nb::arg("window_title") = "", nb::arg("window_size_auto") = false, nb::arg("window_restore_previous_geometry") = false, nb::arg("window_size").none() = nb::none(), nb::arg("fps_idle") = 10.f, nb::arg("top_most") = false, nb::arg("ini_disable") = false, nb::arg("with_implot") = false, nb::arg("with_implot3d") = false, nb::arg("with_markdown") = false, nb::arg("with_node_editor") = false, nb::arg("with_tex_inspect") = false, nb::arg("with_im_anim") = false, nb::arg("with_latex") = false, nb::arg("with_node_editor_config").none() = nb::none(), nb::arg("with_markdown_options").none() = nb::none(),
+        "///////////////////////////////////////////////////////////////////////////////////////\n\n Helpers to run an app from Python (using named parameters)\n\n/////////////////////////////////////////////////////////////////////////////////////\n Helper to run an app inside imgui_bundle, using HelloImGui:\n\n (HelloImGui::SimpleRunnerParams)\n     - `guiFunction`: the function that will render the ImGui widgets\n     - `windowTitle`: title of the window\n     - `windowSizeAuto`: if True, autosize the window from its inner widgets\n     - `windowRestorePreviousGeometry`: if True, restore window size and position from last run\n     - `windowSize`: size of the window\n     - `fpsIdle`: fps of the application when idle\n\n (ImmApp::AddOnsParams)\n     - `with_implot`: if True, then a context for implot will be created/destroyed automatically\n     - `with_markdown` / `with_markdown_options`: if specified, then  the markdown context will be initialized\n       (i.e. required fonts will be loaded)\n     - `with_latex`: if True, enable native LaTeX math rendering in markdown (implies with_markdown)\n     - `with_node_editor` / `with_node_editor_config`: if specified, then a context for imgui_node_editor\n       will be created automatically.\n\nPython bindings defaults:\n    If windowSize is None, then its default value will be: DefaultWindowSize");
 
     m.def("run_with_markdown",
-        [](const VoidFunction & guiFunction, const std::string & windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, const std::optional<const ScreenSize> & windowSize = std::nullopt, float fpsIdle = 10.f, bool topMost = false, bool iniDisable = false, bool withImplot = false, bool withImplot3d = false, bool withNodeEditor = false, bool withTexInspect = false, bool withImAnim = false, const std::optional<NodeEditorConfig> & withNodeEditorConfig = std::nullopt, const std::optional<ImGuiMd::MarkdownOptions> & withMarkdownOptions = std::nullopt)
+        [](const VoidFunction & guiFunction, const std::string & windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, const std::optional<const ScreenSize> & windowSize = std::nullopt, float fpsIdle = 10.f, bool topMost = false, bool iniDisable = false, bool withImplot = false, bool withImplot3d = false, bool withNodeEditor = false, bool withTexInspect = false, bool withImAnim = false, bool withLatex = false, const std::optional<NodeEditorConfig> & withNodeEditorConfig = std::nullopt, const std::optional<RichMd::MarkdownOptions> & withMarkdownOptions = std::nullopt)
         {
-            auto RunWithMarkdown_adapt_mutable_param_with_default_value = [](const VoidFunction & guiFunction, const std::string & windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, const std::optional<const ScreenSize> & windowSize = std::nullopt, float fpsIdle = 10.f, bool topMost = false, bool iniDisable = false, bool withImplot = false, bool withImplot3d = false, bool withNodeEditor = false, bool withTexInspect = false, bool withImAnim = false, const std::optional<NodeEditorConfig> & withNodeEditorConfig = std::nullopt, const std::optional<ImGuiMd::MarkdownOptions> & withMarkdownOptions = std::nullopt)
+            auto RunWithMarkdown_adapt_mutable_param_with_default_value = [](const VoidFunction & guiFunction, const std::string & windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, const std::optional<const ScreenSize> & windowSize = std::nullopt, float fpsIdle = 10.f, bool topMost = false, bool iniDisable = false, bool withImplot = false, bool withImplot3d = false, bool withNodeEditor = false, bool withTexInspect = false, bool withImAnim = false, bool withLatex = false, const std::optional<NodeEditorConfig> & withNodeEditorConfig = std::nullopt, const std::optional<RichMd::MarkdownOptions> & withMarkdownOptions = std::nullopt)
             {
 
                 const ScreenSize& windowSize_or_default = [&]() -> const ScreenSize {
@@ -237,13 +184,13 @@ void py_init_module_immapp_cpp(nb::module_& m)
                         return DefaultWindowSize;
                 }();
 
-                ImmApp::RunWithMarkdown(guiFunction, windowTitle, windowSizeAuto, windowRestorePreviousGeometry, windowSize_or_default, fpsIdle, topMost, iniDisable, withImplot, withImplot3d, withNodeEditor, withTexInspect, withImAnim, withNodeEditorConfig, withMarkdownOptions);
+                ImmApp::RunWithMarkdown(guiFunction, windowTitle, windowSizeAuto, windowRestorePreviousGeometry, windowSize_or_default, fpsIdle, topMost, iniDisable, withImplot, withImplot3d, withNodeEditor, withTexInspect, withImAnim, withLatex, withNodeEditorConfig, withMarkdownOptions);
             };
 
-            RunWithMarkdown_adapt_mutable_param_with_default_value(guiFunction, windowTitle, windowSizeAuto, windowRestorePreviousGeometry, windowSize, fpsIdle, topMost, iniDisable, withImplot, withImplot3d, withNodeEditor, withTexInspect, withImAnim, withNodeEditorConfig, withMarkdownOptions);
+            RunWithMarkdown_adapt_mutable_param_with_default_value(guiFunction, windowTitle, windowSizeAuto, windowRestorePreviousGeometry, windowSize, fpsIdle, topMost, iniDisable, withImplot, withImplot3d, withNodeEditor, withTexInspect, withImAnim, withLatex, withNodeEditorConfig, withMarkdownOptions);
         },
-        nb::arg("gui_function"), nb::arg("window_title") = "", nb::arg("window_size_auto") = false, nb::arg("window_restore_previous_geometry") = false, nb::arg("window_size").none() = nb::none(), nb::arg("fps_idle") = 10.f, nb::arg("top_most") = false, nb::arg("ini_disable") = false, nb::arg("with_implot") = false, nb::arg("with_implot3d") = false, nb::arg("with_node_editor") = false, nb::arg("with_tex_inspect") = false, nb::arg("with_im_anim") = false, nb::arg("with_node_editor_config").none() = nb::none(), nb::arg("with_markdown_options").none() = nb::none(),
-        " Run an application with markdown\n\n\nPython bindings defaults:\n    If windowSize is None, then its default value will be: DefaultWindowSize");
+        nb::arg("gui_function"), nb::arg("window_title") = "", nb::arg("window_size_auto") = false, nb::arg("window_restore_previous_geometry") = false, nb::arg("window_size").none() = nb::none(), nb::arg("fps_idle") = 10.f, nb::arg("top_most") = false, nb::arg("ini_disable") = false, nb::arg("with_implot") = false, nb::arg("with_implot3d") = false, nb::arg("with_node_editor") = false, nb::arg("with_tex_inspect") = false, nb::arg("with_im_anim") = false, nb::arg("with_latex") = false, nb::arg("with_node_editor_config").none() = nb::none(), nb::arg("with_markdown_options").none() = nb::none(),
+        " Run an application with markdown\n\nPython bindings defaults:\n    If windowSize is None, then its default value will be: DefaultWindowSize");
 
     m.def("em_size",
         nb::overload_cast<>(ImmApp::EmSize), " EmSize() returns the visible font size on the screen. For good results on HighDPI screens, always scale your\n widgets and windows relatively to this size.\n It is somewhat comparable to the [em CSS Unit](https://lyty.dev/css/css-unit.html).\n EmSize() = ImGui::GetFontSize()");
@@ -315,7 +262,7 @@ void py_init_module_immapp_cpp(nb::module_& m)
                 SetupFromRunnerParams_adapt_mutable_param_with_default_value(runnerParams, addOnsParams);
             },
             nb::arg("runner_params"), nb::arg("add_ons_params").none() = nb::none(),
-            " Initializes the rendering with the full customizable `RunnerParams`.\n This will initialize the platform backend (SDL, Glfw, etc.) and the rendering backend (OpenGL, Vulkan, etc.).\n A reference to the user's `RunnerParams` is kept internally (similar to ImmApp::Run).\n\n\nPython bindings defaults:\n    If addOnsParams is None, then its default value will be: AddOnsParams()");
+            " Initializes the rendering with the full customizable `RunnerParams`.\n This will initialize the platform backend (SDL, Glfw, etc.) and the rendering backend (OpenGL, Vulkan, etc.).\n A reference to the user's `RunnerParams` is kept internally (similar to ImmApp::Run).\n\nPython bindings defaults:\n    If addOnsParams is None, then its default value will be: AddOnsParams()");
 
         pyNsManualRender.def("setup_from_simple_runner_params",
             [](const HelloImGui::SimpleRunnerParams & simpleParams, const std::optional<const ImmApp::AddOnsParams> & addOnsParams = std::nullopt)
@@ -336,12 +283,12 @@ void py_init_module_immapp_cpp(nb::module_& m)
                 SetupFromSimpleRunnerParams_adapt_mutable_param_with_default_value(simpleParams, addOnsParams);
             },
             nb::arg("simple_params"), nb::arg("add_ons_params").none() = nb::none(),
-            " Initializes the rendering with `SimpleRunnerParams`.\n This will initialize the platform backend (SDL, Glfw, etc.) and the rendering backend (OpenGL, Vulkan, etc.).\n\n\nPython bindings defaults:\n    If addOnsParams is None, then its default value will be: AddOnsParams()");
+            " Initializes the rendering with `SimpleRunnerParams`.\n This will initialize the platform backend (SDL, Glfw, etc.) and the rendering backend (OpenGL, Vulkan, etc.).\n\nPython bindings defaults:\n    If addOnsParams is None, then its default value will be: AddOnsParams()");
 
         pyNsManualRender.def("setup_from_gui_function",
-            [](const VoidFunction & guiFunction, const std::string & windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, const std::optional<const ScreenSize> & windowSize = std::nullopt, float fpsIdle = 10.f, bool topMost = false, bool iniDisable = false, bool withImplot = false, bool withImplot3d = false, bool withMarkdown = false, bool withNodeEditor = false, bool withTexInspect = false, const std::optional<NodeEditorConfig> & withNodeEditorConfig = std::nullopt, const std::optional<ImGuiMd::MarkdownOptions> & withMarkdownOptions = std::nullopt)
+            [](const VoidFunction & guiFunction, const std::string & windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, const std::optional<const ScreenSize> & windowSize = std::nullopt, float fpsIdle = 10.f, bool topMost = false, bool iniDisable = false, bool withImplot = false, bool withImplot3d = false, bool withMarkdown = false, bool withNodeEditor = false, bool withTexInspect = false, bool withImAnim = false, bool withLatex = false, const std::optional<NodeEditorConfig> & withNodeEditorConfig = std::nullopt, const std::optional<RichMd::MarkdownOptions> & withMarkdownOptions = std::nullopt)
             {
-                auto SetupFromGuiFunction_adapt_mutable_param_with_default_value = [](const VoidFunction & guiFunction, const std::string & windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, const std::optional<const ScreenSize> & windowSize = std::nullopt, float fpsIdle = 10.f, bool topMost = false, bool iniDisable = false, bool withImplot = false, bool withImplot3d = false, bool withMarkdown = false, bool withNodeEditor = false, bool withTexInspect = false, const std::optional<NodeEditorConfig> & withNodeEditorConfig = std::nullopt, const std::optional<ImGuiMd::MarkdownOptions> & withMarkdownOptions = std::nullopt)
+                auto SetupFromGuiFunction_adapt_mutable_param_with_default_value = [](const VoidFunction & guiFunction, const std::string & windowTitle = "", bool windowSizeAuto = false, bool windowRestorePreviousGeometry = false, const std::optional<const ScreenSize> & windowSize = std::nullopt, float fpsIdle = 10.f, bool topMost = false, bool iniDisable = false, bool withImplot = false, bool withImplot3d = false, bool withMarkdown = false, bool withNodeEditor = false, bool withTexInspect = false, bool withImAnim = false, bool withLatex = false, const std::optional<NodeEditorConfig> & withNodeEditorConfig = std::nullopt, const std::optional<RichMd::MarkdownOptions> & withMarkdownOptions = std::nullopt)
                 {
 
                     const ScreenSize& windowSize_or_default = [&]() -> const ScreenSize {
@@ -351,13 +298,13 @@ void py_init_module_immapp_cpp(nb::module_& m)
                             return DefaultWindowSize;
                     }();
 
-                    ImmApp::ManualRender::SetupFromGuiFunction(guiFunction, windowTitle, windowSizeAuto, windowRestorePreviousGeometry, windowSize_or_default, fpsIdle, topMost, iniDisable, withImplot, withImplot3d, withMarkdown, withNodeEditor, withTexInspect, withNodeEditorConfig, withMarkdownOptions);
+                    ImmApp::ManualRender::SetupFromGuiFunction(guiFunction, windowTitle, windowSizeAuto, windowRestorePreviousGeometry, windowSize_or_default, fpsIdle, topMost, iniDisable, withImplot, withImplot3d, withMarkdown, withNodeEditor, withTexInspect, withImAnim, withLatex, withNodeEditorConfig, withMarkdownOptions);
                 };
 
-                SetupFromGuiFunction_adapt_mutable_param_with_default_value(guiFunction, windowTitle, windowSizeAuto, windowRestorePreviousGeometry, windowSize, fpsIdle, topMost, iniDisable, withImplot, withImplot3d, withMarkdown, withNodeEditor, withTexInspect, withNodeEditorConfig, withMarkdownOptions);
+                SetupFromGuiFunction_adapt_mutable_param_with_default_value(guiFunction, windowTitle, windowSizeAuto, windowRestorePreviousGeometry, windowSize, fpsIdle, topMost, iniDisable, withImplot, withImplot3d, withMarkdown, withNodeEditor, withTexInspect, withImAnim, withLatex, withNodeEditorConfig, withMarkdownOptions);
             },
-            nb::arg("gui_function"), nb::arg("window_title") = "", nb::arg("window_size_auto") = false, nb::arg("window_restore_previous_geometry") = false, nb::arg("window_size").none() = nb::none(), nb::arg("fps_idle") = 10.f, nb::arg("top_most") = false, nb::arg("ini_disable") = false, nb::arg("with_implot") = false, nb::arg("with_implot3d") = false, nb::arg("with_markdown") = false, nb::arg("with_node_editor") = false, nb::arg("with_tex_inspect") = false, nb::arg("with_node_editor_config").none() = nb::none(), nb::arg("with_markdown_options").none() = nb::none(),
-            " Initializes the renderer with a simple GUI function and additional parameters.\n This will initialize the platform backend (SDL, Glfw, etc.) and the rendering backend (OpenGL, Vulkan, etc.).\n\n\nPython bindings defaults:\n    If windowSize is None, then its default value will be: DefaultWindowSize");
+            nb::arg("gui_function"), nb::arg("window_title") = "", nb::arg("window_size_auto") = false, nb::arg("window_restore_previous_geometry") = false, nb::arg("window_size").none() = nb::none(), nb::arg("fps_idle") = 10.f, nb::arg("top_most") = false, nb::arg("ini_disable") = false, nb::arg("with_implot") = false, nb::arg("with_implot3d") = false, nb::arg("with_markdown") = false, nb::arg("with_node_editor") = false, nb::arg("with_tex_inspect") = false, nb::arg("with_im_anim") = false, nb::arg("with_latex") = false, nb::arg("with_node_editor_config").none() = nb::none(), nb::arg("with_markdown_options").none() = nb::none(),
+            " Initializes the renderer with a simple GUI function and additional parameters.\n This will initialize the platform backend (SDL, Glfw, etc.) and the rendering backend (OpenGL, Vulkan, etc.).\n\nPython bindings defaults:\n    If windowSize is None, then its default value will be: DefaultWindowSize");
 
         pyNsManualRender.def("render",
             ImmApp::ManualRender::Render, "Renders the current frame. Should be called regularly to maintain the application's responsiveness.");
@@ -366,6 +313,61 @@ void py_init_module_immapp_cpp(nb::module_& m)
             ImmApp::ManualRender::TearDown, " Tears down the renderer and releases all associated resources.\n This will release the platform backend (SDL, Glfw, etc.) and the rendering backend (OpenGL, Vulkan, etc.).\n After calling `TearDown()`, the InitFromXXX can be called with new parameters.");
     } // </namespace ManualRender>
     ////////////////////    </generated_from:runner.h>    ////////////////////
+
+
+    ////////////////////    <generated_from:immapp_widgets.h>    ////////////////////
+    // #ifdef IMGUI_BUNDLE_WITH_IMPLOT_AND_IMGUI_NODE_EDITOR
+    //
+
+    m.def("begin_plot_in_node_editor",
+        [](const char * title_id, const std::optional<const ImVec2> & size = std::nullopt, ImPlotFlags flags = 0) -> bool
+        {
+            auto BeginPlotInNodeEditor_adapt_mutable_param_with_default_value = [](const char * title_id, const std::optional<const ImVec2> & size = std::nullopt, ImPlotFlags flags = 0) -> bool
+            {
+
+                const ImVec2& size_or_default = [&]() -> const ImVec2 {
+                    if (size.has_value())
+                        return size.value();
+                    else
+                        return ImVec2(-1,0);
+                }();
+
+                auto lambda_result = ImmApp::BeginPlotInNodeEditor(title_id, size_or_default, flags);
+                return lambda_result;
+            };
+
+            return BeginPlotInNodeEditor_adapt_mutable_param_with_default_value(title_id, size, flags);
+        },
+        nb::arg("title_id"), nb::arg("size").none() = nb::none(), nb::arg("flags") = 0,
+        "Python bindings defaults:\n    If size is None, then its default value will be: ImVec2(-1,0)");
+
+    m.def("end_plot_in_node_editor",
+        ImmApp::EndPlotInNodeEditor);
+
+    m.def("show_resizable_plot_in_node_editor",
+        ImmApp::ShowResizablePlotInNodeEditor,
+        nb::arg("title_id"), nb::arg("size_pixels"), nb::arg("plot_function"), nb::arg("flags") = 0, nb::arg("resize_handle_size_em") = 1.0f,
+        " ShowResizablePlotInNodeEditor: shows a resizable plot inside a node\n Returns the new size of the plot");
+
+    m.def("show_resizable_plot_in_node_editor_em",
+        ImmApp::ShowResizablePlotInNodeEditor_Em,
+        nb::arg("title_id"), nb::arg("size_em"), nb::arg("plot_function"), nb::arg("flags") = 0, nb::arg("resize_handle_size_em") = 1.0f,
+        " ShowResizablePlotInNodeEditor_Em: shows a resizable plot inside a node\n Returns the new size of the plot. Units are in em.");
+    // #endif
+    // #ifdef IMGUI_BUNDLE_WITH_IMGUI_NODE_EDITOR
+    //
+
+    m.def("widget_with_resize_handle_in_node_editor",
+        ImmApp::WidgetWithResizeHandle_InNodeEditor,
+        nb::arg("id"), nb::arg("gui_function"), nb::arg("resize_handle_size_em") = 1.0f,
+        " WidgetWithResizeHandle_InNodeEditor: shows a resizable widget inside a node\n Returns the new size of the widget.");
+
+    m.def("widget_with_resize_handle_in_node_editor_em",
+        ImmApp::WidgetWithResizeHandle_InNodeEditor_Em,
+        nb::arg("id"), nb::arg("gui_function"), nb::arg("resize_handle_size_em") = 1.0f,
+        " WidgetWithResizeHandle_InNodeEditor_Em: shows a resizable widget inside a node\n Returns the new size of the widget. Size is in em.");
+    // #endif
+    ////////////////////    </generated_from:immapp_widgets.h>    ////////////////////
 
 
     ////////////////////    <generated_from:clock.h>    ////////////////////
@@ -393,7 +395,7 @@ void py_init_module_immapp_cpp(nb::module_& m)
     ////////////////////    <generated_from:snippets.h>    ////////////////////
 
     { // <namespace Snippets>
-        nb::module_ pyNsSnippets = m.def_submodule("snippets", "");
+        nb::module_ pyNsSnippets = m.def_submodule("snippets", "Code snippets with syntax highlighting (ImGuiColorTextEdit), read-only or editable, with a copy button. A snippet whose\nlines overflow its width also shows a wrap button; the reader's choice holds for all the snippets of the session.\nThe markdown code blocks use `ShowCodeSnippet` when built with `IMGUI_RICHMD_WITH_CODE_EDITOR`.");
         auto pyEnumSnippetLanguage =
             nb::enum_<Snippets::SnippetLanguage>(pyNsSnippets, "SnippetLanguage", nb::is_arithmetic(), "")
                 .value("cpp", Snippets::SnippetLanguage::Cpp, "")
@@ -403,23 +405,28 @@ void py_init_module_immapp_cpp(nb::module_& m)
                 .value("sql", Snippets::SnippetLanguage::Sql, "")
                 .value("angel_script", Snippets::SnippetLanguage::AngelScript, "")
                 .value("lua", Snippets::SnippetLanguage::Lua, "")
-                .value("python", Snippets::SnippetLanguage::Python, "");
+                .value("python", Snippets::SnippetLanguage::Python, "")
+                .value("markdown", Snippets::SnippetLanguage::Markdown, "")
+                .value("javascript", Snippets::SnippetLanguage::JavaScript, "")
+                .value("shell", Snippets::SnippetLanguage::Shell, "")
+                .value("plain_text", Snippets::SnippetLanguage::PlainText, "no highlighting");
 
 
         auto pyEnumSnippetTheme =
             nb::enum_<Snippets::SnippetTheme>(pyNsSnippets, "SnippetTheme", nb::is_arithmetic(), "")
+                .value("auto", Snippets::SnippetTheme::Auto, "Automatic based on bg color")
                 .value("dark", Snippets::SnippetTheme::Dark, "")
                 .value("light", Snippets::SnippetTheme::Light, "");
 
 
         pyNsSnippets.def("default_snippet_language",
-            Snippets::DefaultSnippetLanguage, "DefaultSnippetLanguage will be Cpp or Python if using python bindings.");
+            Snippets::DefaultSnippetLanguage, " DefaultSnippetLanguage: Cpp, or Python when the host defines IMGUI_RICHMD_DEFAULT_SNIPPET_LANGUAGE_PYTHON\n (Python bindings)");
 
 
         auto pyNsSnippets_ClassSnippetData =
             nb::class_<Snippets::SnippetData>
                 (pyNsSnippets, "SnippetData", "")
-            .def("__init__", [](Snippets::SnippetData * self, std::string Code = "", Snippets::SnippetLanguage Language = Snippets::DefaultSnippetLanguage(), Snippets::SnippetTheme Palette = Snippets::SnippetTheme::Dark, bool ShowCopyButton = true, bool ShowCursorPosition = true, std::string DisplayedFilename = {}, int HeightInLines = 0, int MaxHeightInLines = 40, bool ReadOnly = false, bool Border = false, bool DeIndentCode = true, bool AddFinalEmptyLine = false)
+            .def("__init__", [](Snippets::SnippetData * self, std::string Code = "", Snippets::SnippetLanguage Language = Snippets::DefaultSnippetLanguage(), Snippets::SnippetTheme Palette = Snippets::SnippetTheme::Auto, bool ShowCopyButton = true, bool ShowCursorPosition = true, std::string DisplayedFilename = {}, int HeightInLines = 0, int MaxHeightInLines = 40, bool ReadOnly = true, bool Border = false, bool DeIndentCode = true, bool AddFinalEmptyLine = false)
             {
                 new (self) Snippets::SnippetData();  // placement new
                 auto r_ctor_ = self;
@@ -436,7 +443,7 @@ void py_init_module_immapp_cpp(nb::module_& m)
                 r_ctor_->DeIndentCode = DeIndentCode;
                 r_ctor_->AddFinalEmptyLine = AddFinalEmptyLine;
             },
-            nb::arg("code") = "", nb::arg("language") = Snippets::DefaultSnippetLanguage(), nb::arg("palette") = Snippets::SnippetTheme::Dark, nb::arg("show_copy_button") = true, nb::arg("show_cursor_position") = true, nb::arg("displayed_filename") = std::string{}, nb::arg("height_in_lines") = 0, nb::arg("max_height_in_lines") = 40, nb::arg("read_only") = false, nb::arg("border") = false, nb::arg("de_indent_code") = true, nb::arg("add_final_empty_line") = false
+            nb::arg("code") = "", nb::arg("language") = Snippets::DefaultSnippetLanguage(), nb::arg("palette") = Snippets::SnippetTheme::Auto, nb::arg("show_copy_button") = true, nb::arg("show_cursor_position") = true, nb::arg("displayed_filename") = std::string{}, nb::arg("height_in_lines") = 0, nb::arg("max_height_in_lines") = 40, nb::arg("read_only") = true, nb::arg("border") = false, nb::arg("de_indent_code") = true, nb::arg("add_final_empty_line") = false
             )
             .def_rw("code", &Snippets::SnippetData::Code, "")
             .def_rw("language", &Snippets::SnippetData::Language, "")
@@ -445,11 +452,13 @@ void py_init_module_immapp_cpp(nb::module_& m)
             .def_rw("show_cursor_position", &Snippets::SnippetData::ShowCursorPosition, "Show line and column number")
             .def_rw("displayed_filename", &Snippets::SnippetData::DisplayedFilename, "Displayed on top of the editor")
             .def_rw("height_in_lines", &Snippets::SnippetData::HeightInLines, "Number of visible lines in the editor")
-            .def_rw("max_height_in_lines", &Snippets::SnippetData::MaxHeightInLines, "If the number of lines in the code exceeds this, the editor will scroll. Set to 0 to disable.")
+            .def_rw("max_height_in_lines", &Snippets::SnippetData::MaxHeightInLines, "If the number of lines in the code exceeds MaxHeightInLines, the editor will scroll. Set to 0 to disable.")
             .def_rw("read_only", &Snippets::SnippetData::ReadOnly, "Snippets are read-only by default")
             .def_rw("border", &Snippets::SnippetData::Border, "Draw a border around the editor")
             .def_rw("de_indent_code", &Snippets::SnippetData::DeIndentCode, "Keep the code indentation, but remove main indentation,")
             .def_rw("add_final_empty_line", &Snippets::SnippetData::AddFinalEmptyLine, "Add an empty line at the end of the code if missing")
+            .def_rw("on_hover", &Snippets::SnippetData::OnHover, "")
+            .def_rw("on_context_menu", &Snippets::SnippetData::OnContextMenu, "")
             ;
 
 

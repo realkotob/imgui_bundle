@@ -1,5 +1,5 @@
 """Wordle game - GUI with NiceGUI"""
-import wordle
+import wordle  # type: ignore
 from nicegui import ui
 
 CSS_COLORS = {
@@ -15,8 +15,8 @@ game_state = wordle.GameState()
 # References to UI elements that need updating
 tile_buttons: list[list[ui.button]] = []
 key_buttons: dict[str, ui.button] = {}
-message_label: ui.label | None = None
-new_game_btn: ui.button | None = None
+message_label: ui.label
+new_game_btn: ui.button
 
 
 def refresh_ui():
@@ -96,10 +96,10 @@ ui.keyboard(on_key=on_keyboard_event)
 
 with ui.column().classes("items-center w-full gap-1 mt-4"):
     # Grid
-    for row in range(6):
+    for _row in range(6):
         row_buttons = []
         with ui.row().classes("gap-1"):
-            for col in range(5):
+            for _col in range(5):
                 btn = ui.button("", on_click=lambda: None).style(
                     f"{tile_style} background-color: {CSS_COLORS[wordle.LetterState.EMPTY]} !important"
                 )

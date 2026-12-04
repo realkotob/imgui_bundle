@@ -18,8 +18,9 @@ echo "Pyodide Build Environment Setup"
 echo "========================================"
 echo ""
 echo "Configuration:"
-echo "  Pyodide Version: $PYODIDE_VERSION"
-echo "  Python Version: $PYTHON_VERSION"
+echo "  Pyodide Version:       $PYODIDE_VERSION"
+echo "  pyodide-build Version: $PYODIDE_BUILD_VERSION"
+echo "  Python Version:        $PYTHON_VERSION"
 echo ""
 
 
@@ -50,13 +51,13 @@ echo ""
 echo "3. Installing pyodide-build..."
 source venv_pyo/bin/activate
 pip install --upgrade pip > /dev/null
-pip install pyodide-build
-echo "✓ Installed pyodide-build"
+pip install "pyodide-build==$PYODIDE_BUILD_VERSION"
+echo "✓ Installed pyodide-build $PYODIDE_BUILD_VERSION"
 echo ""
 
 # Install xbuildenv
 echo "4. Installing Pyodide cross-compilation toolchain..."
-echo "   Target: Pyodide $PYODIDE_VERSION (ABI: pyodide_2025_0_wasm32)"
+echo "   Target: Pyodide $PYODIDE_VERSION"
 pyodide xbuildenv install $PYODIDE_VERSION
 echo "✓ Installed xbuildenv for Pyodide $PYODIDE_VERSION"
 echo ""
